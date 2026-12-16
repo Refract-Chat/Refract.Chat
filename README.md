@@ -1,8 +1,17 @@
+[![CI status on develop](https://img.shields.io/github/actions/workflow/status/Refract-Chat/Refract.Chat/ci.yml?branch=develop&label=ci)](https://github.com/Refract-Chat/Refract.Chat/actions/workflows/ci.yml?query=branch%3Adevelop)
+[![Latest release](https://img.shields.io/github/v/release/Refract-Chat/Refract.Chat?label=release)](https://github.com/Refract-Chat/Refract.Chat/releases/latest)
+[![SDK on npm](https://img.shields.io/npm/v/@refract-chat/sdk?label=sdk)](https://www.npmjs.com/package/@refract-chat/sdk)
+[![Licence](https://img.shields.io/github/license/Refract-Chat/Refract.Chat)](./LICENSE)
+
 # Refract.Chat
 
-> The API can still change between releases. **Back up before every upgrade.**
+Voice-first chat you host yourself: servers, channels and DMs, with voice, video and screen-sharing built in.
 
-Modern collaboration platform with voice-first design, including text, voice, video and screen-sharing capabilities.
+[Website](https://refract.chat) · [Docs](https://refract.chat/docs/) · [Download](https://refract.chat/download) · [Releases](https://github.com/Refract-Chat/Refract.Chat/releases)
+
+![Refract.Chat: a server's text channel, with people in its voice channels](./website/src/public/screenshot.png)
+
+> The API can still change between releases. **Back up before every upgrade.**
 
 We provide a completely open platform, and publish our code under the [GNU Affero General Public License v3.0 or later](https://choosealicense.com/licenses/agpl-3.0/). The SDK (`sdk/`) is MIT-licensed so bots and integrations can use any licence, and so is the mobile app (`mobile/`), so it can be published on Apple's App Store.
 

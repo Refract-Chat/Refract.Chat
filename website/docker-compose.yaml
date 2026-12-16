@@ -7,7 +7,7 @@ networks:
 
 services:
   website:
-    image: ghcr.io/refract-chat/refract.chat/website:${DOCKER_TAG:-latest}
+    image: ghcr.io/refract-chat/refract.website:${DOCKER_TAG:-latest}
     build:
       # the build also reads ../sdk and ../frontend/public/brand, so its context is the repository root
       context: ..

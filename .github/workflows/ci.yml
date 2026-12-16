@@ -227,7 +227,7 @@ jobs:
           done
 
   # The website image has only its channel's tag, so it's built here, once the run is approved.
-  website-docker:
+  website-publish:
     needs: [ci, current]
     if: needs.current.outputs.current == 'true'
     runs-on: ubuntu-24.04
@@ -243,7 +243,7 @@ jobs:
           ref: ${{ env.CHECKOUT_REF }}
       - run: |
           echo "$RELEASE_ENV" >>"$GITHUB_ENV"
-          echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}/website" >>"$GITHUB_ENV"
+          echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/refract.website" >>"$GITHUB_ENV"
         env:
           RELEASE_ENV: ${{ needs.ci.outputs.release-env }}
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
@@ -430,7 +430,7 @@ jobs:
   # The GitHub release, made as a draft with every file and published last, so nobody sees it half made:
   # a prerelease for develop (tagged here), the release for a vX.Y.Z tag.
   github-release:
-    needs: [ci, current, docker-publish, website-docker, sdk-publish, mobile-eas-update]
+    needs: [ci, current, docker-publish, website-publish, sdk-publish, mobile-eas-update]
     runs-on: ubuntu-24.04
     permissions:
       contents: write

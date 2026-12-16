@@ -46,13 +46,13 @@ The workflow is `.github/workflows/ci.yml`: the checks (`checks.yml`), then, for
 
 A release run goes in this order:
 
-| Step    | Jobs                                                                                                                             | Makes                                                                                                   |
-| ------- | -------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| checks  | `ci / meta`, `ci / sdk-build`, every check                                                                                       | the version and channel; `sdk/dist`                                                                     |
-| build   | `docker-build`, `electron-linux`, `electron-windows`                                                                             | the image at its version, the signed installers                                                         |
-| approve | `approve` (the `release-approval` environment)                                                                                   | nothing: the run waits for a reviewer                                                                   |
-| publish | `current`, then `docker-publish`, `website-docker`, `sdk-publish`, `mobile-eas-update`; tags also `mobile-ship-ios` / `-android` | the channels pointed at the builds; the SDK; the website image; the mobile update; native builds queued |
-| release | `github-release`                                                                                                                 | the GitHub release, published once every file is on it                                                  |
+| Step    | Jobs                                                                                                                              | Makes                                                                                                   |
+| ------- | --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| checks  | `ci / meta`, `ci / sdk-build`, every check                                                                                        | the version and channel; `sdk/dist`                                                                     |
+| build   | `docker-build`, `electron-linux`, `electron-windows`                                                                              | the image at its version, the signed installers                                                         |
+| approve | `approve` (the `release-approval` environment)                                                                                    | nothing: the run waits for a reviewer                                                                   |
+| publish | `current`, then `docker-publish`, `website-publish`, `sdk-publish`, `mobile-eas-update`; tags also `mobile-ship-ios` / `-android` | the channels pointed at the builds; the SDK; the website image; the mobile update; native builds queued |
+| release | `github-release`                                                                                                                  | the GitHub release, published once every file is on it                                                  |
 
 **Builds never change once made; releasing points channels at them.**
 
@@ -98,7 +98,7 @@ Nothing outside CI runs it, so a local `yarn build:*` or `docker build` stays `1
 | `latest`  | Stable    | a release tag on `main`                   | `latest`, `1.9`, `1.9.11` | `latest.yml`  | `latest`             | `latest`           | the release  |
 | `develop` | develop   | the ready release PR, or **Run workflow** | `develop`                 | `develop.yml` | `develop`            | `develop`          | a prerelease |
 
-Every server image also keeps its exact version as a tag (`1.9.12-develop.1413`), for pinning one build. The website image (`.../refract.chat/website`, deployed from `website/docker-compose.yaml`) has only `latest` and `develop`: `website-docker` builds it straight to its channel once the run is approved.
+Every server image also keeps its exact version as a tag (`1.9.12-develop.1413`), for pinning one build. The website image (`ghcr.io/refract-chat/refract.website`, deployed from `website/docker-compose.yaml`) has only `latest` and `develop`: `website-publish` builds it straight to its channel once the run is approved.
 
 Develop prereleases are tagged `v1.9.12-develop.1413` by `github-release`; only the newest 10 are kept, and older ones are deleted with their tags. Release tags stay.
 
@@ -194,7 +194,7 @@ Develop versions sort above the last release (`1.9.12-develop.1413` is newer tha
 ## Cutting a release
 
 1. Mark the `develop → main` PR ready and wait for its run: every check and build, then approve it to publish the prerelease. Merge it into `main`; the merge runs nothing.
-2. Tag main's commit with a version newer than every release so far: `git tag v1.9.11 origin/main && git push origin v1.9.11`, or **Releases → Draft a new release → Choose a tag** on GitHub (create the tag only; CI writes the release).
+2. Tag main's commit with a version newer than every release so far: `git tag v1.9.11 origin/main && git push origin v1.9.11`. Push only the tag, and don't make the release on GitHub: publishing one there creates the tag and a public release at once, before anything is built, and `github-release` then fails because the release exists.
 3. The tag's run checks everything and builds the image and both installers. Approve it, and it publishes them together:
    - the image (`1.9.11`, `1.9`, `latest`)
    - the mobile update (`latest`)
@@ -218,21 +218,21 @@ After it lands, try the next develop prerelease: set `DOCKER_TAG=develop`, choos
 
 ## Failure and recovery
 
-| What happened                                                                | What to do                                                                                                                                                                                 |
-| ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| A check or build failed                                                      | Nothing was published, and nothing asks for approval. Fix it and push, or re-run the failed jobs.                                                                                          |
-| The approval was rejected, or never given                                    | Nothing was published. Re-run the run to ask again.                                                                                                                                        |
-| One publishing job failed after the others succeeded                         | Re-run the failed jobs. They reuse the same builds; a native mobile retry makes a new build with a new build number. Other targets may already be published.                               |
-| A native mobile job passed but its EAS build or TestFlight submission failed | Inspect the EAS link in the job log: CI only waits for queueing. Fix the build, signing or submission problem before retrying; a retry makes a new build.                                  |
-| `mobile-ship-ios` fails                                                      | It's allowed to fail, so the release goes ahead; re-run it once fixed. Set the `SKIP_IOS_SHIP` variable to `true` to leave it out.                                                         |
-| `current` says develop has moved on                                          | Nothing to do: the newer commit's run publishes the channel.                                                                                                                               |
-| `sdk-build` or `sdk-publish` refuses to publish a file                       | `check:package` found something outside the published paths, or a name that looks like a secret. Remove it from `sdk/dist` or `sdk/src` (or fix `files` in `sdk/package.json`), then push. |
-| `sdk-publish` fails with a 401, 403 or 404 from npm                          | The trusted publisher on npmjs.com doesn't match: check it names this repository and `ci.yml`. See [Setup](#setup).                                                                        |
-| "EXPO_TOKEN is not set", or the desktop build is refused as unsigned         | The secret is missing from its environment (`release` or `signing`). See [Setup](#setup).                                                                                                  |
-| "No `<channel>` feed was built"                                              | Re-run both desktop build jobs, then `github-release`.                                                                                                                                     |
-| `github-release` failed                                                      | Re-run it. If it left a draft or a release behind, delete it (and a develop tag it made) first.                                                                                            |
-| An app didn't get an update                                                  | **Mobile:** the build's runtime version differs, because the native code changed since it was built, so make a new build.                                                                  |
-| A tag was refused                                                            | See [Cutting a release](#cutting-a-release).                                                                                                                                               |
+| What happened                                                                | What to do                                                                                                                                                                                     |
+| ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A check or build failed                                                      | Nothing was published, and nothing asks for approval. Fix it and push, or re-run the failed jobs.                                                                                              |
+| The approval was rejected, or never given                                    | Nothing was published. Re-run the run to ask again.                                                                                                                                            |
+| One publishing job failed after the others succeeded                         | Re-run the failed jobs. They reuse the same builds; a native mobile retry makes a new build with a new build number. Other targets may already be published.                                   |
+| A native mobile job passed but its EAS build or TestFlight submission failed | Inspect the EAS link in the job log: CI only waits for queueing. Fix the build, signing or submission problem before retrying; a retry makes a new build.                                      |
+| `mobile-ship-ios` fails                                                      | It's allowed to fail, so the release goes ahead; re-run it once fixed. Set the `SKIP_IOS_SHIP` variable to `true` to leave it out.                                                             |
+| `current` says develop has moved on                                          | Nothing to do: the newer commit's run publishes the channel.                                                                                                                                   |
+| `sdk-build` or `sdk-publish` refuses to publish a file                       | `check:package` found something outside the published paths, or a name that looks like a secret. Remove it from `sdk/dist` or `sdk/src` (or fix `files` in `sdk/package.json`), then push.     |
+| `sdk-publish` fails with a 401, 403 or 404 from npm                          | The trusted publisher on npmjs.com doesn't match: check it names this repository and `ci.yml`. See [Setup](#setup).                                                                            |
+| "EXPO_TOKEN is not set", or the desktop build is refused as unsigned         | The secret is missing from its environment (`release` or `signing`). See [Setup](#setup).                                                                                                      |
+| "No `<channel>` feed was built"                                              | Re-run both desktop build jobs, then `github-release`.                                                                                                                                         |
+| `github-release` failed                                                      | Re-run it. If a draft or release is already on the tag, one made by hand included, delete it first: keep a `vX.Y.Z` tag (`gh release delete v1.9.11 --yes`), but delete a develop tag it made. |
+| An app didn't get an update                                                  | **Mobile:** the build's runtime version differs, because the native code changed since it was built, so make a new build.                                                                      |
+| A tag was refused                                                            | See [Cutting a release](#cutting-a-release).                                                                                                                                                   |
 
 ## Setup
 
@@ -245,7 +245,7 @@ GitHub settings:
   - `release`: `EXPO_TOKEN`, and `GOOGLE_SERVICES_JSON` (the file's JSON text), for the mobile jobs.
 - **Variables:** `BUILD_NUMBER_OFFSET`, above the last GitLab pipeline number (develop versions must keep growing); `SKIP_IOS_SHIP`, `true` to leave out iOS builds.
 - **npm:** a trusted publisher for `@refract-chat/sdk` on npmjs.com: this repository, workflow `ci.yml`.
-- **Packages:** make `refract.chat` and `refract.chat/website` public after their first push.
+- **Packages:** make `refract.chat` and `refract.website` public after their first push.
 - **Container cleanup:** the registry has no cleanup policy; old prerelease image tags stay until deleted.
 
 Native iOS submission uses the App Store Connect API key assigned to this app in EAS, plus the public `ascAppId` in `mobile/eas.json`. Routine builds reuse EAS's remote signing credentials, so they don't need an Apple login. Complete [the one-time mobile credential setup](mobile-releases.md#native-builds-from-ci) before the next release tag. `GOOGLE_SERVICES_JSON` must also exist as a File variable in EAS's production environment with identical contents.

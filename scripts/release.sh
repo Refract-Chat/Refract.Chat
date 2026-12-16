@@ -3,7 +3,8 @@
 #
 #   scripts/release.sh meta [file]                           write this run's version and channel (release.env)
 #   scripts/release.sh current                               print whether develop is still at this run's commit
-#   scripts/release.sh manifest <eas-update.json> <assets>   write <assets>/release.json, the release's manifest
+#   scripts/release.sh manifest <eas-update.json|""> <assets>   write <assets>/release.json, the release's manifest
+#                                                            ("" for a release without a mobile update)
 #
 # meta reads what CI knows about the run:
 #
@@ -121,12 +122,12 @@ current() {
 }
 
 # The release's own description of itself, from the files it carries: where each client's download is,
-# and which mobile builds can run its over-the-air update. RELEASE_DOWNLOAD_URL is where the files are
-# served from (the release's download URL).
+# and which mobile builds can run its over-the-air update, if it has one. RELEASE_DOWNLOAD_URL is where
+# the files are served from (the release's download URL).
 manifest() {
   eas="$1"
   assets="$2"
-  [ -f "$eas" ] && [ -d "$assets" ] || fail "Usage: $0 manifest <eas-update.json> <assets dir>"
+  { [ -z "$eas" ] || [ -f "$eas" ]; } && [ -d "$assets" ] || fail "Usage: $0 manifest <eas-update.json|\"\"> <assets dir>"
   [ -n "$RELEASE_VERSION" ] && [ -n "$RELEASE_DOWNLOAD_URL" ] || fail "No RELEASE_VERSION / RELEASE_DOWNLOAD_URL: run after meta."
   case "$RELEASE_CHANNEL" in
     latest | develop) ;;
@@ -134,12 +135,15 @@ manifest() {
   esac
 
   # Require both platforms, so a partial update cannot become a complete release.
-  runtimes="$(jq -ce '
-    if type != "array" then error("Expected EAS updates") else . end
-    | if (map(.platform) | sort) != ["android", "ios"] then error("Expected Android and iOS updates") else . end
-    | if all(.[]; (.runtimeVersion | type == "string" and length > 0)) then . else error("Missing runtime version") end
-    | map({ (.platform): .runtimeVersion }) | add
-  ' "$eas")"
+  runtimes=null
+  if [ -n "$eas" ]; then
+    runtimes="$(jq -ce '
+      if type != "array" then error("Expected EAS updates") else . end
+      | if (map(.platform) | sort) != ["android", "ios"] then error("Expected Android and iOS updates") else . end
+      | if all(.[]; (.runtimeVersion | type == "string" and length > 0)) then . else error("Missing runtime version") end
+      | map({ (.platform): .runtimeVersion }) | add
+    ' "$eas")"
+  fi
 
   # every download it names must be one of the release's files
   for file in "Refract.Chat-Setup-$RELEASE_VERSION.exe" "Refract.Chat-$RELEASE_VERSION.AppImage" \
@@ -179,10 +183,11 @@ manifest() {
             url: ($base + "/Refract.Chat-" + $version + ".AppImage"),
             signatureUrl: ($base + "/Refract.Chat-" + $version + ".AppImage.p7s")
           }]
-        },
+        }
+      } + if $runtimes == null then {} else {
         android: { updateMethod: "expo", runtimeVersion: $runtimes.android },
         ios: { updateMethod: "expo", runtimeVersion: $runtimes.ios }
-      }
+      } end
     }
   ' >"$assets/release.json"
   echo "Wrote $assets/release.json for $RELEASE_VERSION on $RELEASE_CHANNEL."

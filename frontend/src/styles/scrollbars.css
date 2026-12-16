@@ -1,0 +1,80 @@
+/* Native scrollbars and Radix scroll areas, including menus mounted in portals,
+   share the active theme's palette. */
+:root {
+  --scrollbar-track: color-mix(in srgb, var(--background) 65%, transparent);
+  --scrollbar-thumb: color-mix(in srgb, var(--primary) 45%, var(--muted));
+  --scrollbar-thumb-hover: color-mix(in srgb, var(--primary) 72%, var(--muted));
+}
+
+html,
+body,
+body * {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: var(--scrollbar-track);
+}
+
+::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: var(--scrollbar-thumb);
+  background-clip: padding-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--scrollbar-thumb-hover);
+  background-clip: padding-box;
+}
+
+[data-slot="scroll-area-scrollbar"] {
+  background: var(--scrollbar-track);
+}
+
+[data-slot="scroll-area-thumb"] {
+  background: var(--scrollbar-thumb);
+}
+
+[data-slot="scroll-area-thumb"]:hover {
+  background: var(--scrollbar-thumb-hover);
+}
+
+/* Keep menu edges clear of the viewport. Only overflowing menus need a
+   scrollbar lane; reserving one for short menus leaves uneven item padding.
+   The explicit scroll cue also works on phones whose OS hides scrollbars. */
+.menu-scroll-surface {
+  translate: var(--menu-viewport-offset, 0px) 0;
+  overscroll-behavior: contain;
+  scrollbar-gutter: auto;
+}
+
+.menu-scroll-surface::-webkit-scrollbar-track {
+  margin-block: 8px;
+  background: transparent;
+}
+
+@media (max-width: 640px) {
+  .menu-scroll-surface {
+    border-radius: 14px;
+  }
+}
+
+:root[data-transparency="reduced"] {
+  --scrollbar-track: var(--background);
+}
+
+@media (forced-colors: active) {
+  html,
+  body,
+  body * {
+    scrollbar-color: auto;
+  }
+}

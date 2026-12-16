@@ -1,0 +1,99 @@
+{
+  "build": {
+    "dockerfile": "Dockerfile",
+    "context": "."
+  },
+  "features": {
+    "ghcr.io/devcontainers/features/docker-in-docker:4": {
+      "moby": false,
+      "version": "latest",
+      "dockerDashComposeVersion": "latest"
+    },
+    "ghcr.io/schlich/devcontainer-features/playwright:0": {
+      "browsers": "chrome firefox"
+    },
+    "ghcr.io/devcontainers-community/npm-features/prettier:1": {
+      "version": "latest"
+    },
+    "ghcr.io/devcontainers/features/github-cli:1": {
+      "installDirectlyFromGitHubRelease": true,
+      "version": "latest"
+    },
+    "ghcr.io/devcontainers/features/copilot-cli:1": {
+      "version": "latest"
+    },
+    "ghcr.io/devcontainers/features/common-utils:2": {
+      "upgradePackages": true,
+      "installSsl": true,
+      "username": "node"
+    },
+    "ghcr.io/devcontainers/features/git:1": {
+      "ppa": true,
+      "version": "latest"
+    },
+    "ghcr.io/postfinance/devcontainer-features/docker-in:1": {
+      "version": "latest",
+      "composeVersion": "latest",
+      "buildxVersion": "latest",
+      "configPath": "none"
+    }
+  },
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "ms-azuretools.vscode-containers",
+        "TypeScriptTeam.native-preview",
+        "esbenp.prettier-vscode",
+        "redhat.vscode-yaml",
+        "rvest.vs-code-prettier-eslint",
+        "eamodio.gitlens",
+        "dbaeumer.vscode-eslint"
+      ]
+    }
+  },
+
+  // Use 'forwardPorts' to make a list of ports inside the container available locally.
+  "forwardPorts": [3001, 8778, 7866, 7868, 8025, 9000, 9001],
+
+  // Customize port behavior
+  "portsAttributes": {
+    "3001": {
+      "protocol": "http",
+      "label": "dev-frontend",
+      "onAutoForward": "notify"
+    },
+    "8778": {
+      "protocol": "http",
+      "label": "dev-backend",
+      "onAutoForward": "silent"
+    },
+    "7866": {
+      "label": "livekit-http",
+      "onAutoForward": "silent"
+    },
+    "7868": {
+      "label": "livekit-rtc-tcp",
+      "onAutoForward": "silent"
+    },
+    "8025": {
+      "protocol": "http",
+      "label": "mailpit",
+      "onAutoForward": "notify"
+    },
+    "9000": {
+      "label": "minio",
+      "onAutoForward": "silent"
+    },
+    "9001": {
+      "protocol": "http",
+      "label": "minio-console",
+      "onAutoForward": "silent"
+    }
+  },
+
+  // Use 'postCreateCommand' to run commands after the container is created.
+  "postCreateCommand": "./setup-env.sh",
+
+  // Set `remoteUser` to `root` to connect as root instead. More info: https://aka.ms/vscode-remote/containers/non-root.
+  "remoteUser": "node"
+}

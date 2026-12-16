@@ -1,0 +1,4 @@
+{
+  "name": "Basic",
+  "description": "A button everyone in the call shares: it counts who pressed it how often and celebrates milestones, with a debug sidebar logging every message between the page and Refract. The place to start when building an activity."
+}

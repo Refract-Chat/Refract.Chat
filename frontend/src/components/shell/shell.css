@@ -1,0 +1,903 @@
+.modern-shell {
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  overflow: hidden;
+  background: var(--background);
+  color: var(--foreground);
+  --call-bar-bottom: 12px;
+  --shell-sidebar-width: 256px;
+  font-family: var(--font-sans);
+}
+.modern-shell button {
+  cursor: pointer;
+}
+.modern-shell button:disabled {
+  cursor: not-allowed;
+}
+.modern-shell button:focus-visible,
+.modern-shell [tabindex]:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+.shell-skip {
+  position: absolute;
+  top: -60px;
+  left: 12px;
+  z-index: 100;
+  padding: 10px;
+  background: var(--background);
+}
+.shell-skip:focus {
+  top: 8px;
+}
+.shell-header {
+  height: 66px;
+  min-height: 66px;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 0 25px;
+  border-bottom: 1px solid var(--border);
+}
+.shell-wordmark {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 19px;
+  letter-spacing: -0.055em;
+  font-weight: 650;
+  flex-shrink: 0;
+}
+.shell-brand-icon {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+.shell-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  max-width: 610px;
+  min-width: 0;
+  margin: 0 auto;
+  padding: 10px 15px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--secondary);
+  color: var(--muted-foreground);
+  text-align: left;
+  font-size: 12px;
+  align-self: center;
+}
+.shell-search span {
+  flex: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.shell-search kbd {
+  font: inherit;
+  font-size: 10px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 1px 5px;
+}
+.shell-header-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+.shell-icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  border-radius: 7px;
+  color: var(--muted-foreground);
+}
+.shell-icon-button:hover,
+.shell-icon-button[aria-current] {
+  background: var(--accent);
+  color: var(--primary);
+}
+/* servers pinned to the top bar lead the account actions, set apart by a rule */
+.shell-top-bar-servers {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-right: 8px;
+  border-right: 1px solid var(--border);
+}
+.shell-top-bar-server[aria-current] {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 55%, transparent);
+}
+.shell-top-bar-server[data-voice-occupied] {
+  background: color-mix(in srgb, var(--primary) 22%, var(--background));
+  color: var(--primary);
+}
+.shell-top-bar-server[data-voice-occupied]:hover {
+  background: color-mix(in srgb, var(--primary) 32%, var(--background));
+}
+.shell-top-bar-server[data-dragging] {
+  opacity: 0.45;
+}
+/* where a dragged pin would land: a bar on that side of the pin it is over */
+.shell-top-bar-server[data-drop-side="before"] {
+  box-shadow: -3px 0 0 var(--primary);
+}
+.shell-top-bar-server[data-drop-side="after"] {
+  box-shadow: 3px 0 0 var(--primary);
+}
+.shell-workspace {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+}
+.modern-shell[data-layout="fusion"] {
+  --fusion-workspace-bottom: 0px;
+  --fusion-content-clearance: max(
+    0px,
+    calc(var(--fusion-call-height, 260px) + var(--call-bar-bottom) - var(--fusion-workspace-bottom) + 20px)
+  );
+}
+.modern-shell[data-layout="fusion"][data-dock-placement="bottom"] {
+  --fusion-workspace-bottom: 90px;
+}
+@media (min-width: 541px) {
+  /* Snapped into a bottom corner, the dock sits in that side's column alone, so
+     only that column keeps room for it and the conversation runs to the bottom.
+     With no column there (a closed sidebar, a page, split panes) the bar stays. */
+  .modern-shell[data-layout="fusion"][data-dock-placement="bottom"][data-dock-corner="left"]:has(.shell-sidebar-slot),
+  .modern-shell[data-layout="fusion"][data-dock-placement="bottom"][data-dock-corner="right"]:has(
+      .shell-panes[data-split="false"] [data-shell-divider]:not([aria-hidden="true"])
+    ) {
+    --fusion-workspace-bottom: 0px;
+  }
+  /* with a call, the clearance below already includes the dock beneath the panel */
+  .modern-shell[data-layout="fusion"][data-dock-placement="bottom"][data-dock-corner="left"]:not([data-has-call="true"])
+    :is(.shell-channel-sidebar, .shell-conversation-sidebar-list) {
+    padding-bottom: 90px;
+  }
+  .modern-shell[data-layout="fusion"][data-dock-placement="bottom"][data-dock-corner="right"]
+    .shell-panes[data-split="false"]
+    [data-shell-divider]:not([aria-hidden="true"]) {
+    padding-bottom: 90px;
+  }
+  /* and fits it, as the sidebar does on the left: the member list (w-60) is the narrowest */
+  .modern-shell[data-layout="fusion"][data-dock-placement="bottom"][data-dock-corner="right"]:has(
+      .shell-panes[data-split="false"] [data-shell-divider]:not([aria-hidden="true"])
+    )
+    .shell-dock[data-movable-dock][data-bottom-align="right"] {
+    max-width: calc(15rem - 24px);
+  }
+}
+.modern-shell[data-layout="fusion"] .shell-workspace {
+  position: relative;
+  padding-bottom: var(--fusion-workspace-bottom);
+}
+.shell-dock-dividers {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.shell-dock-dividers > i {
+  position: absolute;
+  bottom: 0;
+}
+/* a call panel dragged out to float covers nothing the layout has to keep clear */
+.modern-shell[data-layout="fusion"][data-call-docked="false"] {
+  --fusion-content-clearance: 0px;
+}
+.modern-shell[data-layout="fusion"][data-has-call="true"] .shell-channel-sidebar,
+.modern-shell[data-layout="fusion"][data-has-call="true"] .shell-conversation-sidebar-list {
+  padding-bottom: max(20px, var(--fusion-content-clearance));
+}
+.modern-shell[data-layout="fusion"][data-has-call="true"]
+  .shell-workspace:not(:has(.shell-sidebar-slot))
+  .shell-main:not(:has(.shell-page)) {
+  padding-bottom: var(--fusion-content-clearance);
+}
+/* Pages run on beneath the call panel, which floats over them, rather than
+   stopping short of it; their end scrolls clear of the panel. */
+.modern-shell[data-layout="fusion"][data-has-call="true"] .shell-main .shell-page {
+  padding-bottom: max(104px, var(--fusion-content-clearance));
+}
+@media (min-width: 760px) {
+  /* Only what the call panel is actually over stops short of it. The panel is
+     in the first column, the sidebar's width wide, so a single desktop composer
+     sits beside it at the bottom: wherever the dock is, as a bottom dock's bar
+     is under the workspace and already counted in the clearance. */
+  .modern-shell[data-layout="fusion"][data-has-call="true"]:is(
+      [data-dock-placement="top"],
+      [data-dock-placement="floating"]
+    )
+    .shell-workspace:not(:has(.shell-sidebar-slot))
+    .shell-main:has(> .shell-panes[data-split="false"]),
+  .modern-shell[data-layout="fusion"][data-has-call="true"][data-dock-placement="bottom"]
+    .shell-workspace:not(:has(.shell-sidebar-slot))
+    .shell-main:has(> .shell-panes[data-split="false"] [data-message-composer]) {
+    padding-bottom: 0;
+  }
+  .modern-shell[data-layout="fusion"][data-has-call="true"]
+    .shell-workspace:not(:has(.shell-sidebar-slot))
+    .shell-panes[data-split="false"]
+    .shell-conversation-pane:first-child
+    [data-message-composer] {
+    margin-left: var(--shell-sidebar-width);
+  }
+  .modern-shell[data-layout="fusion"][data-has-call="true"]
+    .shell-workspace:not(:has(.shell-sidebar-slot))
+    .shell-panes[data-split="false"]
+    .shell-conversation-pane:first-child
+    [data-message-scroll] {
+    padding-bottom: var(--fusion-content-clearance);
+  }
+  /* Split side by side, the first pane keeps vertical clearance, so a narrow
+     one cannot crush its input beside the panel. A pane is never narrower than
+     the panel (MIN_SPLIT_PANE_WIDTH), so the second has nothing over it and
+     runs to the bottom. */
+  .modern-shell[data-layout="fusion"][data-has-call="true"]
+    .shell-workspace:not(:has(.shell-sidebar-slot))
+    .shell-main:not(:has(.shell-page)):has(> .shell-panes[data-split="true"]) {
+    padding-bottom: 0;
+  }
+  .modern-shell[data-layout="fusion"][data-has-call="true"]
+    .shell-workspace:not(:has(.shell-sidebar-slot))
+    .shell-main:not(:has(.shell-page))
+    > .shell-panes[data-split="true"]
+    > .shell-conversation-pane:first-child {
+    padding-bottom: var(--fusion-content-clearance);
+  }
+}
+.shell-main {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  overflow: auto;
+}
+.shell-sidebar-slot {
+  width: var(--shell-sidebar-width);
+  flex-shrink: 0;
+  display: flex;
+  min-height: 0;
+}
+.shell-channel-sidebar {
+  width: 100%;
+  padding: 8px;
+  overflow-y: auto;
+  background: color-mix(in srgb, var(--secondary) 80%, var(--background));
+  border-right: 1px solid var(--border);
+}
+.shell-channel-loose,
+.shell-channel-category {
+  margin-bottom: 18px;
+}
+.shell-channel-category[data-dragging] {
+  opacity: 0.45;
+}
+/* where a dragged category would land: a bar at that edge of the whole category it is over */
+.shell-channel-category[data-drop-side="before"] {
+  box-shadow: 0 -3px 0 var(--primary);
+}
+.shell-channel-category[data-drop-side="after"] {
+  box-shadow: 0 3px 0 var(--primary);
+}
+.shell-channel-category-header {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 4px 8px 2px;
+  border-radius: 6px;
+  color: var(--muted-foreground);
+}
+/* a channel dragged onto the header goes into the category */
+.shell-channel-category-header[data-drop-into] {
+  background: var(--muted);
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+.shell-channel-category-header h2 {
+  flex: 1;
+  min-width: 0;
+}
+.shell-channel-category-header h2 > button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 2px 5px;
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  text-align: left;
+  text-transform: uppercase;
+}
+.shell-channel-category-header h2 > button > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.shell-channel-category-header h2 > button > svg:first-child {
+  flex-shrink: 0;
+  transition: transform 0.15s ease;
+}
+.shell-channel-category-header h2 > button[aria-expanded="false"] > svg:first-child {
+  transform: rotate(-90deg);
+}
+.shell-channel-category-header button:hover {
+  color: var(--foreground);
+}
+/* the add button shows on hover or focus, as in Server Settings */
+.shell-channel-category-header > button {
+  display: flex;
+  padding: 2px;
+  border-radius: 4px;
+  opacity: 0;
+}
+.shell-channel-category-header:hover > button,
+.shell-channel-category-header:focus-within > button {
+  opacity: 1;
+}
+/* while a channel is dragged and every channel is in a category: somewhere to take it out */
+.shell-channel-drop-zone {
+  display: flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 2px 8px;
+  margin-bottom: 12px;
+  border: 1px dashed var(--border);
+  border-radius: 9px;
+  color: var(--muted-foreground);
+  font-size: 11px;
+}
+.shell-channel-drop-zone[data-drop-into] {
+  border-color: var(--primary);
+  background: var(--muted);
+}
+.shell-channel-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.shell-channel {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 11px 10px;
+  border-radius: 9px;
+  width: 100%;
+  text-align: left;
+  font-size: 13px;
+  color: var(--muted-foreground);
+}
+/* only the name grows: the unread pills are a span too, and sharing the spare
+   width with them left the pills stranded mid-row instead of at its end */
+.shell-channel > .shell-channel-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.shell-channel small {
+  font-size: 10px;
+}
+.shell-channel:hover {
+  background: var(--muted);
+  color: var(--foreground);
+}
+.shell-channel[aria-current] {
+  background: var(--accent);
+  color: var(--primary);
+}
+.shell-channel[data-dragging] {
+  opacity: 0.45;
+}
+/* where a dragged channel would land: a bar in the gap on that side of the row it is over */
+.shell-channel[data-drop-side="before"] {
+  box-shadow: 0 -3px 0 var(--primary);
+}
+.shell-channel[data-drop-side="after"] {
+  box-shadow: 0 3px 0 var(--primary);
+}
+.shell-channel-entry {
+  min-width: 0;
+  flex-shrink: 0;
+}
+.shell-voice-people {
+  margin: 2px 0 8px 18px;
+  list-style: none;
+}
+/* each row draws its own stretch of the guide line, which breaks where the people in an activity end */
+.shell-voice-people > li {
+  padding-left: 9px;
+  border-left: 1px solid var(--border);
+}
+/* in the channel's activity: listed first, at everyone's level, with a gap before the rest of the call */
+.shell-voice-people > li[data-in-activity]:has(+ li:not([data-in-activity])) {
+  margin-bottom: 6px;
+}
+.shell-voice-person {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  padding: 5px;
+  border-radius: 6px;
+  text-align: left;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.shell-voice-person:hover {
+  background: var(--muted);
+  color: var(--foreground);
+}
+.shell-voice-person[data-speaking] {
+  color: var(--primary);
+}
+/* AFK people fade and lose their colour, so people who are actually there stand out */
+.shell-voice-person[data-afk] {
+  opacity: 0.45;
+  filter: grayscale(1);
+}
+.shell-voice-person[data-afk]:hover {
+  opacity: 0.8;
+}
+.shell-voice-person-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.shell-voice-person-status {
+  display: flex;
+  flex-shrink: 0;
+  gap: 3px;
+}
+.shell-channel-actions {
+  display: flex;
+  gap: 12px;
+  flex-direction: column;
+  margin-top: 24px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.shell-channel-actions button {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding-left: 10px;
+  color: var(--muted-foreground);
+  font-size: 11px;
+}
+.shell-dock {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 12px;
+  border: 1px solid color-mix(in srgb, var(--primary) 28%, var(--border));
+  border-radius: 22px;
+  background: color-mix(in srgb, var(--secondary) 97%, transparent);
+  box-shadow: 0 8px 25px #0004;
+  z-index: 25;
+}
+.shell-dock > button {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  width: 64px;
+  height: 49px;
+  border-radius: 14px;
+  color: var(--muted-foreground);
+  transition:
+    transform 0.15s,
+    background-color 0.15s;
+}
+.shell-dock > button > .shell-dock-label {
+  font-size: 9px;
+  max-width: 100%;
+  min-width: 0;
+  padding-inline: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.shell-dock > button[aria-current] {
+  background: var(--accent);
+  color: var(--primary);
+}
+.shell-dock > button:hover {
+  background: var(--muted);
+  transform: translateY(-2px);
+}
+/* The call's server, after Friends. No fill mode, so hover can still lift it afterwards. */
+.shell-dock > button[data-dock-server] {
+  animation: shell-dock-pop 280ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+/* the glyph sits inside its activity badges' anchor */
+.shell-dock > button[data-dock-server][aria-current] .shell-dock-server-glyph {
+  box-shadow: 0 0 0 1.5px var(--primary);
+}
+@keyframes shell-dock-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+/* Arriving from a page such as the friends home, the conversation fades in
+   where the page was. Opacity alone, so nothing in it moves or resizes; and
+   the panes stay mounted from one chat to the next, so switching doesn't. */
+.shell-panes {
+  display: flex;
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  animation: shell-stage-fade 180ms cubic-bezier(0.2, 0, 0, 1);
+}
+@keyframes shell-stage-fade {
+  from {
+    opacity: 0;
+  }
+}
+.shell-conversation-pane {
+  display: flex;
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.shell-conversation-pane > div {
+  min-width: 0;
+}
+.shell-panes[data-split="true"] .shell-conversation-pane {
+  min-width: 0;
+}
+.shell-split-resizer {
+  flex: 0 0 6px;
+  cursor: col-resize;
+  background: var(--border);
+  touch-action: none;
+}
+.shell-split-resizer:hover {
+  background: var(--primary);
+}
+.shell-secondary-pane {
+  flex-direction: column;
+}
+.modern-shell [data-channel-header] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+  height: 48px;
+  padding: 0 12px;
+  gap: 12px;
+  /* --fusion-edge is the material's own rule colour (fusion-glass.css) */
+  border-bottom: 1px solid var(--fusion-edge, var(--border));
+}
+.modern-shell [data-channel-title] {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  color: var(--foreground);
+}
+.modern-shell [data-channel-title] > svg {
+  flex-shrink: 0;
+  width: 18px;
+  color: var(--muted-foreground);
+}
+.modern-shell [data-channel-title] > div {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+}
+.modern-shell [data-channel-name],
+.modern-shell [data-channel-description] {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.modern-shell [data-channel-name] {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 18px;
+}
+.modern-shell [data-channel-description] {
+  font-size: 12px;
+  line-height: 15px;
+  color: var(--muted-foreground);
+}
+.modern-shell [data-channel-actions] {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+/* a split pane's close button reads as a chip, apart from the title it leads */
+.modern-shell [data-channel-close] {
+  background: color-mix(in srgb, var(--foreground) 8%, transparent);
+}
+.modern-shell [data-channel-close]:hover {
+  background: var(--accent);
+}
+/* members and search stay lit while their sidebar is open */
+.modern-shell [data-channel-header] .shell-icon-button[aria-expanded="true"] {
+  background: var(--accent);
+  color: var(--primary);
+}
+/* Once connected, the call button ends the call. Dialling keeps its green pulse. */
+.modern-shell [data-channel-header] .shell-icon-button[data-in-call] {
+  background: rgb(220 38 38);
+  color: #fff;
+}
+.modern-shell [data-channel-header] .shell-icon-button[data-in-call]:hover {
+  background: rgb(185 28 28);
+}
+.modern-shell [data-channel-header] .shell-icon-button[data-calling] {
+  background: rgb(22 163 74);
+  color: #fff;
+  animation: call-dial-pulse 1.6s ease-in-out infinite;
+}
+@keyframes call-dial-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgb(34 197 94 / 0.5);
+  }
+  60% {
+    box-shadow: 0 0 0 9px rgb(34 197 94 / 0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .modern-shell [data-channel-header] .shell-icon-button[data-calling] {
+    animation: none;
+    box-shadow: 0 0 0 3px rgb(34 197 94 / 0.35);
+  }
+}
+.shell-secondary-pane > div {
+  width: 100%;
+}
+.shell-drop-target {
+  position: absolute;
+  inset: 12px;
+  border: 2px dashed var(--primary);
+  background: color-mix(in srgb, var(--background) 85%, transparent);
+  display: grid;
+  place-content: center;
+  color: var(--primary);
+  border-radius: 15px;
+  z-index: 25;
+  pointer-events: none;
+}
+/* While a call's floating window is held: where to let go of it to open the call
+   beside this conversation. Drawn above the floating windows, so it still shows
+   with one held over it; the pointer stays the window's. */
+.shell-call-drop {
+  position: absolute;
+  inset: 0;
+  z-index: 48;
+  display: grid;
+  place-items: center;
+  padding: 12px;
+  pointer-events: none;
+}
+.shell-call-drop-target {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: min(300px, 100%);
+  height: min(160px, 100%);
+  padding: 16px;
+  border: 2px dashed var(--primary);
+  border-radius: 15px;
+  background: color-mix(in srgb, var(--background) 85%, transparent);
+  color: var(--primary);
+  text-align: center;
+  box-shadow: 0 12px 30px #0004;
+  transition:
+    background-color 120ms ease,
+    transform 120ms ease;
+}
+.shell-call-drop-target span {
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+.shell-call-drop-target[data-over] {
+  border-style: solid;
+  background: color-mix(in srgb, var(--primary) 20%, var(--background));
+  transform: scale(1.04);
+}
+@media (prefers-reduced-motion: reduce) {
+  .shell-call-drop-target {
+    transition: none;
+  }
+  .shell-call-drop-target[data-over] {
+    transform: none;
+  }
+}
+.shell-launcher {
+  background: var(--background);
+  color: var(--foreground);
+  border-color: var(--border);
+}
+.shell-launcher-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.shell-launcher-search input {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  outline: none;
+}
+.shell-launcher-results {
+  max-height: min(55vh, 450px);
+  overflow-y: auto;
+}
+.shell-launcher-results h3 {
+  margin: 14px 8px 6px;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--muted-foreground);
+}
+.shell-launcher-row {
+  display: flex;
+  gap: 4px;
+}
+.shell-launcher-row button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  border-radius: 7px;
+}
+.shell-launcher-row button:first-child {
+  flex: 1;
+  text-align: left;
+  min-width: 0;
+}
+.shell-launcher-row button span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.shell-launcher-row button:hover {
+  background: var(--accent);
+}
+.shell-launcher-server {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 50%;
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+/* a message result shows its text over two lines, not cut to one like a name */
+.shell-launcher-row button.shell-launcher-message {
+  align-items: flex-start;
+}
+.shell-launcher-message p span {
+  white-space: normal;
+  overflow: visible;
+}
+/* animation off, and reduced motion, are root-wide: styles/motion.css */
+@media (max-width: 1100px) {
+  .modern-shell[data-layout="fusion"][data-has-call="true"][data-dock-placement="bottom"] {
+    --call-bar-bottom: 88px;
+  }
+  .shell-header {
+    gap: 16px;
+  }
+}
+@media (max-width: 759px) {
+  .modern-shell {
+    --shell-sidebar-width: 190px;
+  }
+  .shell-header {
+    padding: 0 12px;
+    min-height: 55px;
+    height: 55px;
+    gap: 12px;
+  }
+  .shell-wordmark {
+    font-size: 16px;
+  }
+  .shell-search {
+    padding: 8px;
+  }
+  .shell-search kbd {
+    display: none;
+  }
+  .shell-panes[data-split="true"] {
+    flex-direction: column;
+    overflow: auto;
+  }
+  .shell-panes[data-split="true"] .shell-conversation-pane {
+    flex: 0 0 50% !important;
+    min-height: 300px;
+  }
+  .shell-split-resizer {
+    display: none;
+  }
+}
+@media (max-width: 540px) {
+  .modern-shell[data-layout="fusion"][data-has-call="true"]:not([data-call-docked="false"]) {
+    --fusion-workspace-bottom: calc(var(--fusion-call-height, 260px) + var(--call-bar-bottom) + 12px);
+    --fusion-content-clearance: 0px;
+  }
+  .modern-shell[data-layout="fusion"] .shell-sidebar-slot {
+    bottom: var(--fusion-workspace-bottom);
+  }
+  .modern-shell[data-layout="fusion"] .shell-search {
+    min-width: 32px;
+  }
+  .shell-header {
+    gap: 8px;
+  }
+  .shell-header-actions {
+    gap: 2px;
+  }
+  .shell-top-bar-servers {
+    padding-right: 2px;
+  }
+  .shell-dock {
+    gap: 2px;
+    padding: 6px;
+    width: max-content;
+    max-width: calc(100% - 16px);
+  }
+  .shell-dock > button {
+    width: 55px;
+  }
+  .shell-sidebar-slot {
+    position: absolute;
+    inset: 0 auto 0 0;
+    z-index: 18;
+    width: min(260px, 78vw);
+    box-shadow: 15px 0 30px #0003;
+  }
+  .shell-workspace {
+    position: relative;
+  }
+  .shell-channel-sidebar {
+    background: var(--secondary);
+  }
+  .shell-search {
+    font-size: 11px;
+  }
+}

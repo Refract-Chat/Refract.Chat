@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security problem
+    url: https://github.com/Refract-Chat/Refract.Chat/security/advisories/new
+    about: Privately, please. Never in a public issue.
+  - name: Documentation
+    url: https://refract.chat/docs/
+    about: Setting up, configuring and building on Refract.Chat.

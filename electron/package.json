@@ -1,0 +1,134 @@
+{
+  "name": "@refract-chat/electron",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Refract.Chat Electron Client",
+  "desktopName": "refract-chat.desktop",
+  "main": "dist/main/main.js",
+  "license": "AGPL-3.0-or-later",
+  "author": "Refract.Chat",
+  "scripts": {
+    "start": "yarn build && node scripts/start.mjs",
+    "build": "tsc && node scripts/build-preload.mjs",
+    "build:frontend": "cd ../frontend && yarn build --base ./",
+    "notices": "node ../scripts/third-party-notices.mjs . ../frontend/dist/licenses/desktop.json --extra licenses.extra.json",
+    "package": "yarn build:frontend && yarn build && yarn notices && electron-builder --publish never",
+    "build:linux": "yarn build:frontend && yarn build && yarn notices && electron-builder --linux AppImage --publish never",
+    "build:win": "yarn build:frontend && yarn build && yarn notices && electron-builder --win nsis --win portable --publish never",
+    "build:all": "yarn build:linux && yarn build:win",
+    "build:app-audio": "yarn build && node scripts/build-app-audio.mjs",
+    "build:linux-audio": "yarn build && node scripts/build-linux-audio.mjs",
+    "test:app": "yarn package && ./release/Refract.Chat-*.AppImage",
+    "format:check": "prettier --check .",
+    "format:write": "prettier --write .",
+    "check:ts": "tsc --noEmit",
+    "test": "yarn build && node --test dist/security.test.js",
+    "test:screen-colors": "yarn build && node scripts/check-screen-colors.mjs",
+    "ready": "yarn format:write && yarn check:ts && yarn test && echo 'Yay! 🥳'"
+  },
+  "devDependencies": {
+    "@types/node": "^25.3.0",
+    "@types/ws": "^8.18.2",
+    "electron": "^45.7.0",
+    "electron-builder": "^26.15.3",
+    "prettier": "^3.6.2",
+    "typescript": "^5.9.3"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.9",
+    "uiohook-napi": "1.5.5",
+    "ws": "^8.21.0"
+  },
+  "build": {
+    "appId": "chat.refract.app",
+    "productName": "Refract.Chat",
+    "executableName": "refract-chat",
+    "directories": {
+      "output": "release"
+    },
+    "npmRebuild": false,
+    "publish": [
+      {
+        "provider": "generic",
+        "url": "https://install.refract.chat/"
+      }
+    ],
+    "files": [
+      "dist/**/*",
+      "!release{,/**/*}",
+      "!dist/**/*.test.js",
+      {
+        "from": "../frontend/dist",
+        "to": "frontend/dist"
+      },
+      "!node_modules/uiohook-napi/{src,binding.gyp}"
+    ],
+    "extraResources": [
+      {
+        "from": "assets/icon-512.png",
+        "to": "icon-512.png"
+      },
+      {
+        "from": "assets/grey-icon-512.png",
+        "to": "grey-icon-512.png"
+      }
+    ],
+    "mac": {
+      "target": "dmg",
+      "icon": "assets/icon.icns"
+    },
+    "linux": {
+      "target": "AppImage",
+      "executableName": "refract-chat",
+      "syncDesktopName": true,
+      "icon": "assets/icon-512.png",
+      "category": "Utility",
+      "description": "Refract.Chat desktop client",
+      "extraResources": [
+        {
+          "from": "native/linux-x64",
+          "to": "native",
+          "filter": [
+            "venmic.node",
+            "LICENSE.*"
+          ]
+        }
+      ]
+    },
+    "win": {
+      "verifyUpdateCodeSignature": false,
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "icon": "assets/icon.ico",
+      "signExts": [
+        ".node"
+      ],
+      "files": [
+        "package.json",
+        "!node_modules/uiohook-napi/prebuilds/{darwin,linux}-*/**"
+      ],
+      "extraResources": [
+        {
+          "from": "native/win32-x64",
+          "to": "native",
+          "filter": [
+            "process-audio-capture.node",
+            "LICENSE.*"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "artifactName": "${productName}-Setup-${version}.${ext}"
+    },
+    "portable": {
+      "artifactName": "${productName}-Portable-${version}.${ext}"
+    },
+    "appImage": {
+      "artifactName": "${productName}-${version}.${ext}"
+    }
+  }
+}

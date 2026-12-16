@@ -1,0 +1,11 @@
+.env
+.data/
+.test-data/
+test-results/
+
+app.config.yaml
+
+docker-compose.override.yaml
+livekit-server.yaml
+
+dist/

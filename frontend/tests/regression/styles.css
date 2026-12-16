@@ -1,0 +1,8 @@
+/* Compile these together, as the app's index.css does, so Tailwind sees the
+   theme tokens when generating utilities. Keep external fonts out of tests. */
+@import "../../src/styles/tailwind.css";
+@import "../../src/styles/theme.css";
+@import "../../src/styles/profile.css";
+@import "../../src/styles/fusion-glass.css";
+@import "../../src/styles/scrollbars.css";
+@import "../../src/styles/loading.css";

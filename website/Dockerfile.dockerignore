@@ -1,0 +1,23 @@
+# Explicitly include only the website's build inputs: its sources, the SDK sources TypeDoc documents
+# and the app icons. Generated files (node_modules, the TypeDoc output, the copied icons) stay out.
+**
+!sdk/
+!sdk/package.json
+!sdk/yarn.lock
+!sdk/tsconfig.json
+!sdk/src/
+!sdk/src/**
+!frontend/
+!frontend/public/
+!frontend/public/brand/
+!frontend/public/brand/standard/
+!frontend/public/brand/standard/**
+!website/
+!website/**
+website/node_modules/
+website/src/public/brand/
+website/src/docs/api/reference/
+website/src/.vitepress/cache/
+website/src/.vitepress/dist/
+website/.env
+website/docker-compose*.yaml

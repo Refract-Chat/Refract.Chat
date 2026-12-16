@@ -1,0 +1,823 @@
+.shell-page {
+  /* The page scrolls, so it spans the whole stage and its scrollbar sits at the
+     window's edge. Its content is what stays within 1440px, centred by the padding. */
+  --shell-page-gutter: clamp(20px, 3.5vw, 56px);
+  width: 100%;
+  padding: 28px calc(max(0px, (100% - 1440px) / 2) + var(--shell-page-gutter)) 104px;
+  color: var(--foreground);
+  min-width: 0;
+  overflow-y: auto;
+  flex: 1;
+}
+.shell-page button,
+.shell-conversation-sidebar button {
+  cursor: pointer;
+}
+.shell-page button:disabled,
+.shell-conversation-sidebar button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.shell-page button:focus-visible,
+.shell-page input:focus-visible,
+.shell-page select:focus-visible,
+.shell-conversation-sidebar :is(button, input, select):focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+}
+.shell-page-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 28px;
+  margin: 28px 0 30px;
+}
+/* Home opens on its directory, so it sits closer to the header than the pages with a larger heading */
+.shell-servers-page {
+  padding-top: 20px;
+}
+.shell-servers-page .shell-page-heading {
+  margin: 0 0 22px;
+}
+.shell-page-heading h1 {
+  font-size: clamp(28px, 3vw, 43px);
+  font-weight: 650;
+  line-height: 1.15;
+  letter-spacing: -0.035em;
+  margin: 10px 0;
+}
+.shell-page-heading p {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--muted-foreground);
+}
+/* Home's heading takes what the actions beside it leave, rather than squeezing them onto two rows */
+.shell-page-heading .shell-home-greeting {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: clamp(26px, 2.4vw, 36px);
+  margin: 4px 0 6px;
+}
+.shell-home-greeting + .shell-page-actions {
+  flex-shrink: 0;
+}
+/* the phrase on one line beside the page's actions, for a page beside a sidebar */
+.shell-page-heading.shell-page-heading-compact {
+  flex-direction: row;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  margin: 0 0 24px;
+}
+.shell-page-heading-compact h1 {
+  margin: 6px 0 0;
+  font-size: clamp(20px, 2vw, 26px);
+}
+.shell-page-eyebrow {
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  color: var(--primary);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  text-transform: uppercase;
+}
+.shell-page-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 0;
+  color: var(--muted-foreground);
+  font-size: 11px;
+}
+.shell-page-back:hover {
+  color: var(--foreground);
+}
+.shell-page-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.shell-page-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  color: var(--foreground);
+  font-size: 12px;
+  background: color-mix(in srgb, var(--primary) 7%, transparent);
+  white-space: nowrap;
+}
+.shell-page-button:hover {
+  background: color-mix(in srgb, var(--primary) 14%, transparent);
+  border-color: color-mix(in srgb, var(--primary) 40%, transparent);
+}
+.shell-page-icon-button {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  color: var(--muted-foreground);
+}
+.shell-page-icon-button:hover {
+  background: color-mix(in srgb, var(--primary) 13%, transparent);
+  color: var(--foreground);
+}
+.shell-page-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 18px;
+  margin-bottom: 23px;
+}
+.shell-page-tabs {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.shell-page-tabs button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 12px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  color: var(--muted-foreground);
+}
+.shell-page-tabs button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--primary) 15%, transparent);
+  color: var(--primary);
+}
+.shell-page-tabs button:hover {
+  background: color-mix(in srgb, var(--foreground) 5%, transparent);
+}
+.shell-page-tabs button span,
+.shell-page-count {
+  font-size: 10px;
+  padding: 1px 5px;
+  background: color-mix(in srgb, var(--foreground) 8%, transparent);
+  border-radius: 4px;
+}
+.shell-page-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 10px 12px;
+  color: var(--muted-foreground);
+  min-width: 0;
+  transition:
+    border-color 140ms ease,
+    box-shadow 140ms ease;
+}
+.shell-page-search input {
+  background: transparent;
+  color: var(--foreground);
+  outline: none;
+  width: 100%;
+  min-width: 0;
+  font-size: 12px;
+}
+.shell-page-search input::placeholder {
+  color: var(--muted-foreground);
+  opacity: 0.7;
+}
+/* the box shows where typing goes, so the input inside it draws no ring of its own */
+.shell-page-search:focus-within {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 16%, transparent);
+}
+.shell-page .shell-page-search input:focus-visible,
+.shell-conversation-sidebar .shell-page-search input:focus-visible {
+  outline: none;
+}
+.shell-wide-search {
+  max-width: 450px;
+  margin: 0 0 20px;
+}
+.shell-page-empty {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 245px;
+  gap: 12px;
+  padding: 32px;
+  color: var(--muted-foreground);
+}
+.shell-page-empty h2 {
+  font-size: 20px;
+  color: var(--foreground);
+  font-weight: 500;
+}
+.shell-page-empty p {
+  max-width: 400px;
+  font-size: 13px;
+  line-height: 1.7;
+}
+.shell-page-notice {
+  font-size: 12px;
+  color: var(--muted-foreground);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 0;
+}
+.shell-section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  margin: 28px 0 17px;
+}
+.shell-section-heading h2 {
+  font-size: 20px;
+  font-weight: 550;
+  letter-spacing: -0.025em;
+}
+/* the trigger of the shared select, sized and coloured to sit beside the search */
+.shell-conversation-sort {
+  width: auto;
+  flex-shrink: 0;
+  gap: 4px;
+  padding: 0 8px 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  transition:
+    border-color 140ms ease,
+    box-shadow 140ms ease,
+    color 140ms ease;
+}
+.shell-conversation-sort:hover,
+.shell-conversation-sort[data-state="open"] {
+  color: var(--foreground);
+  background: color-mix(in srgb, var(--primary) 8%, transparent);
+}
+.shell-conversation-sidebar .shell-conversation-sort:focus-visible {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 16%, transparent);
+}
+.shell-conversation-sidebar {
+  width: 100%;
+  min-width: 0;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 16px 8px 0;
+  border-right: 1px solid var(--border);
+  background: var(--shell-panel, var(--card));
+  overflow: hidden;
+}
+.shell-conversation-sidebar-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin: 0 0 14px;
+}
+/* the friends home, at the head of the list as the place with nothing open,
+   laid out like the compact rows beneath it so the two read as one list */
+.shell-friends-home-row {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  color: var(--foreground);
+}
+.shell-friends-home-icon {
+  display: flex;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--primary) 12%, transparent);
+  color: var(--primary);
+}
+/* requests waiting on you: a count in the accent colour, as unread counts are in red */
+.shell-request-pill {
+  margin-left: auto;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-size: 10px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  animation: shell-request-pop 240ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+/* starting a conversation, the one action of the list, laid out to be found */
+.shell-new-message {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 34px;
+  margin-bottom: 12px;
+  border: 1px solid color-mix(in srgb, var(--primary) 30%, transparent);
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--primary) 10%, transparent);
+  color: var(--primary);
+  font-size: 12px;
+  font-weight: 600;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease;
+}
+.shell-new-message:hover {
+  background: color-mix(in srgb, var(--primary) 17%, transparent);
+  border-color: color-mix(in srgb, var(--primary) 50%, transparent);
+}
+.shell-conversation-sidebar-filters {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.shell-conversation-sidebar-filters > * {
+  height: 32px;
+}
+.shell-conversation-sidebar-filters .shell-page-search {
+  flex: 1;
+  gap: 8px;
+  padding: 0 10px;
+}
+/* Out to the sidebar's edges with its inset inside, so the scrollbar sits
+   against the pane's edge and the end scrolls clear of the call panel and
+   dock (shell.css), as a server's channel list does. */
+.shell-conversation-sidebar-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overflow-y: auto;
+  flex: 1;
+  min-height: 0;
+  margin: 0 -8px;
+  padding: 0 8px 12px;
+}
+/* The whole row lights up, its actions included, in the same tint as ever.
+   The friends home row at the head of the list is lit the same way. */
+.shell-conversation-wrapper {
+  display: flex;
+  position: relative;
+  align-items: stretch;
+  min-width: 0;
+}
+.shell-conversation-wrapper,
+.shell-friends-home-row {
+  border-radius: 9px;
+  transition: background-color 140ms ease;
+}
+.shell-conversation-wrapper:hover,
+.shell-conversation-wrapper:has(.shell-conversation-row[aria-current="page"]) {
+  background: color-mix(in srgb, var(--primary) 11%, transparent);
+}
+/* in the sidebar, lit as a server's channels are */
+.shell-conversation-wrapper-compact:hover,
+.shell-friends-home-row:hover {
+  background: var(--muted);
+}
+.shell-conversation-wrapper-compact:has(.shell-conversation-row[aria-current="page"]),
+.shell-friends-home-row[aria-current="page"] {
+  background: var(--accent);
+}
+.shell-conversation-wrapper > [data-slot="context-menu-trigger"] {
+  flex: 1;
+  min-width: 0;
+}
+.shell-conversation-row {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  align-items: center;
+  gap: 15px;
+  border-radius: 9px;
+  padding: 17px 15px;
+  text-align: left;
+}
+.shell-conversation-copy {
+  flex: 1;
+  min-width: 0;
+}
+.shell-conversation-copy strong {
+  font-size: 13px;
+  font-weight: 550;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.shell-conversation-copy small {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.shell-conversation-time {
+  color: var(--muted-foreground);
+  font-size: 10px;
+  white-space: nowrap;
+}
+.shell-row-action {
+  color: var(--muted-foreground);
+  margin-left: 15px;
+  transition: opacity 140ms ease;
+}
+/* the actions, where it has any, take its place while the row is pointed at */
+.shell-conversation-wrapper:has(.shell-conversation-actions):is(:hover, :focus-within) .shell-row-action {
+  opacity: 0;
+}
+.shell-group-avatar {
+  display: flex;
+  width: 40px;
+  height: 40px;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border-radius: 13px;
+  background: color-mix(in srgb, var(--primary) 14%, transparent);
+  color: var(--primary);
+}
+.shell-conversation-compact {
+  padding: 11px 10px;
+  gap: 10px;
+}
+.shell-conversation-compact .shell-group-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+}
+.shell-conversation-compact .shell-conversation-copy strong {
+  font-size: 11px;
+}
+.shell-conversation-compact .shell-conversation-copy small {
+  font-size: 10px;
+}
+/* over the end of the row, there only while it is pointed at or focused;
+   still clickable while faded, as the pointer reveals it first */
+.shell-conversation-actions {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--shell-panel, var(--card));
+  opacity: 0;
+  translate: 0 -50%;
+  transition: opacity 140ms ease;
+}
+.shell-conversation-wrapper:is(:hover, :focus-within) .shell-conversation-actions {
+  opacity: 1;
+}
+.shell-conversation-split {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  color: var(--muted-foreground);
+  border-radius: 7px;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
+}
+.shell-conversation-split:hover {
+  background: color-mix(in srgb, var(--primary) 16%, transparent);
+  color: var(--primary);
+}
+.shell-conversation-remove:hover {
+  background: color-mix(in srgb, var(--destructive) 16%, transparent);
+  color: var(--destructive);
+}
+.shell-conversation-wrapper-compact .shell-conversation-actions {
+  right: 6px;
+}
+.shell-conversation-wrapper-compact .shell-conversation-split {
+  width: 24px;
+  height: 24px;
+}
+/* with nothing to point with, they sit at the end of the row instead */
+@media (hover: none) {
+  .shell-conversation-actions {
+    position: static;
+    align-self: center;
+    margin-right: 4px;
+    border: none;
+    background: none;
+    opacity: 1;
+    translate: none;
+  }
+}
+.shell-friend-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 18px;
+}
+.shell-server-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
+  gap: 20px;
+}
+.shell-server-section + .shell-server-section {
+  margin-top: 36px;
+}
+.shell-server-favourites .shell-section-heading h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.shell-server-favourites .shell-section-heading h2 > svg {
+  color: var(--primary);
+}
+.shell-favourites-empty {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 22px;
+  border: 1px dashed var(--border);
+  border-radius: 14px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 1.6;
+}
+.shell-favourites-empty > svg {
+  flex-shrink: 0;
+  color: var(--primary);
+}
+.shell-favourites-empty strong {
+  color: var(--foreground);
+  font-weight: 500;
+}
+.shell-server-card {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--shell-panel, var(--card)) 80%, transparent);
+}
+.shell-server-card:hover {
+  border-color: color-mix(in srgb, var(--server-color) 45%, transparent);
+}
+.shell-server-entry {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  gap: 12px;
+  padding: 20px 17px 12px;
+  text-align: left;
+}
+.shell-server-entry > span:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+}
+.shell-server-entry strong {
+  font-size: 14px;
+  font-weight: 600;
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.shell-server-entry small {
+  display: block;
+  font-size: 10px;
+  color: var(--muted-foreground);
+  margin-top: 5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.shell-server-entry > svg {
+  color: var(--muted-foreground);
+  flex-shrink: 0;
+}
+.shell-server-summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: space-between;
+  padding: 0 17px 15px;
+  font-size: 10px;
+  color: var(--muted-foreground);
+}
+.shell-server-summary > span:first-child {
+  margin-right: auto;
+}
+.shell-server-favourite {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 7px;
+}
+.shell-server-favourite:hover {
+  color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 12%, transparent);
+}
+.shell-server-favourite[aria-pressed="true"] {
+  color: var(--primary);
+}
+.shell-server-detailed {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  /* a taller neighbour's spare height goes to the channels, so the divider sits level across a row of cards */
+  grid-template-rows: auto auto 1fr;
+  border-radius: 10px;
+  padding-bottom: 14px;
+}
+/* the banner behind the name and summary rows; painted first, so they sit on it */
+.shell-server-backdrop {
+  grid-row: 1 / span 2;
+  grid-column: 1;
+  position: relative;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--server-color) 16%, transparent);
+}
+/* out of flow, so the banner's own proportions never set how tall the name rows are */
+.shell-server-backdrop img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+/* keeps the name readable on any banner, fading it out under the text and into the card below */
+.shell-server-backdrop::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--shell-panel, var(--card)) 88%, transparent) 0%,
+      color-mix(in srgb, var(--shell-panel, var(--card)) 55%, transparent) 60%,
+      color-mix(in srgb, var(--shell-panel, var(--card)) 15%, transparent) 100%
+    ),
+    linear-gradient(180deg, transparent 55%, color-mix(in srgb, var(--shell-panel, var(--card)) 70%, transparent));
+}
+/* positioned too, so they paint over the backdrop that comes before them */
+.shell-server-detailed > .shell-server-entry {
+  position: relative;
+  grid-row: 1;
+  grid-column: 1;
+}
+.shell-server-detailed > .shell-server-summary {
+  position: relative;
+  grid-row: 2;
+  grid-column: 1;
+}
+.shell-server-detailed .shell-server-badge {
+  border-radius: 12px;
+  box-shadow:
+    0 0 0 2px color-mix(in srgb, var(--server-color) 55%, transparent),
+    0 6px 16px #0006;
+}
+.shell-voice-faces,
+.shell-server-channel-group > button > .shell-voice-faces {
+  display: flex;
+  flex: none;
+  align-items: center;
+  /* the channel name's rule clips and stretches its span, and this one is a row of faces */
+  overflow: visible;
+}
+/* overlapping, with no ring: an opaque ring shows as a dark halo around transparent or shaped avatars */
+.shell-voice-faces > * + * {
+  margin-left: -4px;
+}
+.shell-voice-faces > small {
+  margin-left: 5px;
+  font-size: 10px;
+}
+.shell-server-channel-groups {
+  padding: 0 17px;
+}
+.shell-server-channel-group {
+  border-top: 1px solid var(--border);
+  padding: 16px 0 5px;
+}
+.shell-server-channel-group h3 {
+  text-transform: uppercase;
+  font-size: 9px;
+  letter-spacing: 0.14em;
+  margin-bottom: 10px;
+  color: var(--muted-foreground);
+  /* a category can carry any name */
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.shell-server-channel-group > button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 10px 7px;
+  border-radius: 6px;
+  text-align: left;
+  color: var(--muted-foreground);
+}
+.shell-server-channel-group > button:hover {
+  color: var(--foreground);
+  background: color-mix(in srgb, var(--primary) 10%, transparent);
+}
+.shell-server-channel-group > button > span {
+  color: var(--foreground);
+  font-size: 11px;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.shell-server-channel-group > button > small {
+  font-size: 10px;
+}
+.shell-channel-quiet {
+  display: block;
+  font-size: 10px;
+  color: var(--muted-foreground);
+  padding: 8px 0 14px;
+}
+@keyframes shell-request-pop {
+  from {
+    opacity: 0;
+    scale: 0.85;
+  }
+}
+@media (max-width: 1100px) {
+  .shell-page-heading {
+    align-items: flex-start;
+  }
+}
+@media (max-width: 850px) {
+  .shell-page-heading {
+    flex-direction: column;
+    gap: 15px;
+  }
+}
+@media (max-width: 600px) {
+  .shell-page {
+    --shell-page-gutter: 16px;
+    padding-top: 20px;
+    padding-bottom: 110px;
+  }
+  .shell-page-heading {
+    margin-top: 18px;
+  }
+  .shell-conversation-time {
+    display: none;
+  }
+  .shell-row-action {
+    display: none;
+  }
+  .shell-conversation-row:not(.shell-conversation-compact) {
+    padding: 14px 5px;
+    gap: 10px;
+  }
+  .shell-page-toolbar {
+    align-items: stretch;
+  }
+  .shell-page-search {
+    flex: 1;
+  }
+  .shell-conversation-compact .shell-conversation-copy small {
+    display: none;
+  }
+}

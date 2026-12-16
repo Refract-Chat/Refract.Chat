@@ -1,0 +1,19 @@
+# Standalone website deployment (home, docs and downloads), independent of the chat backend's Compose project.
+# HTTPS routing belongs in docker-compose.override.yaml, which Compose loads alongside this file; see the example.
+# CI publishes the image only as latest (release tags) and develop.
+
+networks:
+  website-net:
+
+services:
+  website:
+    image: ghcr.io/refract-chat/refract.chat/website:${DOCKER_TAG:-latest}
+    build:
+      # the build also reads ../sdk and ../frontend/public/brand, so its context is the repository root
+      context: ..
+      dockerfile: website/Dockerfile
+    restart: unless-stopped
+    #ports:
+    #  - "8080:8080"
+    networks:
+      - website-net

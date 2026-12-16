@@ -1,0 +1,2 @@
+# compiled modules are committed as they were built (scripts/build-app-audio.mjs)
+*.node binary

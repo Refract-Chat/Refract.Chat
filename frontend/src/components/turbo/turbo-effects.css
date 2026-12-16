@@ -1,0 +1,116 @@
+.turbo-hold-button {
+  position: relative;
+  min-height: 64px;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: none;
+}
+.turbo-hold-labels {
+  position: relative;
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  text-align: center;
+}
+.turbo-hold-primary {
+  font-weight: 750;
+}
+.turbo-hold-balance {
+  font-size: 9px;
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.8;
+}
+.turbo-hold-track {
+  position: absolute;
+  inset: auto 0 0;
+  height: 4px;
+  overflow: hidden;
+  background: #67471744;
+}
+.turbo-hold-track > span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform-origin: left;
+  background: linear-gradient(90deg, #805414, #a76c14);
+}
+.turbo-hold-button[data-holding="true"] {
+  box-shadow:
+    0 3px 0 #8f6222,
+    0 0 25px #e4ae4055;
+}
+.turbo-coin-burst {
+  position: absolute;
+  z-index: 5;
+  inset: 0;
+  display: none;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.turbo-burst-coin {
+  position: absolute;
+  top: 45%;
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: var(--coin-size);
+  aspect-ratio: 1;
+  border: 2px solid #ffeaa0;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #fff2b1, #efbd43 35%, #a96d0d 65%, #ffe69b);
+  color: #72440b;
+  box-shadow:
+    inset 0 0 0 1px #b78327,
+    2px 2px 0 #946215,
+    0 0 10px #edc45155;
+  font-family: Georgia, serif;
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1;
+  opacity: 0;
+  will-change: transform, opacity;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .turbo-dialog[data-animated="true"] .turbo-hold-button[data-charged="true"] {
+    animation: turbo-funds-rattle 0.16s linear infinite;
+  }
+  .turbo-dialog[data-animated="true"] .turbo-coin-burst {
+    display: block;
+  }
+  .turbo-dialog[data-animated="true"] .turbo-burst-coin {
+    animation: turbo-coin-flight var(--coin-duration) cubic-bezier(0.18, 0.62, 0.44, 1) var(--coin-delay) both;
+  }
+}
+@keyframes turbo-funds-rattle {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translate(1px, -1px);
+  }
+  75% {
+    transform: translate(-1px, 1px);
+  }
+}
+@keyframes turbo-coin-flight {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.3) rotate(0);
+  }
+  10% {
+    opacity: 1;
+  }
+  44% {
+    opacity: 1;
+    transform: translate(var(--coin-x), var(--coin-y)) scale(1) rotate(var(--coin-turn));
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--coin-land-x), var(--coin-land-y)) scale(0.75) rotate(var(--coin-end-turn));
+  }
+}

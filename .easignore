@@ -1,0 +1,43 @@
+# EAS archives this Git repository from its root, even when invoked from mobile/.
+# Only the app and its file:../sdk dependency are needed on the build worker.
+# Defining this file also skips EAS's recursive search for nested .gitignore files,
+# which otherwise reaches container-owned Redis data before applying ignore rules.
+/*
+!/.gitignore
+!/.easignore
+!/mobile
+!/sdk
+
+# .easignore replaces all .gitignore rules, so exclude generated files explicitly.
+node_modules
+dist
+.expo
+.data
+.test-data
+.kotlin
+web-build
+expo-env.d.ts
+*.tsbuildinfo
+/mobile/android
+/mobile/ios
+.metro-health-check*
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+.DS_Store
+*.orig.*
+*.bkp
+
+# Firebase config comes from the EAS File variable; signing credentials are managed by EAS.
+# Local env files and private signing files must stay out of the source archive.
+.env*
+google-services.json
+GoogleService-Info.plist
+credentials.json
+*.jks
+*.keystore
+*.p8
+*.p12
+*.pem
+*.key
+*.mobileprovision

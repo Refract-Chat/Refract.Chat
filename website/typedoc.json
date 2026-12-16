@@ -1,0 +1,28 @@
+{
+  "$schema": "https://typedoc-plugin-markdown.org/schema.json",
+  "entryPoints": ["../sdk/src/index.ts"],
+  "tsconfig": "../sdk/tsconfig.json",
+  "out": "src/docs/api/reference",
+  "docsRoot": "src",
+  "plugin": ["typedoc-plugin-missing-exports", "typedoc-plugin-markdown", "typedoc-vitepress-theme"],
+  "readme": "none",
+  "excludePrivate": true,
+  "excludeInternal": true,
+  "skipErrorChecking": true,
+  "hidePageHeader": true,
+  "hideBreadcrumbs": true,
+  "useCodeBlocks": true,
+  "parametersFormat": "table",
+  "interfacePropertiesFormat": "table",
+  "classPropertiesFormat": "table",
+  "typeDeclarationFormat": "table",
+  "sidebar": {
+    "autoConfiguration": true,
+    "format": "vitepress",
+    "pretty": false,
+    "collapsed": true
+  },
+  "placeInternalsInOwningModule": true,
+  "excludeExternals": true,
+  "sanitizeComments": true
+}

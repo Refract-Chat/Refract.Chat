@@ -1,0 +1,56 @@
+.turbo-badge {
+  pointer-events: auto;
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 22px;
+  aspect-ratio: 1;
+  border: 1px solid #fff1b2;
+  border-radius: 35%;
+  color: #664000;
+  background: linear-gradient(135deg, #fff9d8 0%, #ffe783 25%, #eeb321 54%, #fff2a8 75%, #cb8b08 100%);
+  box-shadow:
+    0 0 0 1px #76520b,
+    0 1px 6px #e9b52d66,
+    inset 0 1px 1px #fffdf0;
+}
+
+.turbo-badge-overlay {
+  position: absolute;
+  z-index: 2;
+  bottom: -1px;
+  left: -1px;
+  width: clamp(12px, 42%, 30px);
+}
+
+.turbo-badge > svg {
+  width: 74%;
+  height: 74%;
+  stroke-width: 2.3;
+}
+
+.turbo-badge::after {
+  content: "";
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  width: 7px;
+  height: 7px;
+  background: #fff9d5;
+  clip-path: polygon(50% 0%, 62% 37%, 100% 50%, 62% 62%, 50% 100%, 37% 62%, 0% 50%, 37% 37%);
+  filter: drop-shadow(0 0 2px #ffd54a);
+}
+
+.turbo-badge:focus-visible {
+  outline: 2px solid #ffdc63;
+  outline-offset: 3px;
+}
+
+.turbo-badge-tooltip {
+  max-width: 240px;
+  border: 1px solid #a27a25;
+  color: #fff0b3;
+  background: #241a07;
+  text-align: left;
+}

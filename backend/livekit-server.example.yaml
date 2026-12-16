@@ -1,0 +1,68 @@
+# github.com/livekit/livekit/blob/master/config-sample.yaml
+
+###
+### this is a development configuration for livekit
+### it provides a way for you to run it on your computer and test server-sided rtc connectivity
+### see `docker/` for a more production-ready config
+###
+
+### 1. copy this file to `backend/livekit-server.yaml`
+### 2. replace `YOUR_PRIVATE_IP` with your public ip. e.g. 192.168.12.37 (and nothing else)
+
+port: 7866
+
+redis:
+  address: localhost:6379
+
+# shared
+keys:
+  refract: DEV_TEST_LIVEKIT_SECRET_VALUE_DO_NOT_USE_IN_PROD
+  webhook: DEV_TEST_LIVEKIT_WEBHOOK_SECRET_VALUE_DO_NOT_USE_IN_PROD
+
+# removing someone from a call, or changing what they may publish, revokes the tokens LiveKit
+# already gave them for that room, so they can't reconnect with one (LiveKit 1.14+)
+token_revocation:
+  enabled: true
+
+# webhook configuration - LiveKit will send events to this URL
+webhook:
+  # set this to your backend API URL
+  urls:
+    - http://YOUR_PRIVATE_IP:8779/livekit/webhook # needs to call the dev server...
+
+  # api_key is used to sign webhook requests
+  api_key: webhook
+
+rtc:
+  # when set, LiveKit will attempt to use a UDP mux so all UDP traffic goes through
+  # listed port(s). To maximize system performance, we recommend using a range of ports
+  # greater or equal to the number of vCPUs on the machine.
+  # port_range_start & end must not be set for this config to take effect
+  udp_port: 7867
+  # when set, LiveKit enable WebRTC ICE over TCP when UDP isn't available
+  # this port *cannot* be behind load balancer or TLS, and must be exposed on the node
+  # WebRTC transports are encrypted and do not require additional encryption
+  # only 80/443 on public IP are allowed if less than 1024
+  tcp_port: 7868
+  # use_external_ip should be set to true for most cloud environments where
+  # the host has a public IP address, but is not exposed to the process.
+  # LiveKit will attempt to use STUN to discover the true IP, and advertise
+  # that IP with its clients
+  use_external_ip: false
+  node_ip: YOUR_PRIVATE_IP
+  # optional STUN servers for clients. When unset, clients use Google's public STUN servers, so every
+  # call sends each participant's public IP to Google. To keep that on this instance, run a STUN
+  # server (see docker-compose.override.example.yaml) and list it here
+  # stun_servers:
+  #   - livekit.example.com:3478
+
+# Default room config - Each room created will inherit these settings. If rooms are created explicitly with CreateRoom, they will take precedence over defaults
+room:
+  enabled_codecs:
+    - mime: audio/opus
+    - mime: video/vp8
+    # screen shares may also be published in these: H.264 is what a hardware
+    # encoder gives (the app's Automatic codec), VP9/AV1 are chosen by hand
+    - mime: video/h264
+    - mime: video/vp9
+    - mime: video/av1

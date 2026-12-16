@@ -1,0 +1,199 @@
+.modern-shell[data-layout="fusion"] .shell-wordmark {
+  padding: 4px;
+  min-width: 36px;
+  justify-content: center;
+}
+
+.modern-shell[data-layout="fusion"] .shell-channel-sidebar {
+  padding-top: 8px;
+}
+
+.shell-channel[data-voice-drop-active="true"] {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+
+.fusion-server-header {
+  padding-bottom: 8px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.fusion-server-banner {
+  position: relative;
+  aspect-ratio: 2.2;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--secondary);
+}
+
+.fusion-server-banner > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.fusion-server-banner-fallback {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  background:
+    radial-gradient(ellipse at 15% 10%, color-mix(in srgb, var(--server-color) 38%, transparent), transparent 70%),
+    linear-gradient(140deg, var(--secondary), var(--background));
+}
+
+.modern-shell[data-layout="fusion"] .fusion-server-collapse {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  min-width: 32px;
+  min-height: 32px;
+  color: var(--foreground);
+  /* all but clear at rest so it doesn't sit on the banner art; it fills in under the pointer */
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  opacity: 0.2;
+  filter: drop-shadow(0 1px 2px #0009);
+  transition:
+    opacity 150ms ease,
+    background-color 150ms ease,
+    border-color 150ms ease;
+}
+.modern-shell[data-layout="fusion"] .fusion-server-banner:hover .fusion-server-collapse {
+  opacity: 0.55;
+}
+.modern-shell[data-layout="fusion"] .fusion-server-banner .fusion-server-collapse:hover,
+.modern-shell[data-layout="fusion"] .fusion-server-banner .fusion-server-collapse:focus-visible {
+  opacity: 1;
+  filter: none;
+  background: var(--background);
+  border-color: var(--border);
+}
+/* nothing to hover on a touch screen, so it stays findable there */
+@media (hover: none) {
+  .modern-shell[data-layout="fusion"] .fusion-server-collapse {
+    opacity: 1;
+    filter: none;
+    background: var(--background);
+    border-color: var(--border);
+  }
+}
+
+.fusion-server-name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 58px;
+  margin-top: 8px;
+  padding: 8px 7px;
+  border-radius: 9px;
+  color: var(--foreground);
+  text-align: left;
+}
+
+/* matches the name row's padding, gap and radius so icons and edges line up */
+.fusion-server-events {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 40px;
+  margin-top: 6px;
+  padding: 8px 7px;
+  border-radius: 9px;
+  font-size: 14px;
+  color: var(--foreground);
+  text-align: left;
+}
+
+/* the same width as the server icon above, so the calendar sits centred under it and the labels line up */
+.fusion-server-events-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+}
+
+/* light neutral overlays that only deepen a step on hover and when selected, so they suit any theme */
+.fusion-server-name,
+.fusion-server-events {
+  background: color-mix(in srgb, var(--foreground) 3%, transparent);
+}
+
+.fusion-server-name:hover,
+.fusion-server-events:hover {
+  background: color-mix(in srgb, var(--foreground) 6%, transparent);
+}
+
+.fusion-server-name[data-state="open"],
+.fusion-server-events[aria-current] {
+  background: color-mix(in srgb, var(--foreground) 9%, transparent);
+}
+
+.fusion-server-details {
+  flex: 1;
+  min-width: 0;
+}
+
+.fusion-server-name strong {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.fusion-server-name small {
+  display: block;
+  margin-top: 3px;
+  font-size: 10px;
+  color: var(--muted-foreground);
+}
+
+.modern-shell[data-layout="fusion"] .shell-workspace {
+  position: relative;
+}
+
+.modern-shell[data-layout="fusion"] .shell-workspace:has(> .shell-sidebar-reopen) > .shell-main {
+  margin-left: 30px;
+}
+
+.shell-sidebar-reopen {
+  position: absolute;
+  top: 16px;
+  left: 0;
+  z-index: 25;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 44px;
+  border: 1px solid var(--border);
+  border-left: 0;
+  border-radius: 0 11px 11px 0;
+  background: var(--secondary);
+  color: var(--primary);
+  box-shadow: 3px 3px 12px #0003;
+}
+
+.shell-sidebar-reopen:hover {
+  background: var(--accent);
+}
+
+.fusion-server-name:focus-visible,
+.fusion-server-events:focus-visible,
+.shell-sidebar-reopen:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+@media (max-width: 540px) {
+  .fusion-server-banner {
+    aspect-ratio: 2.8;
+  }
+}

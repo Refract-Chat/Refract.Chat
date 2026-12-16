@@ -1,0 +1,65 @@
+networks:
+  traefik-net:
+    external: true
+    name: traefik-net
+
+services:
+  # phpmyadmin:
+  #   image: phpmyadmin/phpmyadmin:latest
+  #   environment:
+  #     PMA_HOST: mariadb
+  #     PMA_PORT: 3306
+  #     PMA_ARBITRARY: 0
+  #   depends_on:
+  #     - mariadb
+  #   restart: unless-stopped
+  #   networks:
+  #     refract-net:
+  #   ports:
+  #     - 8282:80
+
+  livekit:
+    # call media, published directly rather than through the proxy. These must match
+    # rtc.udp_port and rtc.tcp_port in livekit-server.yaml: to use other ports, change
+    # both, and keep the host and container port the same, since LiveKit tells clients
+    # the port it listens on
+    ports:
+      - 7867:7867/udp
+      - 7868:7868/tcp
+    networks:
+      traefik-net:
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=traefik-net"
+      - "traefik.http.services.livekit.loadbalancer.server.port=7866"
+
+      - "traefik.http.routers.livekit_https.rule=Host(`livekit.${BASE_DOMAIN}`)"
+      - "traefik.http.routers.livekit_https.entrypoints=https"
+      - "traefik.http.routers.livekit_https.tls.certResolver=refract_chat"
+      - "traefik.http.routers.livekit_https.middlewares=secure_site@file"
+
+  # Optional: this instance's own STUN server, so people's apps ask it rather than Google for their
+  # public address. STUN only: no relaying, no login, no certificate. Point rtc.stun_servers at it in
+  # livekit-server.yaml (livekit.example.com:3478). Check the flags against `turnserver --help` on the
+  # image before enabling it.
+  # stun:
+  #   image: coturn/coturn
+  #   restart: unless-stopped
+  #   command: ["-n", "--stun-only", "--log-file=stdout", "--listening-port=3478"]
+  #   ports:
+  #     - 3478:3478/udp
+  #   networks:
+  #     refract-net:
+
+  backend:
+    networks:
+      traefik-net:
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=traefik-net"
+      - "traefik.http.services.refract.loadbalancer.server.port=8778"
+
+      - "traefik.http.routers.refract_https.rule=Host(`${BASE_DOMAIN}`)"
+      - "traefik.http.routers.refract_https.entrypoints=https"
+      - "traefik.http.routers.refract_https.tls.certResolver=refract_chat"
+      - "traefik.http.routers.refract_https.middlewares=secure_site@file"

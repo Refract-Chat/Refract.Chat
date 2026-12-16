@@ -1,0 +1,4 @@
+dist/
+dist-regression/
+test-results/
+playwright-report/

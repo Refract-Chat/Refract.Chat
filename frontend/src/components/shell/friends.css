@@ -1,0 +1,290 @@
+/* The friends home rises into the stage where a conversation was. No fill
+   mode, so nothing is left translated once it has arrived. It sits beside a
+   sidebar rather than filling the window, so it keeps closer to its edges. */
+.shell-page.shell-friends-page {
+  --shell-page-gutter: clamp(20px, 3vw, 40px);
+  padding-top: 26px;
+  padding-bottom: 104px;
+  animation: shell-stage-rise 200ms cubic-bezier(0.2, 0, 0, 1);
+}
+@keyframes shell-stage-rise {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+.shell-friends-page .shell-page-actions {
+  gap: 6px;
+}
+.shell-friends-page .shell-page-heading .shell-page-button {
+  gap: 7px;
+  padding: 7px 11px;
+  border-radius: 8px;
+}
+.shell-friends-page .shell-page-heading .shell-page-button[aria-expanded="true"] {
+  background: color-mix(in srgb, var(--primary) 15%, transparent);
+  border-color: color-mix(in srgb, var(--primary) 40%, transparent);
+  color: var(--primary);
+}
+/* the small headings over each part of the page, as the sidebars label theirs */
+.shell-friends-label {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 8px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+}
+.shell-friends-label > span {
+  letter-spacing: normal;
+  text-transform: none;
+  font-size: 11px;
+  color: var(--primary);
+}
+
+/* ==================== Adding a friend ==================== */
+
+.shell-add-friend {
+  margin: 0 0 24px;
+  padding: 14px 16px 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--primary) 4%, transparent);
+  animation: shell-stage-rise 180ms cubic-bezier(0.2, 0, 0, 1);
+}
+.shell-add-friend h2 {
+  font-size: 14px;
+  font-weight: 600;
+}
+.shell-add-friend > p {
+  margin: 4px 0 12px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted-foreground);
+}
+.shell-add-friend-field {
+  position: relative;
+  max-width: 640px;
+}
+.shell-add-friend-row {
+  display: flex;
+  gap: 8px;
+}
+.shell-add-friend-row .shell-page-search {
+  flex: 1;
+}
+.shell-page-button.shell-add-friend-send {
+  padding: 7px 12px;
+  border-color: transparent;
+  border-radius: 8px;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-weight: 600;
+}
+.shell-page-button.shell-add-friend-send:hover:not(:disabled) {
+  background: var(--primary);
+  filter: brightness(1.08);
+}
+.shell-add-friend-results {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  z-index: 20;
+  max-height: 256px;
+  overflow-y: auto;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--popover);
+  box-shadow: 0 12px 30px #0004;
+}
+.shell-add-friend-result {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 7px 9px;
+  border-radius: 7px;
+  text-align: left;
+  font-size: 13px;
+}
+.shell-add-friend-result:hover {
+  background: color-mix(in srgb, var(--primary) 11%, transparent);
+}
+.shell-add-friend-result strong {
+  font-weight: 550;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.shell-add-friend-result small {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--muted-foreground);
+}
+.shell-add-friend-empty {
+  padding: 7px 9px;
+  font-size: 13px;
+  color: var(--muted-foreground);
+}
+.shell-add-friend-message {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  font-size: 12px;
+}
+.shell-add-friend-message[data-tone="error"] {
+  color: var(--destructive);
+}
+.shell-add-friend-message[data-tone="success"] {
+  color: var(--primary);
+}
+
+/* ==================== Requests ==================== */
+
+.shell-friend-requests {
+  margin: 0 0 26px;
+}
+/* slim cards side by side, wrapping to another row only when there are many;
+   rarely more than a handful, so all of them stay in view */
+.shell-request-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  gap: 8px;
+}
+.shell-request-grid + .shell-friends-label {
+  margin-top: 14px;
+}
+.shell-request-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 9px 10px 9px 9px;
+  border: 1px solid color-mix(in srgb, var(--primary) 35%, var(--border));
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--primary) 7%, var(--shell-panel, var(--card)));
+  animation: shell-request-pop 240ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+/* waiting on them: there, but quieter than the ones waiting on you */
+.shell-request-card[data-direction="outgoing"] {
+  border-style: dashed;
+  border-color: var(--border);
+  background: color-mix(in srgb, var(--shell-panel, var(--card)) 70%, transparent);
+}
+.shell-request-card > [data-slot="context-menu-trigger"] {
+  flex: 1;
+  min-width: 0;
+}
+.shell-request-identity {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-width: 0;
+  padding: 2px;
+  border-radius: 8px;
+  text-align: left;
+}
+.shell-request-identity > span {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.shell-request-identity strong {
+  font-size: 13px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.shell-request-identity small {
+  font-size: 11px;
+  color: var(--muted-foreground);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.shell-request-actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: 4px;
+}
+.shell-request-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--foreground);
+  white-space: nowrap;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease;
+}
+.shell-request-actions .shell-request-icon {
+  width: 30px;
+  padding: 0;
+  color: var(--muted-foreground);
+}
+.shell-request-actions .shell-request-accept-chat {
+  border-color: transparent;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-weight: 600;
+}
+.shell-request-accept-chat:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+.shell-request-accept:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--primary) 14%, transparent);
+  border-color: color-mix(in srgb, var(--primary) 45%, transparent);
+  color: var(--primary);
+}
+.shell-request-reject:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--destructive) 14%, transparent);
+  border-color: color-mix(in srgb, var(--destructive) 45%, transparent);
+  color: var(--destructive);
+}
+
+/* ==================== Everyone ==================== */
+
+.shell-friends-toolbar {
+  gap: 10px;
+  margin-bottom: 0;
+}
+.shell-friends-toolbar .shell-page-tabs button {
+  gap: 7px;
+  padding: 7px 11px;
+}
+.shell-friends-search {
+  flex: 0 1 300px;
+}
+.shell-friends-page .shell-friend-list {
+  margin-top: 14px;
+}
+.shell-friends-page .shell-conversation-row {
+  gap: 12px;
+  padding: 10px 12px;
+}
+@media (max-width: 600px) {
+  .shell-friends-search {
+    flex: 1 1 100%;
+  }
+  .shell-add-friend-row {
+    flex-direction: column;
+  }
+}

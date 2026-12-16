@@ -1,0 +1,63 @@
+name: refract-dev-second
+
+volumes:
+  redis_data:
+  mailpit_data:
+
+services:
+  redis:
+    image: redis:8.6
+    restart: unless-stopped
+    command: redis-server --appendonly yes
+    ports:
+      - "127.0.0.1:6769:6379"
+    volumes:
+      - redis_data:/data
+
+  livekit_redis:
+    image: redis:8.6
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 10s
+      retries: 30
+
+  livekit_server:
+    image: livekit/livekit-server:v1.14
+    restart: unless-stopped
+    command: --config /config.yaml
+    ports:
+      - "127.0.0.1:7966:7966/tcp"
+      - "127.0.0.1:7967:7967/udp"
+      - "127.0.0.1:7968:7968/tcp"
+    volumes:
+      - ./livekit-server.second.yaml:/config.yaml:ro
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      livekit_redis:
+        condition: service_healthy
+
+  search:
+    image: getmeili/meilisearch:v1.54
+    restart: unless-stopped
+    environment:
+      MEILI_ENV: development
+      MEILI_MASTER_KEY: second-dev-meili-key-not-for-production
+      MEILI_NO_ANALYTICS: "true"
+    ports:
+      - "127.0.0.1:7800:7700"
+
+  mailpit:
+    image: axllent/mailpit
+    restart: unless-stopped
+    volumes:
+      - mailpit_data:/data
+    ports:
+      - "127.0.0.1:8125:8025"
+      - "127.0.0.1:1125:1025"
+    environment:
+      MP_DATABASE: /data/mailpit.db
+      MP_SMTP_AUTH_ACCEPT_ANY: "1"
+      MP_SMTP_AUTH_ALLOW_INSECURE: "1"

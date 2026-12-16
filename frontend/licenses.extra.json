@@ -1,0 +1,21 @@
+[
+  {
+    "name": "Inter (font)",
+    "license": "OFL-1.1",
+    "url": "https://github.com/rsms/inter",
+    "author": "The Inter Project Authors",
+    "file": "public/licenses/inter-ofl-1.1.txt"
+  },
+  {
+    "name": "RNNoise (in @shiguredo/rnnoise-wasm)",
+    "license": "BSD-3-Clause",
+    "url": "https://github.com/xiph/rnnoise",
+    "author": "Jean-Marc Valin, Xiph.Org Foundation, Mozilla, Amazon",
+    "file": "public/licenses/rnnoise-bsd.txt"
+  },
+  {
+    "name": "signalsmith-stretch",
+    "license": "MIT",
+    "file": "public/licenses/signalsmith-stretch.txt"
+  }
+]

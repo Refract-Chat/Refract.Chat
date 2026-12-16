@@ -1,0 +1,16 @@
+[
+  {
+    "name": "FFmpeg (ffmpeg, ffprobe)",
+    "license": "GPL-2.0-or-later",
+    "url": "https://ffmpeg.org/download.html",
+    "author": "The FFmpeg developers",
+    "file": "/usr/local/share/licenses/ffmpeg/COPYING.GPLv2"
+  },
+  {
+    "name": "x264 (FFmpeg H.264 encoder)",
+    "license": "GPL-2.0-or-later",
+    "url": "https://code.videolan.org/videolan/x264",
+    "author": "The x264 developers",
+    "file": "/usr/local/share/licenses/ffmpeg/COPYING.GPLv2"
+  }
+]

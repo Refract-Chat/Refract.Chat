@@ -1,0 +1,28 @@
+Refract.Chat server image
+
+Refract.Chat is free software: you can redistribute it and/or modify it under the
+terms of the GNU Affero General Public License as published by the Free Software
+Foundation, either version 3 of the License, or (at your option) any later version.
+The SDK (sdk/) is licensed under the MIT licence.
+Copyright (C) 2026 Refract.Chat contributors.
+
+Source code: https://github.com/Refract-Chat/Refract.Chat
+If you run a modified version for other people, the AGPL requires you to offer
+them its source: set SOURCE_CODE_URL in .env to where it is.
+
+Third-party components
+- /app/THIRD_PARTY_NOTICES.json: the server's npm dependencies and FFmpeg, each
+  with its licence text.
+- /app/backend/dist/licenses/: the web app's third-party licences.
+- /usr/local/share/licenses/ffmpeg/: FFmpeg's licence (GPL-2.0-or-later), and in
+  BUILD its version, source download and the configuration it was built with.
+  FFmpeg is built from unmodified source by this repository's Dockerfile.
+  The libx264 encoder makes this build GPL; x264 source is available at
+  https://code.videolan.org/videolan/x264. Alpine package versions for x264,
+  dav1d and libvpx are recorded in BUILD; corresponding package recipes and
+  source locations are available at https://gitlab.alpinelinux.org/alpine/aports.
+- libvips, used by sharp, is LGPL-3.0-or-later; it ships unmodified as the
+  @img/sharp-libvips-* package, whose licence and source link are listed in
+  THIRD_PARTY_NOTICES.json (source: https://github.com/libvips/libvips).
+- The Alpine Linux and Node.js base image components are under their own licences;
+  see https://pkgs.alpinelinux.org and https://github.com/nodejs/node/blob/main/LICENSE.

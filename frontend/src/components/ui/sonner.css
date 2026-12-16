@@ -1,0 +1,82 @@
+/* Custom cards need the same bounded width as Sonner's standard messages. */
+.toaster[data-sonner-toaster] {
+  width: var(--width);
+}
+
+.toaster[data-sonner-toaster] [data-sonner-toast] {
+  width: 100%;
+  max-width: 100%;
+}
+
+/*
+ * A custom toast (message, call, badge) draws its own rounded card. Sonner
+ * still puts the toaster's toast classes - a panel background, shadow and
+ * blur - on the list item around it, and leaves that item square, so a box
+ * showed behind the card's rounded corners. Only the card draws a surface.
+ */
+.toaster [data-sonner-toast][data-styled="false"] {
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  border-radius: 0.75rem;
+}
+
+/*
+ * Sonner stacks the toaster at z-index 999999999, while menus portal to the
+ * body at z-50, so the reply box's context and + menus opened behind the toast.
+ * A menu is only up because the user just asked for it, so every menu sits
+ * above toasts. Radix copies the content's z-index onto its positioning
+ * wrapper as an inline style, hence !important there.
+ */
+[data-radix-popper-content-wrapper]:has(
+  > :is(
+    [data-slot="context-menu-content"],
+    [data-slot="context-menu-sub-content"],
+    [data-slot="dropdown-menu-content"],
+    [data-slot="dropdown-menu-sub-content"]
+  )
+) {
+  z-index: 1000000000 !important;
+}
+
+.toaster [data-sonner-toast][data-styled="true"] {
+  gap: 12px;
+  padding: 20px 44px 20px 20px;
+  font-size: 14px;
+}
+
+/* Sonner injects its stylesheet at runtime; outrank its styled/dark selectors. */
+.toaster[data-sonner-toaster] [data-sonner-toast][data-styled="true"] [data-close-button] {
+  top: 6px;
+  right: 6px;
+  left: auto;
+  width: 32px;
+  height: 32px;
+  transform: none;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+}
+
+.toaster[data-sonner-toaster] [data-sonner-toast][data-styled="true"] [data-close-button]:hover {
+  background: color-mix(in srgb, var(--foreground) 10%, transparent);
+}
+
+.toaster[data-sonner-toaster] [data-sonner-toast][data-styled="true"] [data-close-button] svg {
+  width: 16px;
+  height: 16px;
+  pointer-events: none;
+}
+
+.toaster [data-sonner-toast] [data-content] {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.toaster [data-sonner-toast] [data-title],
+.toaster [data-sonner-toast] [data-description] {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

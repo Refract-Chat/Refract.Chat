@@ -1,0 +1,679 @@
+<!doctype html>
+<!--
+  Basic: a small complete Refract activity, and a window onto the activity API
+  (https://refract.chat/docs/extend/activities). Everyone in it shares one button: it counts who pressed
+  it how often, and every 50th press is celebrated, bigger each time, with jokes
+  hidden at some numbers on the way. The debug sidebar (the bug in the corner)
+  logs every message Refract sends the page (←), what the SDK makes of it (·)
+  and everything the page sends (→), with Refract's answer to each.
+
+  To start your own, copy this folder into a new repository with
+  refract-activity.js and refract-activity.css beside it (any instance serves
+  both under /activities/), change the "../" below to "./", and publish it
+  over https.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Basic</title>
+    <link rel="stylesheet" href="../refract-activity.css" />
+    <style>
+      header.bar {
+        flex-wrap: wrap;
+        row-gap: 6px;
+        font-size: 13px;
+      }
+      #debug-toggle {
+        margin-left: auto;
+      }
+
+      main {
+        display: grid;
+        grid-template-columns: minmax(220px, 3fr) minmax(0, 2fr);
+        /* the debug sidebar, when it is open */
+        grid-auto-columns: minmax(0, 3fr);
+        gap: 12px;
+        padding: 12px;
+      }
+
+      .counter {
+        display: grid;
+        place-content: center;
+        justify-items: center;
+        gap: 16px;
+        padding: 20px;
+        text-align: center;
+        /* a grid item won't shrink below its content, and the status line never wraps:
+           in a narrow frame the counter would spill out of it */
+        min-width: 0;
+      }
+      #count {
+        color: var(--accent);
+        font-size: clamp(48px, 14vmin, 96px);
+        font-weight: 800;
+        font-variant-numeric: tabular-nums;
+        line-height: 1;
+        text-shadow: 0 0 36px color-mix(in srgb, var(--accent) 35%, transparent);
+      }
+      #press {
+        min-width: 140px;
+        min-height: 40px;
+        font-size: 15px;
+      }
+      #last {
+        margin: 0;
+      }
+
+      /* ---- who pressed it how often ---- */
+
+      #scores {
+        margin: 0;
+        padding: 6px;
+        list-style: none;
+      }
+      #scores:empty::before {
+        content: "Nobody has pressed it yet.";
+        display: block;
+        padding: 16px;
+        color: var(--muted);
+        text-align: center;
+      }
+      #scores li {
+        display: grid;
+        grid-template-columns: 2em minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 12px 6px 6px;
+        border-radius: var(--radius);
+        /* a bar behind each row, as long as their share of the top score */
+        background: linear-gradient(
+          to right,
+          color-mix(in srgb, var(--accent) 16%, transparent) var(--share),
+          transparent var(--share)
+        );
+        font-variant-numeric: tabular-nums;
+      }
+      #scores .rank {
+        color: var(--muted);
+        text-align: center;
+      }
+      #scores .name {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      #scores .self .name {
+        font-weight: 700;
+      }
+      #scores strong {
+        color: var(--accent);
+      }
+
+      /* ---- the debug sidebar: a column of its own once the bug is pressed ---- */
+
+      /* the log scrolls on its own; in a frame too short for it, the whole sidebar does */
+      #debug {
+        display: grid;
+        grid-row: 1;
+        grid-column: 3;
+        grid-template-rows: auto auto auto minmax(160px, 1fr);
+      }
+      #debug > header {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 6px 6px 6px 14px;
+        border-bottom: 1px solid var(--border);
+      }
+      #debug h2 {
+        margin: 0;
+        font-size: 13px;
+      }
+      #debug header small {
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+        font-size: 12px;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      #debug .row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        margin: 0;
+        padding: 8px 14px;
+        border-bottom: 1px solid var(--border);
+        font-size: 12px;
+      }
+      #debug strong {
+        font-weight: 600;
+      }
+      #try-number {
+        width: 7em;
+      }
+      #log {
+        margin: 0;
+        padding: 6px 0;
+        list-style: none;
+        font: 12px/1.5 var(--mono);
+      }
+      #log li {
+        display: grid;
+        grid-template-columns: 1.25em auto minmax(0, 1fr);
+        gap: 8px;
+        padding: 2px 14px;
+      }
+      #log li:hover {
+        background: color-mix(in srgb, var(--fg) 5%, transparent);
+      }
+      #log li::before {
+        font-weight: 700;
+        text-align: center;
+      }
+      #log time {
+        color: var(--muted);
+      }
+      #log span {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+      #log [data-kind="in"]::before {
+        content: "←";
+        color: var(--accent);
+      }
+      #log [data-kind="out"]::before {
+        content: "→";
+      }
+      #log [data-kind="note"] {
+        color: var(--muted);
+      }
+      #log [data-kind="note"]::before {
+        content: "·";
+      }
+      #log [data-kind="error"] {
+        color: var(--danger);
+      }
+      #log [data-kind="error"]::before {
+        content: "✕";
+      }
+
+      /* ---- milestones: confetti and a banner, over everything ---- */
+
+      #fx {
+        position: fixed;
+        inset: 0;
+        z-index: 2;
+        display: grid;
+        place-items: center;
+        overflow: hidden;
+        pointer-events: none;
+      }
+      #fx > span {
+        position: absolute;
+        font-size: 22px;
+      }
+      #banner {
+        margin: 0;
+        opacity: 0;
+        color: var(--accent);
+        font-weight: 900;
+        line-height: 1.1;
+        text-align: center;
+        text-shadow: 0 0 40px color-mix(in srgb, var(--accent) 60%, transparent);
+      }
+      #banner small {
+        display: block;
+        color: var(--fg);
+        font-size: 0.35em;
+        font-weight: 700;
+      }
+
+      /* narrow or short: the counter becomes a strip above the scores */
+      @media (max-width: 640px), (max-height: 360px) {
+        main {
+          grid-template-columns: minmax(0, 1fr);
+          grid-template-rows: auto minmax(0, 1fr);
+          grid-auto-rows: minmax(0, 1fr);
+          gap: 8px;
+          padding: 8px;
+        }
+        /* the debug sidebar takes the scores' place */
+        #debug {
+          grid-row: 2;
+          grid-column: 1;
+        }
+        #scores:has(~ #debug:not([hidden])) {
+          display: none;
+        }
+        .counter {
+          display: flex;
+          align-items: center;
+          gap: 14px;
+          padding: 6px 8px 6px 16px;
+          text-align: left;
+        }
+        #count {
+          font-size: 36px;
+        }
+        #press {
+          order: 1;
+          min-width: 0;
+          min-height: 34px;
+          font-size: inherit;
+        }
+        #last {
+          flex: 1;
+          min-width: 0;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+      }
+      /* too short for scores worth reading: the counter alone, scrolling in a frame
+         too short even for that (under a call's bar and people) rather than spilling out of it */
+      @media (max-height: 220px) {
+        main {
+          grid-template-rows: auto;
+          overflow: auto;
+          overscroll-behavior: contain;
+          scrollbar-width: thin;
+          scrollbar-color: var(--border) transparent;
+        }
+        #scores {
+          display: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="bar">
+      <ul id="people" class="chips" aria-label="In the activity"></ul>
+      <button
+        id="debug-toggle"
+        class="button ghost icon"
+        type="button"
+        aria-label="Debug"
+        aria-controls="debug"
+        aria-expanded="false"
+        title="Debug">
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round">
+          <path d="m8 2 1.88 1.88M14.12 3.88 16 2M9 7.13v-1a3 3 0 1 1 6 0v1" />
+          <path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6M12 20v-9" />
+          <path d="M6.53 9C4.6 8.8 3 7.1 3 5M6 13H2M3 21c0-2.1 1.7-3.9 3.8-4M20.97 5c0 2.1-1.6 3.8-3.5 4M22 13h-4" />
+          <path d="M17.2 17c2.1.1 3.8 1.9 3.8 4" />
+        </svg>
+      </button>
+    </header>
+    <main>
+      <section class="counter card" aria-label="Counter">
+        <output id="count" aria-live="polite">0</output>
+        <button id="press" class="button primary" type="button" disabled>Press</button>
+        <p id="last" class="status">Waiting for Refract…</p>
+      </section>
+      <ol id="scores" class="card scroll" aria-label="Presses"></ol>
+      <aside id="debug" class="card scroll" aria-label="Debug" hidden>
+        <header>
+          <h2>Messages</h2>
+          <small class="muted">← from Refract · → to Refract</small>
+          <button id="clear" class="button ghost" type="button">Clear</button>
+        </header>
+        <p class="row muted">
+          <span>You <strong id="self">…</strong></span>
+          <span>Leader <strong id="leader">…</strong></span>
+        </p>
+        <form id="try" class="row">
+          <label class="muted" for="try-number">Preview a milestone</label>
+          <input id="try-number" class="input" type="number" min="1" value="1000" />
+          <button class="button" type="submit">Celebrate</button>
+        </form>
+        <ol id="log" class="scroll" aria-label="Messages"></ol>
+      </aside>
+    </main>
+    <div id="fx" aria-hidden="true"><p id="banner"></p></div>
+    <script type="module">
+      import { connectToRefract } from "../refract-activity.js";
+
+      // ---- the page ----
+
+      const selfName = document.getElementById("self");
+      const leaderName = document.getElementById("leader");
+      const peopleList = document.getElementById("people");
+      const countOutput = document.getElementById("count");
+      const pressButton = document.getElementById("press");
+      const lastPress = document.getElementById("last");
+      const scoreList = document.getElementById("scores");
+      const debugToggle = document.getElementById("debug-toggle");
+      const debugPanel = document.getElementById("debug");
+      const logList = document.getElementById("log");
+      const clearButton = document.getElementById("clear");
+      const tryForm = document.getElementById("try");
+      const tryNumber = document.getElementById("try-number");
+      const fx = document.getElementById("fx");
+      const banner = document.getElementById("banner");
+
+      const calm = matchMedia("(prefers-reduced-motion: reduce)");
+
+      // ---- the log: every message in and out ----
+
+      const MAX_LOG_LINES = 200;
+
+      // The log follows new lines while the reader is at the bottom, so scrolling
+      // back to read isn't undone. It is scrolled here, never with scrollIntoView,
+      // which would scroll the Refract window around the frame too.
+      let following = true;
+      logList.addEventListener("scroll", () => {
+        following = logList.scrollHeight - logList.scrollTop - logList.clientHeight < 24;
+      });
+      const followLog = () => following && (logList.scrollTop = logList.scrollHeight);
+      new ResizeObserver(followLog).observe(logList);
+
+      // names and messages are other people's text: always set as text, never as HTML
+      function log(kind, text) {
+        const line = document.createElement("li");
+        line.dataset.kind = kind;
+        const time = document.createElement("time");
+        time.textContent = new Date().toLocaleTimeString();
+        const body = document.createElement("span");
+        body.textContent = text;
+        line.append(time, body);
+        logList.append(line);
+        while (logList.childElementCount > MAX_LOG_LINES) logList.firstElementChild.remove();
+        followLog();
+      }
+
+      // Everything Refract sends the page, as it arrives. connectToRefract
+      // listens the same way; this listener is only here to show the messages.
+      addEventListener("message", (event) => {
+        if (event.source === parent) log("in", JSON.stringify(event.data));
+      });
+
+      // ---- Refract ----
+
+      const refract = connectToRefract();
+      log("out", '{"type":"ready"}  connectToRefract asks for the session');
+
+      const isLeader = () => refract.self !== null && refract.leader?.id === refract.self.id;
+      const personOf = (id) => refract.participants.find((person) => person.id === id);
+      // someone who pressed it and left is still on the scores, under the name they had
+      const nameOf = (id) =>
+        id === refract.self?.id ? "You" : (personOf(id)?.name ?? scores.get(id)?.name ?? "Someone");
+
+      // every broadcast goes out through here, so the log shows it and Refract's answer to it
+      async function send(data, to) {
+        log("out", `broadcast ${JSON.stringify(data)}${to ? ` to ${to.join(", ")}` : ""}`);
+        try {
+          await refract.broadcast(data, to);
+        } catch (error) {
+          log("error", error.message);
+        }
+      }
+
+      // ---- what everyone shares: who pressed it how often ----
+
+      /** user ID → { id, name, count }, in the order they first pressed it */
+      const scores = new Map();
+      const total = () => [...scores.values()].reduce((sum, score) => sum + score.count, 0);
+
+      function press(id) {
+        const score = scores.get(id) ?? { id, name: personOf(id)?.name ?? "Someone", count: 0 };
+        score.count += 1;
+        scores.set(id, score);
+        const n = total();
+        lastPress.textContent = `${nameOf(id)} pressed it`;
+        if (n % MILESTONE === 0 || isSpecial(n)) lastPress.textContent += `: ${n}! ${celebrate(n)}`;
+        if (!calm.matches) {
+          countOutput.animate([{ transform: "scale(1.2)" }, { transform: "none" }], {
+            duration: 260,
+            easing: "cubic-bezier(.2, .8, .2, 1)",
+          });
+        }
+      }
+
+      // ---- milestones: every 50th press, bigger each time, with jokes hidden on the way ----
+      //
+      // The total is the same in every copy, so everyone celebrates together. Which
+      // effects a number hides is worked out from the number itself, never chosen at
+      // random, so everyone sees the same ones; the bigger the number, the more stack up.
+
+      const MILESTONE = 50;
+      const CONFETTI = ["🎉", "✨", "🎊", "⭐", "💥", "🔥", "🦆", "🍕"];
+      // numbers with something to say; any repdigit (777), power of two (256) or thousand hides effects too
+      const JOKES = {
+        42: "the answer",
+        69: "nice",
+        314: "π",
+        404: "presses not found",
+        666: "🤘",
+        1234: "…5",
+        1337: "l33t",
+        9001: "it's over 9000!",
+      };
+      const isSpecial = (n) =>
+        n in JOKES || n % 1000 === 0 || /^(\d)\1{2,}$/.test(String(n)) || (n >= 64 && (n & (n - 1)) === 0);
+
+      // in over the first tenth, held, out over the last
+      const held = (from, to) => [from, { ...to, offset: 0.1 }, { ...to, offset: 0.9 }, from];
+      const EFFECTS = [
+        { name: "🙃 upside down", target: "main", keyframes: held({ rotate: "0deg" }, { rotate: "180deg" }) },
+        { name: "🛞 barrel roll", target: "main", keyframes: [{ rotate: "0turn" }, { rotate: "2turn" }] },
+        { name: "🪞 mirror", target: "main", keyframes: held({ scale: "1 1" }, { scale: "-1 1" }) },
+        { name: "👓 blurry", target: "main", keyframes: held({ filter: "blur(0)" }, { filter: "blur(4px)" }) },
+        { name: "🪩 disco", target: "body", keyframes: [{ filter: "hue-rotate(0)" }, { filter: "hue-rotate(5turn)" }] },
+        { name: "🌚 negative", target: "body", keyframes: held({ filter: "invert(0)" }, { filter: "invert(1)" }) },
+        {
+          name: "🤡 comic sans",
+          target: "body",
+          keyframes: held({ fontFamily: "var(--font)" }, { fontFamily: '"Comic Sans MS", "Comic Neue", cursive' }),
+        },
+        { name: "🐜 tiny button", target: "#press", keyframes: held({ scale: "1" }, { scale: "0.25" }) },
+        { name: "🐘 huge button", target: "#press", keyframes: held({ scale: "1" }, { scale: "2.5" }) },
+        { name: "🔍 zoom", target: "#count", keyframes: held({ scale: "1" }, { scale: "3" }) },
+        { name: "🪂 gravity", target: ".counter", keyframes: held({ translate: "0 0" }, { translate: "0 110vh" }) },
+        {
+          name: "🍮 jelly",
+          target: "main",
+          keyframes: ["0", "14deg, 3deg", "-12deg, -2deg", "8deg", "-5deg", "3deg", "0"].map((skew) => ({
+            transform: `skew(${skew})`,
+          })),
+        },
+      ];
+
+      // a number's place among 0…1, spread evenly however close the numbers (Fibonacci hashing)
+      const fraction = (n) => (Math.imul(n, 0x9e3779b1) >>> 0) / 2 ** 32;
+      function effectsFor(n) {
+        const stack = Math.max(1, String(n).length - 1);
+        const picks = Array.from({ length: stack }, (_, i) => EFFECTS[Math.floor(fraction(n + i) * EFFECTS.length)]);
+        return [...new Set(picks)];
+      }
+
+      /** celebrates the total reaching n, and says how */
+      function celebrate(n) {
+        // 1 at 50, one more each time the total doubles: 2 at 100, 3 at 200 … about 8.6 at 10,000
+        const power = Math.min(12, 1 + Math.log2(Math.max(1, n / MILESTONE)));
+        const hidden = isSpecial(n) ? effectsFor(n) : [];
+        const caption = [JOKES[n], ...hidden.map((effect) => effect.name)].filter(Boolean).join(" + ");
+        log("note", `milestone ${n}${caption && `: ${caption}`}`);
+        if (calm.matches) return caption;
+
+        const duration = 1500 + power * 500;
+        const words = document.createElement("small");
+        words.textContent = caption;
+        banner.replaceChildren(`${n}!`, words);
+        banner.style.fontSize = `min(${32 + power * 12}px, 22vmin)`;
+        banner.animate(
+          [
+            { opacity: 0, scale: 0.2 },
+            { opacity: 1, scale: 1, offset: 0.15 },
+            { opacity: 1, scale: 1.1, offset: 0.8 },
+            { opacity: 0, scale: 1.6 },
+          ],
+          { duration, easing: "ease-out" },
+        );
+
+        // a shake that settles, harder each time
+        const shake = Array.from({ length: 12 }, (_, i) => {
+          const reach = power * 3 * (1 - i / 12);
+          return { translate: `${(Math.random() - 0.5) * 2 * reach}px ${(Math.random() - 0.5) * 2 * reach}px` };
+        });
+        document.body.animate([...shake, { translate: "0 0" }], { duration: 400 + power * 80 });
+
+        confetti(Math.round(power * 20));
+        for (const effect of hidden) {
+          document
+            .querySelector(effect.target)
+            .animate(effect.keyframes, { duration: duration + 2000, easing: "ease-in-out" });
+        }
+        return caption;
+      }
+
+      /** bits burst out of the button, then fall */
+      function confetti(amount) {
+        const { left, top, width, height } = pressButton.getBoundingClientRect();
+        for (let i = 0; i < amount; i++) {
+          const bit = document.createElement("span");
+          bit.textContent = CONFETTI[i % CONFETTI.length];
+          bit.style.left = `${left + width / 2}px`;
+          bit.style.top = `${top + height / 2}px`;
+          fx.append(bit);
+          const x = (Math.random() - 0.5) * innerWidth;
+          const y = -Math.random() * innerHeight * 0.6;
+          bit.animate(
+            [
+              { translate: "0 0", rotate: "0turn" },
+              { translate: `${x}px ${y}px`, offset: 0.3 },
+              { translate: `${x * 1.4}px ${innerHeight}px`, rotate: `${(Math.random() - 0.5) * 6}turn` },
+            ],
+            { duration: 1400 + Math.random() * 1200, easing: "cubic-bezier(.2, .6, .4, 1)" },
+          ).onfinish = () => bit.remove();
+        }
+      }
+
+      // ---- what the others' copies send ----
+
+      refract.onMessage((from, data) => {
+        switch (data?.type) {
+          case "press":
+            press(from);
+            break;
+          case "hello":
+            // they opened it late: the leader tells them alone what they missed
+            if (isLeader()) void send({ type: "scores", scores: [...scores.values()] }, [from]);
+            break;
+          case "scores":
+            if (!Array.isArray(data.scores)) break;
+            scores.clear();
+            for (const score of data.scores) {
+              const { id, name, count } = score ?? {};
+              if (!Number.isSafeInteger(id) || typeof name !== "string" || !Number.isSafeInteger(count) || count < 1)
+                continue;
+              scores.set(id, { id, name: name.slice(0, 64), count });
+            }
+            log("note", `caught up by ${nameOf(from)}: ${total()} presses by ${scores.size} people`);
+            break;
+        }
+        render();
+      });
+
+      refract.onParticipants((participants, { joined, left }) => {
+        const names = (people) => people.map((person) => person.name).join(", ");
+        if (joined.length) log("note", `opened it: ${names(joined)}`);
+        if (left.length) log("note", `closed it: ${names(left)}`);
+        renderPeople();
+      });
+
+      // ---- what this person does ----
+
+      pressButton.addEventListener("click", () => {
+        press(refract.self.id);
+        render();
+        void send({ type: "press" });
+      });
+      clearButton.addEventListener("click", () => logList.replaceChildren());
+      debugToggle.addEventListener("click", () => {
+        debugPanel.hidden = !debugPanel.hidden;
+        debugToggle.setAttribute("aria-expanded", String(!debugPanel.hidden));
+      });
+      // only here: try a milestone's effects without pressing a thousand times
+      tryForm.addEventListener("submit", (event) => {
+        event.preventDefault();
+        if (Number.isSafeInteger(tryNumber.valueAsNumber) && tryNumber.valueAsNumber > 0)
+          celebrate(tryNumber.valueAsNumber);
+      });
+
+      // ---- drawing ----
+
+      /** someone's picture, or the first letter of their name when it has none or won't load */
+      function avatar(person) {
+        const element = document.createElement("span");
+        element.className = "avatar";
+        element.dataset.initial = (Array.from(person.name.trim())[0] ?? "?").toUpperCase();
+        if (person.avatarUrl) {
+          const picture = new Image();
+          picture.alt = "";
+          picture.referrerPolicy = "no-referrer";
+          picture.addEventListener("error", () => picture.remove());
+          picture.src = person.avatarUrl;
+          element.append(picture);
+        }
+        return element;
+      }
+
+      function render() {
+        countOutput.textContent = String(total());
+        const ranked = [...scores.values()].sort((a, b) => b.count - a.count);
+        scoreList.replaceChildren(
+          ...ranked.map((score, index) => {
+            const row = document.createElement("li");
+            row.classList.toggle("self", score.id === refract.self?.id);
+            row.style.setProperty("--share", `${(score.count / ranked[0].count) * 100}%`);
+            const rank = document.createElement("span");
+            rank.className = "rank";
+            rank.textContent = ["🥇", "🥈", "🥉"][index] ?? String(index + 1);
+            const name = document.createElement("span");
+            name.className = "name";
+            name.textContent = nameOf(score.id);
+            const count = document.createElement("strong");
+            count.textContent = String(score.count);
+            row.append(rank, name, count);
+            return row;
+          }),
+        );
+      }
+
+      function renderPeople() {
+        selfName.textContent = refract.self?.name ?? "…";
+        leaderName.textContent = refract.leader ? `${refract.leader.name}${isLeader() ? " (you)" : ""}` : "…";
+        peopleList.replaceChildren(
+          ...refract.participants.map((person) => {
+            const chip = document.createElement("li");
+            chip.append(avatar(person), person.name);
+            return chip;
+          }),
+        );
+      }
+
+      // ---- start ----
+
+      const session = await refract.ready;
+      document.documentElement.dataset.theme = session.theme;
+      log("note", `ready: you are ${session.self.name}, in session ${session.sessionId}`);
+      pressButton.disabled = false;
+      lastPress.textContent = "Press it: everyone in the activity sees it.";
+      render();
+      renderPeople();
+      // Messages are not kept, so ask for the scores. Ask now, not when Refract
+      // says you joined: until this page has loaded, nothing sent to it arrives.
+      void send({ type: "hello" });
+    </script>
+  </body>
+</html>

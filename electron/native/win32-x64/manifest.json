@@ -1,0 +1,16 @@
+{
+  "package": "process-audio-capture",
+  "version": "1.0.14",
+  "integrity": "sha512-dh6p0HPgUbwf/akoBONnYrxaWYlWeB59Ui78GGfGmlZtM5ixaCtNmyp+LKcjsw3JGHT0XDipOHOCjK6B8RbrgA==",
+  "nodeAddonApi": "7.1.1",
+  "nodeGyp": "13.0.2",
+  "electron": "41.10.7",
+  "arch": "x64",
+  "file": "process-audio-capture.node",
+  "sha256": "a77ecdf07777e7e9d5aebc722c7f11437d203ee049f756a7e2857e772a87726b",
+  "appListing": {
+    "id": "running-apps-with-windows-v2",
+    "file": "source/process_list.cpp",
+    "sha256": "c7d604b4af097000d1d389dc677c2ac084956610e7e45a6d62e52e3ca965f08f"
+  }
+}

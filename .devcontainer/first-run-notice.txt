@@ -1,0 +1,9 @@
+👋 Welcome to Refract.Chat!
+   This image includes all required runtimes and tools for: TypeScript, Node.js, Docker, etc.
+
+   You should be able to start the services using the run pane.
+
+   Default Users - The default password is `password`.
+   - admin@localhost
+   - bob@localhost
+   - alice@localhost

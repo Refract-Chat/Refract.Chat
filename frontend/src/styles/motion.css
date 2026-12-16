@@ -1,0 +1,29 @@
+/* What moves, for the whole page: the shell, and everything portalled out of
+   it (menus, dialogs, toasts) or drawn without it (the sign-in pages). The
+   root's attributes come from ThemeContext; see website/src/docs/internals/frontend/effects.md.
+   Components gate their own decorative loops on data-effects as well, and JS
+   loops ask hooks/useMotionAllowed. */
+
+/* animation turned off: nothing moves. The call fixture sets it on its shell. */
+:is(:root, .modern-shell)[data-animations="false"] *,
+:is(:root, .modern-shell)[data-animations="false"] *::before,
+:is(:root, .modern-shell)[data-animations="false"] *::after {
+  animation: none !important;
+  transition: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* nobody can see a hidden page, so whatever loops waits for them to come back */
+:root[data-hidden] *,
+:root[data-hidden] *::before,
+:root[data-hidden] *::after {
+  animation-play-state: paused !important;
+}

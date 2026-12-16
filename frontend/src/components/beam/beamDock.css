@@ -1,0 +1,61 @@
+.beam-dock {
+  max-height: 260px;
+}
+
+.beam-dock[data-floating="true"] {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  z-index: 20;
+}
+
+.beam-dock[data-floating="true"] .beam-weather-card {
+  margin-bottom: 0;
+}
+
+.beam-dock[data-floating="true"] .beam-character {
+  cursor: grab;
+  touch-action: none;
+}
+
+.beam-dock[data-dragging="true"] .beam-character {
+  cursor: grabbing;
+}
+
+.beam-dock[data-floating="true"][data-compact="true"] {
+  width: max-content;
+  justify-content: flex-end;
+  flex-direction: row-reverse;
+}
+
+.beam-dock[data-compact="true"] {
+  width: 240px;
+  flex-basis: 132px;
+  max-height: 132px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  overflow: hidden;
+}
+
+.beam-dock[data-compact="true"] .beam-scene {
+  flex: 0 0 164px;
+  margin: 0;
+}
+
+.beam-dock[data-compact="true"] .beam-weather-card {
+  width: auto;
+  min-width: 63px;
+  margin: 0;
+  padding: 5px 7px;
+  justify-content: center;
+}
+
+.beam-dock[data-compact="true"] .beam-weather-temperature {
+  font-size: 15px;
+}
+
+.beam-dock[data-compact="true"] .beam-weather-card:empty {
+  display: none;
+}

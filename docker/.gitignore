@@ -1,0 +1,9 @@
+.env
+
+app.config.yaml
+livekit-server.yaml
+
+*.override.yaml
+*.overrides.yaml
+
+data/

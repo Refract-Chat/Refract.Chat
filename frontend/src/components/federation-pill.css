@@ -1,0 +1,52 @@
+.federation-pill {
+  border-color: transparent;
+  background-color: transparent;
+  transition:
+    background-color 180ms ease,
+    border-color 180ms ease;
+}
+
+.federation-pill-label {
+  min-width: 0;
+  max-width: 0;
+  margin-inline-start: 0;
+  opacity: 0;
+  transition:
+    max-width 180ms ease,
+    margin-inline-start 180ms ease,
+    opacity 180ms ease;
+}
+
+.federation-pill:is(:hover, :focus-visible, .federation-pill-expanded),
+:is(button, [role="button"]):focus-visible .federation-pill {
+  border-color: color-mix(in srgb, var(--color-violet-400, #a78bfa) 40%, transparent);
+  background-color: color-mix(in srgb, var(--color-violet-400, #a78bfa) 10%, transparent);
+}
+
+.federation-pill:is(:hover, :focus-visible, .federation-pill-expanded) .federation-pill-label,
+:is(button, [role="button"]):focus-visible .federation-pill-label {
+  max-width: 16rem;
+  margin-inline-start: 0.25rem;
+  opacity: 1;
+}
+
+/* Touch devices cannot hover to reveal an instance name. */
+@media (hover: none) {
+  .federation-pill {
+    border-color: color-mix(in srgb, var(--color-violet-400, #a78bfa) 40%, transparent);
+    background-color: color-mix(in srgb, var(--color-violet-400, #a78bfa) 10%, transparent);
+  }
+
+  .federation-pill-label {
+    max-width: 16rem;
+    margin-inline-start: 0.25rem;
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .federation-pill,
+  .federation-pill-label {
+    transition: none;
+  }
+}

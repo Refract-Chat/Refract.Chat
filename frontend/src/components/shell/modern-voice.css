@@ -1,0 +1,274 @@
+.modern-call-bar {
+  position: fixed;
+  left: 16px;
+  bottom: var(--call-bar-bottom, 16px);
+  z-index: 45;
+  width: min(352px, calc(100vw - 32px));
+  min-height: 54px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 8px;
+  border: 1px solid color-mix(in srgb, var(--primary) 48%, transparent);
+  border-radius: 10px;
+  background: var(--shell-panel, var(--card));
+  color: var(--foreground);
+  box-shadow: 0 10px 30px #0003;
+  backdrop-filter: var(--fusion-blur);
+}
+.modern-call-bar[data-dock-hover] {
+  outline: 2px solid var(--primary);
+  outline-offset: 4px;
+}
+.modern-call-bar button {
+  border-radius: 7px;
+  padding: 7px 5px;
+  flex-shrink: 0;
+}
+.modern-call-bar button:hover {
+  background: color-mix(in srgb, var(--primary) 15%, transparent);
+}
+.modern-call-bar button:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+}
+.modern-call-bar button[aria-pressed="true"] {
+  color: #dd9c8b;
+}
+[data-theme="light"] .modern-call-bar button[aria-pressed="true"] {
+  color: #b4432f;
+}
+.modern-call-bar .modern-call-summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+  text-align: left;
+}
+.modern-call-summary .modern-call-text {
+  flex: 1;
+  min-width: 0;
+}
+.modern-call-summary strong {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.modern-call-summary strong {
+  font-size: 11px;
+  font-weight: 700;
+}
+/* Leave room for the shape-matched activity stroke outside each picture. */
+.modern-call-peers {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  padding: 3px;
+}
+.modern-call-peer + .modern-call-peer {
+  margin-left: -4px;
+}
+/* mixed toward the foreground so the hue stays readable on light and dark themes alike */
+.modern-call-ping {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 3px;
+  font-size: 10px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.modern-call-ping[data-quality="good"] {
+  color: color-mix(in srgb, #3fae68 72%, var(--foreground));
+}
+.modern-call-ping[data-quality="fair"] {
+  color: color-mix(in srgb, #d6a033 72%, var(--foreground));
+}
+.modern-call-ping[data-quality="poor"] {
+  color: color-mix(in srgb, #d65f4c 72%, var(--foreground));
+}
+.modern-call-title .modern-call-stats {
+  display: flex;
+  align-self: stretch;
+  align-items: center;
+  padding: 2px 4px;
+}
+.modern-call-status {
+  flex-shrink: 0;
+  font-size: 9px;
+  font-style: italic;
+  color: var(--primary);
+  white-space: nowrap;
+}
+.modern-call-disconnect,
+.modern-call-end-stream {
+  color: #df9a8e !important;
+  background: #b9716422 !important;
+}
+[data-theme="light"] :is(.modern-call-disconnect, .modern-call-end-stream) {
+  color: #a83a2b !important;
+}
+/* The call panel, from the bottom up: its title, which it is dragged by; mute,
+   deafen and leave; then the media drawer. Docked, it sits above the
+   navigation dock in the sidebar's column; floating, FloatingCallBar places it. */
+.modern-call-bar[data-layout="fusion"] {
+  left: 12px;
+  width: calc(var(--shell-sidebar-width, 256px) - 24px);
+  min-height: 0;
+  max-height: calc(100dvh - var(--call-bar-bottom, 16px) - 72px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
+  padding: 5px;
+  border-radius: 12px;
+}
+.modern-call-bar[data-layout="fusion"][data-call-docked="false"] {
+  max-height: calc(100dvh - 16px);
+  box-shadow: 0 16px 40px #0005;
+}
+.modern-call-bar[data-dragging] {
+  user-select: none;
+  opacity: 0.92;
+}
+.modern-call-drawer,
+.modern-call-primary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 3px;
+}
+.modern-call-drawer[hidden] {
+  display: none;
+}
+:is(.modern-call-drawer, .modern-call-primary) button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 30px;
+  padding: 5px;
+  border: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--foreground) 3%, transparent);
+}
+:is(.modern-call-drawer, .modern-call-primary) button svg {
+  flex-shrink: 0;
+}
+:is(.modern-call-drawer, .modern-call-primary) button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+:is(.modern-call-drawer, .modern-call-primary) button:not(:disabled):hover {
+  background: color-mix(in srgb, var(--primary) 15%, transparent);
+}
+/* full size: leave takes the room the drawer toggle has when compact */
+.modern-call-bar[data-call-size="full"] .modern-call-primary button.modern-call-disconnect {
+  grid-column: span 2;
+}
+/* ending a stream gets a row of its own, wherever the drawer wraps */
+.modern-call-drawer button.modern-call-end-stream {
+  grid-column: 1 / -1;
+}
+.modern-call-bar[data-layout="fusion"] button.modern-call-disconnect,
+.modern-call-bar[data-layout="fusion"] button.modern-call-end-stream {
+  border-color: #b9716466;
+  background: #b9716433 !important;
+}
+.modern-call-bar[data-layout="fusion"] button.modern-call-disconnect:hover,
+.modern-call-bar[data-layout="fusion"] button.modern-call-end-stream:hover {
+  background: #b9716455 !important;
+}
+/* sharing goes on while the drawer is shut: a dot on its toggle says so */
+.modern-call-live-dot {
+  position: absolute;
+  top: 5px;
+  right: 6px;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: #df9a8e;
+}
+.modern-call-title {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  padding-top: 3px;
+  user-select: none;
+}
+/* scoped to the title so it outranks the shell's `button { cursor: pointer }` */
+.modern-call-title .modern-call-grip {
+  display: grid;
+  place-items: center;
+  align-self: stretch;
+  width: 18px;
+  padding: 0 !important;
+  color: var(--muted-foreground);
+  cursor: grab;
+  touch-action: none;
+}
+.modern-call-bar[data-dragging] .modern-call-grip {
+  cursor: grabbing;
+}
+.modern-call-bar[data-layout="fusion"] .modern-call-summary {
+  flex: 1;
+  min-width: 0;
+  gap: 8px;
+  padding: 2px 4px 2px 5px;
+}
+.modern-call-bar[data-layout="fusion"] .modern-call-summary strong {
+  line-height: 16px;
+}
+/* compact: two slim rows, the media behind the drawer toggle */
+.modern-call-bar[data-call-size="compact"] {
+  gap: 2px;
+  padding: 4px;
+}
+.modern-call-bar[data-call-size="compact"] :is(.modern-call-drawer, .modern-call-primary) button {
+  min-height: 28px;
+  padding: 4px;
+}
+.modern-call-bar[data-call-size="compact"] .modern-call-title {
+  padding-top: 3px;
+}
+/* where the panel docks, shown while it is dragged; brighter once letting go would dock it */
+.modern-call-slot {
+  position: fixed;
+  left: 12px;
+  bottom: var(--call-bar-bottom, 16px);
+  z-index: 44;
+  width: calc(var(--shell-sidebar-width, 256px) - 24px);
+  min-height: 40px;
+  border: 2px dashed color-mix(in srgb, var(--primary) 45%, transparent);
+  border-radius: 12px;
+  pointer-events: none;
+  visibility: hidden;
+}
+.modern-call-slot[data-visible] {
+  visibility: visible;
+}
+.modern-call-slot[data-active] {
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 12%, transparent);
+}
+@media (max-width: 720px) {
+  .modern-call-bar {
+    left: 10px;
+    width: min(352px, calc(100vw - 20px));
+  }
+}
+@media (max-width: 540px) {
+  .modern-call-bar[data-layout="fusion"],
+  .modern-call-slot {
+    left: 10px;
+    width: calc(100vw - 20px);
+  }
+  .modern-call-bar[data-layout="fusion"] :is(.modern-call-drawer, .modern-call-primary) button {
+    min-height: 40px;
+  }
+}

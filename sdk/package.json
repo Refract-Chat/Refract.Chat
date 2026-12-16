@@ -1,0 +1,76 @@
+{
+  "name": "@refract-chat/sdk",
+  "version": "1.0.0",
+  "description": "Refract.Chat API SDK for TypeScript/JavaScript",
+  "license": "MIT",
+  "homepage": "https://refract.chat/docs/api/reference/",
+  "keywords": [
+    "refract",
+    "refract.chat",
+    "chat",
+    "sdk",
+    "api",
+    "bot"
+  ],
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./highlight": {
+      "types": "./dist/highlight.d.ts",
+      "default": "./dist/highlight.js"
+    }
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsc",
+    "build:watch": "tsc --watch",
+    "format:check": "prettier --check .",
+    "format:write": "prettier --write .",
+    "check:ts": "tsc --noEmit",
+    "check:package": "node scripts/check-package.mjs",
+    "clean": "rm -rf dist",
+    "test": "mocha --bail",
+    "test:watch": "mocha --watch",
+    "ready": "yarn clean && yarn format:write && yarn check:ts && yarn tsc --project tests/tsconfig.federation.json && yarn test --forbid-only && yarn build && yarn check:package && echo 'Yay! 🥳'",
+    "prepublishOnly": "yarn clean && yarn build"
+  },
+  "dependencies": {
+    "@noble/ciphers": "^2.1.1",
+    "axios": "1.20.0",
+    "highlight.js": "^11.11.1",
+    "jwt-decode": "^4.0.0",
+    "punycode.js": "2.3.1",
+    "socket.io-client": "^4.8.4"
+  },
+  "devDependencies": {
+    "@babel/core": "^8.0.9",
+    "@babel/preset-env": "^8.0.7",
+    "@babel/preset-typescript": "^8.0.7",
+    "@types/mocha": "^10.0.10",
+    "@types/node": "^26.6.5",
+    "mocha": "^12.0.3",
+    "prettier": "^3.9.10",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
+  },
+  "resolutions": {
+    "browserslist": "^4.29.4",
+    "baseline-browser-mapping": "^2.11.33",
+    "socket.io-parser": "^4.2.7",
+    "**/engine.io-client/ws": "^8.22.0"
+  }
+}

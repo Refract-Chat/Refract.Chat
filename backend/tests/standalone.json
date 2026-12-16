@@ -1,0 +1,14 @@
+[
+  "tests/federation/directed-invite-schema.test.ts",
+  "tests/federation/schema.test.ts",
+  "tests/lib/audioFormat.test.ts",
+  "tests/lib/client-activity.test.ts",
+  "tests/lib/cors.test.ts",
+  "tests/lib/email-templates.test.ts",
+  "tests/lib/mobile-presence.test.ts",
+  "tests/lib/push-rules.test.ts",
+  "tests/lib/socket-waiters.test.ts",
+  "tests/lib/test-environment-isolation.test.ts",
+  "tests/lib/test-setup.test.ts",
+  "tests/migrations/baseline.test.ts"
+]

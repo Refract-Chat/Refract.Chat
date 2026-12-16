@@ -1,0 +1,19 @@
+# Copy to docker-compose.override.yaml and adapt to your existing HTTPS proxy.
+services:
+  website:
+    networks:
+      - website-net
+      - traefik-net
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=traefik-net"
+      - "traefik.http.services.refract_website.loadbalancer.server.port=8080"
+
+      - "traefik.http.routers.refract_website_https.rule=Host(`refract.chat`)"
+      - "traefik.http.routers.refract_website_https.entrypoints=https"
+      - "traefik.http.routers.refract_website_https.tls.certResolver=refract_chat"
+
+networks:
+  traefik-net:
+    external: true
+    name: traefik-net

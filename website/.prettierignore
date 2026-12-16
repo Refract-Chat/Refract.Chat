@@ -1,0 +1,5 @@
+node_modules/
+src/public/brand/
+src/docs/api/reference/
+src/.vitepress/cache/
+src/.vitepress/dist/

@@ -1,0 +1,401 @@
+/* Fusion materials live here so panels, portal menus, and desktop chrome share
+   the same glass treatment. Solid mode replaces the materials, not text opacity.
+   The materials sit in the palette layer with the colours in theme.css, so a
+   person's own colour CSS overrides them too. The canvas and the accents follow
+   --background and --primary. */
+@layer palette {
+  :root {
+    --fusion-canvas: var(--background);
+    --fusion-aurora-strength: 1;
+    --fusion-aurora:
+      radial-gradient(ellipse at 5% 12%, rgb(25 137 178 / calc(18% * var(--fusion-aurora-strength))), transparent 48%),
+      radial-gradient(ellipse at 92% 34%, rgb(118 79 215 / calc(18% * var(--fusion-aurora-strength))), transparent 48%),
+      radial-gradient(ellipse at 48% 110%, rgb(31 116 183 / calc(14% * var(--fusion-aurora-strength))), transparent 54%);
+    --fusion-panel: rgb(14 24 41 / 58%);
+    --fusion-raised: rgb(19 30 49 / 76%);
+    --fusion-overlay: rgb(13 22 38 / 88%);
+    --fusion-input: rgb(8 16 30 / 48%);
+    --fusion-hover: color-mix(in srgb, var(--primary) 12%, transparent);
+    --fusion-edge: rgb(170 212 255 / 18%);
+    --fusion-highlight: rgb(210 237 255 / 12%);
+    /* The two blurs, and the only place their strength is set (website/src/docs/internals/frontend/effects.md).
+       Kept small and without saturate(), which is a filter pass of its own:
+       each blurred surface is a layer the GPU redraws whenever what is behind it moves. */
+    --fusion-blur: blur(12px);
+    /* Menus float over busy pages with no scrim behind them, so they frost harder. */
+    --fusion-menu-blur: blur(16px);
+    --fusion-reflection: linear-gradient(135deg, rgb(213 238 255 / 7%), transparent 42%, rgb(155 135 255 / 4%));
+    --fusion-shadow: 0 14px 38px rgb(0 3 12 / 24%), inset 0 1px 0 var(--fusion-highlight);
+
+    /* How much of each glass surface's colour is kept: 1 is Fusion's frosted
+       glass, 0 is clear, leaving the blur, edges and sheen. ThemeContext sets it
+       from the transparency slider. The rules draw these scaled copies, so a
+       person's own surface colours fade with the slider too. */
+    --fusion-glass-opacity: 1;
+    --fusion-glass-panel: color-mix(in srgb, var(--fusion-panel) calc(var(--fusion-glass-opacity) * 100%), transparent);
+    --fusion-glass-raised: color-mix(
+      in srgb,
+      var(--fusion-raised) calc(var(--fusion-glass-opacity) * 100%),
+      transparent
+    );
+    --fusion-glass-overlay: color-mix(
+      in srgb,
+      var(--fusion-overlay) calc(var(--fusion-glass-opacity) * 100%),
+      transparent
+    );
+    --fusion-glass-input: color-mix(in srgb, var(--fusion-input) calc(var(--fusion-glass-opacity) * 100%), transparent);
+    /* Menus keep most of their colour however clear the slider makes the panels,
+       so the page they open over never reads through them. */
+    --fusion-glass-menu: color-mix(
+      in srgb,
+      var(--fusion-overlay) calc((0.85 + 0.15 * var(--fusion-glass-opacity)) * 100%),
+      transparent
+    );
+  }
+
+  /* Only revealed after the native bridge confirms support. The tint keeps
+     muted text readable even over a white desktop backdrop, until the slider
+     clears it and the glow along with it. */
+  :root[data-desktop-glass="true"] {
+    --fusion-canvas: color-mix(in srgb, var(--background) calc(74% * var(--fusion-glass-opacity)), transparent);
+    --fusion-aurora-strength: var(--fusion-glass-opacity);
+  }
+
+  /* Reduce transparency keeps Fusion's colour and clear edges, while every
+     glass material becomes an opaque, readable surface. */
+  :root[data-transparency="reduced"] {
+    /* over the slider's inline value */
+    --fusion-glass-opacity: 1 !important;
+    --fusion-canvas: var(--background);
+    --fusion-panel: #111c2d;
+    --fusion-raised: #18253a;
+    --fusion-overlay: #111c2d;
+    --fusion-input: #0c1626;
+    --fusion-hover: #243e51;
+    --fusion-edge: #35485f;
+    --fusion-highlight: #304156;
+    --fusion-blur: none;
+    --fusion-menu-blur: none;
+    --fusion-reflection: linear-gradient(transparent, transparent);
+    --fusion-shadow: 0 10px 30px rgb(0 3 12 / 20%), inset 0 1px 0 var(--fusion-highlight);
+  }
+
+  /* Reduce effects keeps the glass see-through but stops the blur, so what
+     shows through is the plain canvas: menus and overlays keep more of their
+     colour to stay readable without the frost. */
+  :root[data-effects="reduced"] {
+    --fusion-blur: none;
+    --fusion-menu-blur: none;
+    --fusion-glass-overlay: var(--fusion-overlay);
+    --fusion-glass-menu: var(--fusion-overlay);
+  }
+}
+
+:root[data-interface-layout="fusion"] .chat-area {
+  background: var(--fusion-canvas);
+}
+
+/* These are backgrounds rather than a filtered/transformed shell ancestor:
+   the free dock and call panel must stay positioned relative to the viewport. */
+:root[data-interface-layout="fusion"] .modern-shell[data-layout="fusion"] {
+  background: var(--fusion-aurora), var(--fusion-canvas);
+}
+
+:root[data-interface-layout="fusion"] .shell-header {
+  position: relative;
+  z-index: 46;
+  isolation: isolate;
+  background: transparent;
+  border-color: var(--fusion-edge);
+}
+
+/* backdrop-filter is written unprefixed throughout: the build adds -webkit-, and a
+   hand-written -webkit- line after a var() value makes it drop the standard one,
+   which Chromium needs.
+
+   Blur only where something moves behind the surface: the header over the
+   message list, the dock and call bar, and what floats (dialogs, menus,
+   toasts). Panels that sit on the canvas - the sidebars, the server cards -
+   only have the still aurora behind them, which a translucent fill shows the
+   same as a blur would, for none of the cost. Never blur one layer per item. */
+
+/* The dock is portalled into this header even when floating. Only this backing
+   layer may blur; filtering the header would trap the fixed dock inside it. */
+:root[data-interface-layout="fusion"] .shell-header::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--fusion-reflection), var(--fusion-glass-panel);
+  backdrop-filter: var(--fusion-blur);
+  box-shadow: inset 0 1px 0 var(--fusion-highlight);
+}
+
+:root[data-interface-layout="fusion"] .electron-title-bar {
+  background: var(--fusion-glass-raised);
+  border-color: var(--fusion-edge);
+}
+
+:root[data-interface-layout="fusion"] :is(.shell-channel-sidebar, .shell-conversation-sidebar) {
+  background: var(--fusion-reflection), var(--fusion-glass-panel);
+  border-color: var(--fusion-edge);
+  box-shadow: inset -1px 0 0 rgb(210 237 255 / 3%);
+}
+
+:root[data-interface-layout="fusion"] .shell-server-card {
+  background: var(--fusion-reflection), var(--fusion-glass-panel);
+  border: 1px solid var(--fusion-edge);
+  box-shadow: var(--fusion-shadow);
+}
+
+:root[data-interface-layout="fusion"] .shell-server-card:hover {
+  border-color: color-mix(in srgb, var(--primary) 52%, transparent);
+  box-shadow:
+    var(--fusion-shadow),
+    0 0 24px rgb(76 196 255 / 10%);
+}
+
+:root[data-interface-layout="fusion"] :is(.shell-dock, .modern-call-bar) {
+  background: var(--fusion-reflection), var(--fusion-glass-raised);
+  border: 1px solid var(--fusion-edge);
+  backdrop-filter: var(--fusion-blur);
+  box-shadow:
+    var(--fusion-shadow),
+    0 0 28px rgb(92 168 255 / 6%);
+}
+
+:root[data-interface-layout="fusion"] .shell-dock button[aria-current] {
+  color: var(--primary);
+  background: var(--fusion-hover);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--primary) 22%, transparent),
+    0 0 16px color-mix(in srgb, var(--primary) 7%, transparent);
+}
+
+:root[data-interface-layout="fusion"] :is(.shell-search, .message-input-shell) {
+  background: var(--fusion-glass-input);
+  border-color: var(--fusion-edge);
+  box-shadow:
+    inset 0 1px 8px rgb(0 3 12 / 12%),
+    0 1px 0 rgb(210 237 255 / 4%);
+}
+
+:root[data-interface-layout="fusion"] :is(.shell-search:hover, .message-input-shell:focus-within) {
+  border-color: color-mix(in srgb, var(--primary) 50%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 5%, transparent);
+}
+
+:root[data-interface-layout="fusion"] .shell-conversation-pane {
+  background: var(--fusion-glass-input);
+}
+
+:root[data-interface-layout="fusion"] [data-channel-header] {
+  background: var(--fusion-glass-panel);
+  border-color: var(--fusion-edge);
+}
+
+:root[data-interface-layout="fusion"] .shell-page-eyebrow {
+  color: var(--primary);
+  letter-spacing: 0.16em;
+}
+
+:root[data-interface-layout="fusion"] :is(.shell-empty-icon, .shell-favourites-empty) {
+  border-color: var(--fusion-edge);
+  background: var(--fusion-glass-panel);
+}
+
+/* Radix menus/dialogs are mounted outside the shell. Root-scoped materials
+   keep profile, settings, command search, and call menus visually consistent. */
+:root[data-interface-layout="fusion"]
+  :is(
+    .glass-modal-content,
+    [data-slot="dialog-content"],
+    [data-slot="alert-dialog-content"],
+    [data-slot="sheet-content"],
+    [data-slot="popover-content"],
+    [data-slot="select-content"],
+    [data-slot="hover-card-content"],
+    [data-slot="dropdown-menu-content"],
+    [data-slot="dropdown-menu-sub-content"],
+    [data-slot="context-menu-content"],
+    [data-slot="context-menu-sub-content"],
+    [data-slot="tooltip-content"]
+  ) {
+  background: var(--fusion-reflection), var(--fusion-glass-overlay);
+  color: var(--foreground);
+  border-color: var(--fusion-edge);
+  backdrop-filter: var(--fusion-blur);
+  box-shadow: var(--fusion-shadow);
+}
+
+/* Dialogs sit over a scrim; menus don't, so they keep a heavier frost than the
+   panels at every slider position. */
+:root[data-interface-layout="fusion"]
+  :is(
+    [data-slot="popover-content"],
+    [data-slot="select-content"],
+    [data-slot="hover-card-content"],
+    [data-slot="dropdown-menu-content"],
+    [data-slot="dropdown-menu-sub-content"],
+    [data-slot="context-menu-content"],
+    [data-slot="context-menu-sub-content"],
+    [data-slot="tooltip-content"]
+  ) {
+  background: var(--fusion-reflection), var(--fusion-glass-menu);
+  backdrop-filter: var(--fusion-menu-blur);
+}
+
+/* Only reveal the OS backdrop after the native bridge confirms support. Web
+   and unsupported desktop platforms keep the atmospheric opaque canvas. */
+:root[data-interface-layout="fusion"][data-desktop-glass="true"] {
+  background: transparent !important;
+}
+
+:root[data-interface-layout="fusion"][data-desktop-glass="true"] :is(body, #root, .chat-area) {
+  background: transparent !important;
+}
+
+:root[data-interface-layout="fusion"][data-transparency="reduced"] .modern-shell[data-layout="fusion"] {
+  background: var(--fusion-canvas);
+}
+
+:root:is([data-transparency="reduced"], [data-effects="reduced"]) *,
+:root:is([data-transparency="reduced"], [data-effects="reduced"]) *::before,
+:root:is([data-transparency="reduced"], [data-effects="reduced"]) *::after {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* The two materials, for surfaces outside the shell and Radix rules above:
+   glass-surface for a bar or card over moving content, glass-menu for anything
+   floating with no scrim behind it (toasts, suggestion lists). Components use
+   these instead of Tailwind's backdrop-blur-*, so every blur follows the
+   tokens, and Reduce effects. */
+.glass-surface {
+  backdrop-filter: var(--fusion-blur);
+}
+
+.glass-menu {
+  backdrop-filter: var(--fusion-menu-blur);
+}
+
+:root[data-transparency="reduced"]
+  :is(
+    .glass-modal-content,
+    [data-slot="dialog-content"],
+    [data-slot="alert-dialog-content"],
+    [data-slot="sheet-content"],
+    [data-slot="popover-content"],
+    [data-slot="select-content"],
+    [data-slot="hover-card-content"],
+    [data-slot="dropdown-menu-content"],
+    [data-slot="dropdown-menu-sub-content"],
+    [data-slot="context-menu-content"],
+    [data-slot="context-menu-sub-content"],
+    [data-slot="tooltip-content"]
+  ) {
+  background: var(--fusion-overlay, var(--popover)) !important;
+}
+
+:root[data-transparency="reduced"]
+  :is(.shell-dock, .modern-call-bar, .shell-channel-sidebar, .shell-conversation-sidebar) {
+  background: var(--fusion-raised, var(--secondary)) !important;
+}
+
+:root[data-transparency="reduced"] .message-input-shell {
+  background: var(--fusion-input, var(--secondary)) !important;
+}
+
+:root[data-transparency="reduced"]
+  :is(
+    .glass-modal-overlay,
+    [data-slot="dialog-overlay"],
+    [data-slot="alert-dialog-overlay"],
+    [data-slot="sheet-overlay"]
+  ) {
+  background: var(--background) !important;
+}
+
+:root[data-transparency="reduced"] aside.EmojiPickerReact {
+  --epr-bg-color: var(--popover) !important;
+  --epr-category-label-bg-color: var(--popover) !important;
+}
+
+/* Keep Appearance and Accessibility reachable on a narrow display. */
+@media (max-width: 640px) {
+  .settings-dialog.glass-modal-content {
+    width: calc(100% - 16px);
+    height: calc(100dvh - 32px);
+    flex-direction: column;
+    border-radius: 16px;
+  }
+
+  .settings-dialog .settings-sidebar {
+    width: 100%;
+    flex-shrink: 0;
+    padding: 16px;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .settings-sidebar > :first-child {
+    margin-bottom: 12px;
+    text-align: left;
+  }
+
+  .settings-sidebar nav {
+    display: flex;
+    gap: 4px;
+    overflow-x: auto;
+    padding-block: 0;
+  }
+
+  .settings-sidebar nav button {
+    width: auto;
+    flex-shrink: 0;
+    white-space: nowrap;
+    margin-block: 0;
+  }
+
+  .settings-sidebar-footer {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 12px;
+  }
+
+  .settings-sidebar-footer > button {
+    width: auto;
+    margin-bottom: 0;
+  }
+
+  .settings-sidebar-footer > div {
+    border: 0;
+    padding: 0;
+  }
+
+  .settings-dialog .settings-content {
+    min-width: 0;
+    min-height: 0;
+    padding: 20px 16px;
+  }
+}
+
+/* Outside the palette layer, so the system's forced colours also win over a
+   person's own colour CSS. */
+@media (forced-colors: active) {
+  :root[data-interface-layout="fusion"] {
+    --fusion-glass-opacity: 1 !important;
+    --fusion-canvas: Canvas;
+    --fusion-panel: Canvas;
+    --fusion-raised: Canvas;
+    --fusion-overlay: Canvas;
+    --fusion-input: Canvas;
+    --fusion-edge: ButtonBorder;
+    --fusion-reflection: none;
+    --fusion-blur: none;
+    --fusion-menu-blur: none;
+    --fusion-shadow: none;
+  }
+}

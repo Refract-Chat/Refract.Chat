@@ -1,0 +1,342 @@
+/* Pet coordinates are local to the compact stage, or to the hull on deck. */
+.beam-actors {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.beam-pet-track {
+  position: absolute;
+  left: 0;
+  bottom: 10px;
+  width: 42px;
+  height: 42px;
+  transform: translateX(var(--pet-to));
+  animation: beam-pet-hold var(--pet-seconds) linear both;
+}
+.beam-actors[data-deck="true"] .beam-pet-track {
+  width: 27px;
+  height: 27px;
+  bottom: 29%;
+}
+@keyframes beam-pet-hold {
+  from,
+  to {
+    transform: translateX(var(--pet-to));
+  }
+}
+.beam-pet-facing,
+.beam-pet-gait {
+  display: block;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-origin: 50% 90%;
+}
+.beam-pet-gait > span {
+  position: absolute;
+  inset: 0;
+  background: var(--pet-image) 0 0 / 200% 200% no-repeat;
+  transform-origin: 50% 90%;
+}
+.beam-pet-gait > .beam-pet-curled {
+  background-position: 100% 100%;
+  opacity: 0;
+}
+.beam-actors[data-phase="nap"] .beam-pet {
+  opacity: 0;
+}
+.beam-actors[data-phase="nap"] .beam-pet-curled {
+  opacity: 1;
+}
+.beam-actors[data-phase="nap"] .beam-pet-gait {
+  animation: beam-pet-breathe 3.2s ease-in-out infinite;
+}
+@keyframes beam-pet-breathe {
+  50% {
+    transform: scale(1.015, 1.035);
+  }
+}
+
+/* Keep the feet anchored as the curled and standing silhouettes exchange weight. */
+.beam-actors:is([data-phase="wake"], [data-phase="settle"]) .beam-pet {
+  animation: beam-pet-stand var(--pet-seconds) ease-in-out both;
+}
+.beam-actors:is([data-phase="wake"], [data-phase="settle"]) .beam-pet-curled {
+  animation: beam-pet-uncurl var(--pet-seconds) ease-in-out both;
+}
+.beam-actors[data-phase="settle"] :is(.beam-pet, .beam-pet-curled) {
+  animation-direction: reverse;
+}
+@keyframes beam-pet-uncurl {
+  0%,
+  14% {
+    opacity: 1;
+    transform: none;
+  }
+  37% {
+    opacity: 1;
+    transform: scale(0.98, 1.09) rotate(-2deg);
+  }
+  57%,
+  100% {
+    opacity: 0;
+    transform: scale(0.96, 1.16);
+  }
+}
+@keyframes beam-pet-stand {
+  0%,
+  37% {
+    opacity: 0;
+    transform: scale(1.02, 0.68) rotate(4deg);
+  }
+  57% {
+    opacity: 1;
+    transform: scale(1.015, 0.86) rotate(2deg);
+  }
+  78% {
+    opacity: 1;
+    transform: scale(0.99, 1.035);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.beam-actors:is([data-phase="outbound"], [data-phase="inbound"]) .beam-pet-track {
+  animation-name: beam-pet-walk;
+  animation-timing-function: cubic-bezier(0.32, 0.12, 0.68, 0.88);
+}
+@keyframes beam-pet-walk {
+  from {
+    transform: translateX(var(--pet-from));
+  }
+  to {
+    transform: translateX(var(--pet-to));
+  }
+}
+.beam-actors:is([data-phase="outbound"], [data-phase="inbound"]) .beam-pet {
+  animation: beam-pet-stride calc(var(--pet-seconds) / var(--pet-strides)) steps(1, end) var(--pet-strides);
+}
+@keyframes beam-pet-stride {
+  0%,
+  82%,
+  100% {
+    background-position: 0 0;
+  }
+  35% {
+    background-position: 100% 0;
+  }
+}
+.beam-actors:is([data-phase="outbound"], [data-phase="inbound"]) .beam-pet-gait {
+  animation: beam-pet-step calc(var(--pet-seconds) / var(--pet-strides)) ease-in-out var(--pet-strides);
+}
+@keyframes beam-pet-step {
+  28% {
+    transform: translateY(-0.8px) rotate(-1.5deg);
+  }
+  68% {
+    transform: translateY(-0.4px) rotate(1deg);
+  }
+}
+
+/* Each action plays once and ends standing on all fours. */
+.beam-actors[data-phase="play"] .beam-pet-gait {
+  animation: var(--pet-action) var(--pet-seconds) ease-in-out both;
+}
+.beam-actors[data-action="paw"] {
+  --pet-action: beam-pet-reach;
+}
+.beam-actors[data-action="sniff"] {
+  --pet-action: beam-pet-sniff;
+}
+.beam-actors[data-action="hop"] {
+  --pet-action: beam-pet-pounce;
+}
+.beam-actors[data-action="look"] {
+  --pet-action: beam-pet-look;
+}
+.beam-actors[data-action="balance"] {
+  --pet-action: beam-pet-balance;
+}
+.beam-actors[data-phase="play"][data-action="paw"] .beam-pet {
+  animation: beam-pet-lift-paw var(--pet-seconds) ease-in-out both;
+}
+.beam-pet-gait > .beam-pet-paw {
+  background-position: 0 100%;
+  animation: beam-pet-show-paw var(--pet-seconds) ease-in-out both;
+}
+@keyframes beam-pet-lift-paw {
+  0%,
+  17%,
+  81%,
+  100% {
+    opacity: 1;
+  }
+  32%,
+  64% {
+    opacity: 0;
+  }
+}
+@keyframes beam-pet-show-paw {
+  0%,
+  17%,
+  81%,
+  100% {
+    opacity: 0;
+  }
+  32%,
+  64% {
+    opacity: 1;
+  }
+}
+@keyframes beam-pet-reach {
+  15% {
+    transform: scale(1.015, 0.96);
+  }
+  42%,
+  54% {
+    transform: translateX(1px) rotate(-4deg) scaleY(1.035);
+  }
+  76% {
+    transform: scale(1.01, 0.97);
+  }
+}
+@keyframes beam-pet-sniff {
+  25%,
+  62% {
+    transform: translate(1.5px, 0.8px) rotate(7deg) scaleY(0.94);
+  }
+  42%,
+  76% {
+    transform: translateX(0.6px) rotate(3deg);
+  }
+}
+@keyframes beam-pet-pounce {
+  24% {
+    transform: scale(1.05, 0.89);
+  }
+  46% {
+    transform: translate(1px, -4px) rotate(-3deg);
+  }
+  64% {
+    transform: scale(1.04, 0.91);
+  }
+  81% {
+    transform: scale(0.99, 1.015);
+  }
+}
+@keyframes beam-pet-look {
+  24%,
+  45% {
+    transform: rotate(-5deg) scaleY(1.04);
+  }
+  70%,
+  81% {
+    transform: rotate(3deg);
+  }
+}
+@keyframes beam-pet-balance {
+  28% {
+    transform: rotate(-4deg) scale(1.02, 0.95);
+  }
+  62% {
+    transform: rotate(3deg) scale(1.01, 0.97);
+  }
+}
+
+.beam-actors:is([data-phase="recover"], [data-phase="rest"]) .beam-pet-gait {
+  animation: beam-pet-pause var(--pet-seconds) ease-in-out both;
+}
+@keyframes beam-pet-pause {
+  35% {
+    transform: scale(0.99, 1.025);
+  }
+  72% {
+    transform: scale(1.015, 0.96);
+  }
+}
+.beam-actors[data-deck="false"][data-phase="recover"] .beam-pet {
+  animation: beam-pet-turn-away var(--pet-seconds) ease-in-out both;
+}
+.beam-pet-turn {
+  transform: scaleX(-1);
+  animation: beam-pet-turn-back var(--pet-seconds) ease-in-out both;
+}
+@keyframes beam-pet-turn-away {
+  0%,
+  57% {
+    opacity: 1;
+    transform: none;
+  }
+  76%,
+  100% {
+    opacity: 0;
+    transform: scaleX(0.87);
+  }
+}
+@keyframes beam-pet-turn-back {
+  0%,
+  57% {
+    opacity: 0;
+    transform: scaleX(-0.87);
+  }
+  76% {
+    opacity: 1;
+    transform: scaleX(-0.92);
+  }
+  100% {
+    opacity: 1;
+    transform: scaleX(-1);
+  }
+}
+.beam-kite-rig {
+  position: absolute;
+  left: -48px;
+  top: -23px;
+  width: 164px;
+  height: 132px;
+  pointer-events: none;
+  transform-origin: 83px 80px;
+  animation: beam-kite-bank 5.4s ease-in-out infinite;
+}
+.beam-kite-line {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: #ffdf9eb3;
+  stroke-width: 0.85;
+}
+.beam-flying-kite {
+  position: absolute;
+  width: 38px;
+  height: 43px;
+  top: 4px;
+  left: 4px;
+  object-fit: contain;
+  transform-origin: 45% 73%;
+  animation: beam-kite-tug 2.4s ease-in-out infinite;
+}
+@keyframes beam-kite-bank {
+  0%,
+  100% {
+    transform: rotate(-5deg);
+  }
+  38% {
+    transform: rotate(8deg);
+  }
+  68% {
+    transform: rotate(3deg);
+  }
+}
+@keyframes beam-kite-tug {
+  0%,
+  100% {
+    transform: rotate(4deg) skewY(1deg);
+  }
+  55% {
+    transform: rotate(-9deg) skewY(-3deg);
+  }
+}

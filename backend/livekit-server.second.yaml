@@ -1,0 +1,35 @@
+# local development only; keys match `.env.second.example`.
+port: 7966
+
+redis:
+  address: livekit_redis:6379
+
+keys:
+  second: SECOND_DEV_LIVEKIT_SECRET_DO_NOT_USE_IN_PRODUCTION
+  second-webhook: SECOND_DEV_WEBHOOK_SECRET_DO_NOT_USE_IN_PRODUCTION
+
+# removing someone from a call, or changing what they may publish, revokes the tokens LiveKit
+# already gave them for that room, so they can't reconnect with one (LiveKit 1.14+)
+token_revocation:
+  enabled: true
+
+webhook:
+  urls:
+    - http://host.docker.internal:8879/livekit/webhook
+  api_key: second-webhook
+
+rtc:
+  udp_port: 7967
+  tcp_port: 7968
+  use_external_ip: false
+  node_ip: 127.0.0.1
+
+room:
+  enabled_codecs:
+    - mime: audio/opus
+    - mime: video/vp8
+    # screen shares may also be published in these: H.264 is what a hardware
+    # encoder gives (the app's Automatic codec), VP9/AV1 are chosen by hand
+    - mime: video/h264
+    - mime: video/vp9
+    - mime: video/av1

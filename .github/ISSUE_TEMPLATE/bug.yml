@@ -1,0 +1,66 @@
+name: Bug report
+description: Something doesn't work as it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Can you fix it?** Before opening an issue, ask your AI agent to find the cause and open a pull request; `AGENTS.md` tells it how. If it can't fix it, ask it where the problem is in the code and include that below.
+
+        **Is it a security problem?** Don't report it here: see [SECURITY.md](https://github.com/Refract-Chat/Refract.Chat/blob/main/SECURITY.md).
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open…
+        2. Click…
+        3. See…
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: In the app, under Settings. If you run the instance, its version too.
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where
+      multiple: true
+      options:
+        - Web
+        - Desktop (Windows)
+        - Desktop (Linux)
+        - Android
+        - iOS
+        - Running an instance
+        - SDK or bots
+        - Docs or website
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Browser, or device and operating system
+      placeholder: Firefox 150 on Windows 11
+    validations:
+      required: true
+  - type: textarea
+    id: code
+    attributes:
+      label: Where in the code needs to change?
+      description: The file and function, if you or your AI agent found it.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or screenshots
+      description: Remove tokens, passwords, addresses and other people's messages first.

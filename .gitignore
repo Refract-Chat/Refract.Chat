@@ -1,0 +1,11 @@
+*.bkp
+.codex
+
+node_modules/
+.vscode/settings.json
+electron/release/
+
+# Local validation output, test logs, and downloaded browsers.
+/.data/
+/.yarn-cache/
+/backend/test-results/

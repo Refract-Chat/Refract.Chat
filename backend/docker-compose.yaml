@@ -1,0 +1,127 @@
+name: refract-dev
+
+volumes:
+  mailpit_data:
+    driver: local
+  minio_data:
+    driver: local
+
+services:
+  # livekit-side redis instance
+  livekit_redis:
+    image: redis:8.6
+    container_name: livekit_redis
+    restart: unless-stopped
+    ports:
+      - "6668:6379/tcp"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 10s
+      retries: 30
+      start_period: 15s
+
+  livekit_server:
+    image: livekit/livekit-server:v1.14.0
+    container_name: livekit_server
+    restart: unless-stopped
+    command: --config /config.yaml
+    ports:
+      - 7866:7866/tcp
+      - 7867:7867/udp
+      - 7868:7868/tcp
+    volumes:
+      - ./livekit-server.yaml:/config.yaml
+    environment:
+      VIRTUAL_HOST: livekit.dev.refract.dev
+      VIRTUAL_PORT: 7866
+    depends_on:
+      livekit_redis:
+        condition: service_started
+
+  redis:
+    image: redis:8.6
+    container_name: redis
+    restart: always
+    ports:
+      - "6669:6379/tcp"
+
+  # test-only redis for `yarn test` (backend) and `yarn --cwd frontend test` (e2e).
+  # the suites flush the database they use, so this must never be the development
+  # redis above. nothing is persisted, and it is bound to loopback only
+  redis_test:
+    image: redis:8.6
+    container_name: redis_test
+    restart: unless-stopped
+    command: redis-server --save "" --appendonly no
+    ports:
+      - "127.0.0.1:16389:6379/tcp"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 10s
+      retries: 30
+      start_period: 5s
+
+  minio:
+    image: docker.io/pgsty/silo:latest
+    container_name: minio
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    volumes:
+      - minio_data:/data
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+
+  minio_setup:
+    image: docker.io/pgsty/silo:latest
+    container_name: minio_setup
+    restart: "no"
+    depends_on:
+      minio:
+        condition: service_started
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        until mc alias set local http://minio:9000 minioadmin minioadmin; do
+          sleep 1
+        done
+        mc mb --ignore-existing local/refract-media
+        mc anonymous set none local/refract-media
+        mc mb --ignore-existing local/refract-media-test
+        mc anonymous set none local/refract-media-test
+
+  # message search. nothing is persisted, which is fine: the backend rebuilds
+  # the index from the database whenever it finds it empty
+  search:
+    image: getmeili/meilisearch:v1.54
+    container_name: search
+    environment:
+      - MEILI_ENV=development
+      - MEILI_MASTER_KEY=abc123456789xyz
+      - MEILI_NO_ANALYTICS=true
+    ports:
+      - "7700:7700"
+    restart: unless-stopped
+
+  # deve email server, check http://localhost:8025 for the web interface, and/or use the following command to send a test email:
+  # curl -s smtp://localhost:1025 --mail-from "from@example.com" --mail-rcpt "to@example.com" -T <(echo -e "Subject: Test\n\nHello World")
+  mailpit:
+    image: axllent/mailpit
+    container_name: mailpit
+    restart: unless-stopped
+    volumes:
+      - mailpit_data:/data
+    ports:
+      - 8025:8025
+      - 1025:1025
+    environment:
+      MP_MAX_MESSAGES: 5000
+      MP_DATABASE: /data/mailpit.db
+      MP_SMTP_AUTH_ACCEPT_ANY: 1
+      MP_SMTP_AUTH_ALLOW_INSECURE: 1

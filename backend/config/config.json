@@ -1,0 +1,29 @@
+{
+  "development": {
+    "dialect": "sqlite",
+    "storage": "./.data/sqlite/development_sqlite.db",
+    "logging": false
+  },
+  "test": {
+    "dialect": "sqlite",
+    "storage": ":memory:",
+    "logging": false
+  },
+  "e2e": {
+    "dialect": "sqlite",
+    "storage": "./.data/sqlite/e2e_sqlite.db",
+    "logging": false,
+    "typeValidation": false
+  },
+  "production": {
+    "use_env_variable": "DATABASE_URL",
+    "dialect": "mariadb",
+    "dialectOptions": {
+      "ssl": false
+    },
+    "pool": {
+      "max": 20
+    },
+    "logging": false
+  }
+}

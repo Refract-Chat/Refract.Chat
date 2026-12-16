@@ -1,0 +1,178 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Backend: Run Migrations",
+      "type": "shell",
+      "command": "yarn migrate",
+      "options": {
+        "cwd": "${workspaceFolder}/backend"
+      },
+      "presentation": {
+        "echo": true,
+        "reveal": "always",
+        "focus": false,
+        "panel": "shared",
+        "showReuseMessage": false,
+        "clear": false
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Backend: Seed Database",
+      "type": "shell",
+      "command": "yarn seed",
+      "options": {
+        "cwd": "${workspaceFolder}/backend"
+      },
+      "presentation": {
+        "echo": true,
+        "reveal": "always",
+        "focus": false,
+        "panel": "shared",
+        "showReuseMessage": false,
+        "clear": false
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Backend: Migrate and Seed",
+      "dependsOrder": "sequence",
+      "dependsOn": [
+        "Backend: Run Migrations",
+        "Backend: Seed Database"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "Backend: Start Redis and Migrate",
+      "dependsOrder": "sequence",
+      "dependsOn": [
+        "Backend: Start Redis",
+        "Backend: Run Migrations"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "Backend: Start Redis, Migrate and Seed",
+      "dependsOrder": "sequence",
+      "dependsOn": [
+        "Backend: Start Redis",
+        "Backend: Run Migrations",
+        "Backend: Seed Database"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "Backend: Start Redis",
+      "type": "shell",
+      "command": "docker compose up -d",
+      "options": {
+        "cwd": "${workspaceFolder}/backend"
+      },
+      "presentation": {
+        "echo": true,
+        "reveal": "always",
+        "focus": false,
+        "panel": "shared",
+        "showReuseMessage": false,
+        "clear": false
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Start Frontend Dev Server",
+      "type": "shell",
+      "command": "yarn start",
+      "options": {
+        "cwd": "${workspaceFolder}/frontend"
+      },
+      "isBackground": true,
+      "problemMatcher": {
+        "pattern": {
+          "regexp": "^.*$",
+          "file": 1,
+          "location": 2,
+          "message": 3
+        },
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": "VITE.*preparing",
+          "endsPattern": "Local:.*http://localhost:[0-9]+"
+        }
+      }
+    },
+    {
+      "label": "Backend: Start Server",
+      "type": "shell",
+      "command": "yarn start",
+      "options": {
+        "cwd": "${workspaceFolder}/backend"
+      },
+      "isBackground": true,
+      "problemMatcher": {
+        "pattern": {
+          "regexp": "^.*$",
+          "file": 1,
+          "location": 2,
+          "message": 3
+        },
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": "starting|Starting",
+          "endsPattern": "listening|ready|started"
+        }
+      },
+      "presentation": {
+        "echo": true,
+        "reveal": "always",
+        "focus": false,
+        "panel": "shared",
+        "showReuseMessage": false,
+        "clear": false
+      }
+    },
+    {
+      "label": "Start All Services",
+      "dependsOrder": "sequence",
+      "dependsOn": [
+        "Backend: Start Redis",
+        "Backend: Run Migrations",
+        "Backend: Start Server",
+        "Start Frontend Dev Server",
+        "Electron: Build"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "Start All Services (with Seed)",
+      "dependsOrder": "sequence",
+      "dependsOn": [
+        "Backend: Start Redis",
+        "Backend: Run Migrations",
+        "Backend: Seed Database",
+        "Backend: Start Server",
+        "Start Frontend Dev Server",
+        "Electron: Build"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "Electron: Build",
+      "type": "shell",
+      "command": "yarn build",
+      "options": {
+        "cwd": "${workspaceFolder}/electron"
+      },
+      "presentation": {
+        "echo": true,
+        "reveal": "always",
+        "focus": false,
+        "panel": "shared",
+        "showReuseMessage": false,
+        "clear": false
+      },
+      "problemMatcher": ["$tsc"]
+    }
+  ]
+}

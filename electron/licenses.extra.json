@@ -1,0 +1,40 @@
+[
+  {
+    "name": "Electron",
+    "license": "MIT",
+    "url": "https://github.com/electron/electron",
+    "author": "Electron contributors, GitHub Inc.",
+    "file": "node_modules/electron/LICENSE"
+  },
+  {
+    "name": "Chromium",
+    "license": "BSD-3-Clause and others",
+    "url": "https://www.chromium.org/",
+    "author": "The Chromium Authors",
+    "text": "Chromium's licence, and the licences of the components it includes, are shipped with this app in its install folder as LICENSES.chromium.html."
+  },
+  {
+    "name": "@vencord/venmic",
+    "version": "7.2.3",
+    "license": "MPL-2.0",
+    "url": "https://github.com/Vencord/venmic/tree/v7.2.3",
+    "author": "Vencord",
+    "file": "native/linux-x64/LICENSE.venmic.txt"
+  },
+  {
+    "name": "process-audio-capture",
+    "version": "1.0.14",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/process-audio-capture",
+    "author": "lvxiaohai",
+    "file": "native/win32-x64/LICENSE.process-audio-capture.txt"
+  },
+  {
+    "name": "node-addon-api",
+    "version": "7.1.1",
+    "license": "MIT",
+    "url": "https://github.com/nodejs/node-addon-api",
+    "author": "Node.js API collaborators",
+    "file": "native/win32-x64/LICENSE.node-addon-api.txt"
+  }
+]

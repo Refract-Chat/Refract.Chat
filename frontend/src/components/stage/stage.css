@@ -1,0 +1,522 @@
+/* The call's stage: its tiles, its people, and the orbit when nothing is shared. */
+.call-stage {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  flex-direction: column;
+  color: var(--foreground);
+  overflow: hidden;
+  background: radial-gradient(ellipse at 48% 48%, color-mix(in srgb, var(--primary) 5%, transparent), transparent 62%);
+}
+
+/* moving between tiled and one large is a glide, not a jump; an activity's page
+   would lay itself out again on every frame of it, so it moves at once */
+.call-stage-tile:not([data-stage-source="activity"]) {
+  transition-property: left, top, width, height;
+  transition-duration: 220ms;
+  transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .call-stage-tile {
+    transition: none;
+  }
+}
+.modern-shell[data-animations="false"] .call-stage-tile {
+  transition: none;
+}
+
+/* The activity's page raised above a full screen stage (ActivityHost) covers only
+   its tile: no backdrop between the stage's own controls and the person. */
+[data-activity-host]::backdrop {
+  display: none;
+}
+
+/* full screen with the bottom bar hidden: what is shown, edge to edge, and nothing else */
+[data-call-stage][data-bare] [data-stage-tile] {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+[data-call-stage][data-bare] [data-tile-bar] {
+  display: none;
+}
+
+.modern-voice-orbit {
+  position: relative;
+  flex: 1;
+  min-height: 280px;
+  max-height: 610px;
+  width: 100%;
+  max-width: 1050px;
+  margin: auto;
+  isolation: isolate;
+}
+.modern-orbit-path {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%) skewY(-5.71deg);
+  width: var(--orbit-width, 70%);
+  height: var(--orbit-height, 35%);
+  border: 1px solid color-mix(in srgb, var(--primary) 25%, transparent);
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 58%, color-mix(in srgb, var(--primary) 4%, transparent), transparent 69%);
+}
+.modern-orbit-path:after {
+  content: "";
+  position: absolute;
+  inset: 18%;
+  border: 1px solid color-mix(in srgb, var(--primary) 8%, transparent);
+  border-radius: 50%;
+}
+.modern-orbit-rays {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+  pointer-events: none;
+}
+.modern-orbit-centre {
+  position: absolute;
+  z-index: 2;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted-foreground);
+  text-align: center;
+  max-width: 160px;
+}
+.modern-orbit-orb {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  width: 92px;
+  height: 92px;
+  border: 1px solid color-mix(in srgb, var(--primary) 55%, transparent);
+  border-radius: 50%;
+  background:
+    radial-gradient(ellipse at 30% 18%, color-mix(in srgb, var(--foreground) 65%, transparent), transparent 26%),
+    radial-gradient(ellipse at 80% 76%, color-mix(in srgb, var(--primary) 32%, transparent), transparent 48%),
+    radial-gradient(
+      circle at 34% 28%,
+      color-mix(in srgb, var(--primary) 42%, var(--secondary)),
+      var(--secondary) 52%,
+      var(--background) 86%
+    );
+  box-shadow:
+    inset 3px 3px 8px color-mix(in srgb, var(--primary) 30%, transparent),
+    inset -9px -11px 18px color-mix(in srgb, var(--background) 85%, transparent),
+    0 0 24px color-mix(in srgb, var(--primary) 12%, transparent),
+    8px 14px 28px -7px color-mix(in srgb, var(--background) 65%, transparent);
+  transition:
+    border-color 400ms ease,
+    box-shadow 600ms ease;
+}
+.modern-orbit-orb::before,
+.modern-orbit-orb::after {
+  content: "";
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+}
+/* A soft atmosphere sits behind the glass; the thin corona catches its edge. */
+.modern-orbit-orb::before {
+  z-index: -1;
+  inset: -38px;
+  background: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--primary) 45%, transparent),
+    color-mix(in srgb, var(--primary) 18%, transparent) 38%,
+    transparent 70%
+  );
+  opacity: 0.3;
+  transform: scale(0.85);
+  transition:
+    opacity 600ms ease,
+    transform 800ms ease;
+}
+.modern-orbit-orb::after {
+  inset: -5px;
+  background: conic-gradient(
+    from 25deg,
+    transparent 8%,
+    var(--primary) 22%,
+    var(--foreground) 26%,
+    transparent 36% 58%,
+    var(--primary) 75%,
+    transparent 88%
+  );
+  mask-image: radial-gradient(circle, transparent calc(70% - 1px), #000 70%);
+  opacity: 0.35;
+  transition: opacity 500ms ease;
+}
+.modern-orbit-energy {
+  position: absolute;
+  inset: 1px;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.modern-orbit-energy::before {
+  content: "";
+  position: absolute;
+  inset: -30%;
+  background: conic-gradient(
+    from 120deg,
+    transparent 15%,
+    color-mix(in srgb, var(--primary) 45%, transparent) 30%,
+    transparent 45% 65%,
+    color-mix(in srgb, var(--foreground) 28%, transparent) 80%,
+    transparent 95%
+  );
+  filter: blur(10px);
+  opacity: 0.3;
+  transition: opacity 500ms ease;
+}
+.modern-voice-orbit[data-speaking] .modern-orbit-orb {
+  border-color: color-mix(in srgb, var(--primary) 85%, var(--foreground));
+  box-shadow:
+    inset 3px 3px 10px color-mix(in srgb, var(--foreground) 35%, transparent),
+    inset -8px -10px 18px color-mix(in srgb, var(--background) 70%, transparent),
+    0 0 18px color-mix(in srgb, var(--primary) 55%, transparent),
+    0 0 48px color-mix(in srgb, var(--primary) 28%, transparent),
+    0 0 90px color-mix(in srgb, var(--primary) 12%, transparent);
+}
+.modern-voice-orbit[data-speaking] .modern-orbit-orb::before {
+  opacity: 1;
+  transform: scale(1.15);
+  animation: modern-orb-breathe 2400ms ease-in-out infinite alternate;
+}
+.modern-voice-orbit[data-speaking] .modern-orbit-orb::after {
+  opacity: 0.85;
+  animation: modern-orb-flow 12s linear infinite;
+}
+.modern-voice-orbit[data-speaking] .modern-orbit-energy::before {
+  opacity: 0.85;
+  animation: modern-orb-flow 8s linear infinite reverse;
+}
+.modern-orbit-logo {
+  position: relative;
+  z-index: 1;
+  width: 66px;
+  height: 66px;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 4px color-mix(in srgb, var(--background) 80%, transparent));
+}
+/* below the orb without moving it off the orbit's centre */
+.modern-orbit-centre .modern-orbit-channel {
+  position: absolute;
+  top: calc(100% + 10px);
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 220px;
+  overflow: hidden;
+  color: var(--foreground);
+  font-size: 13px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.modern-orbit-person {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 128px;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 6px;
+  border-radius: 12px;
+}
+.modern-orbit-person:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+}
+.modern-orbit-portrait {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 80px;
+  height: 80px;
+}
+/* Camera frames catch a ray's reflection; avatars keep only their chosen shape. */
+.modern-orbit-portrait[data-camera]:before,
+.modern-orbit-portrait[data-camera]:after {
+  content: "";
+  position: absolute;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: var(--orbit-glint, 0);
+  z-index: 2;
+}
+.modern-orbit-portrait[data-camera]:before {
+  inset: -2px;
+  border: 1px solid rgb(245 238 255 / 90%);
+  box-shadow:
+    -4px 0 13px rgb(255 112 126 / 45%),
+    4px 0 18px rgb(139 137 255 / 45%),
+    0 4px 24px rgb(103 241 203 / 28%),
+    inset 0 0 12px rgb(233 238 255 / 30%);
+}
+.modern-orbit-portrait[data-camera]:after {
+  inset: 1px;
+  background: linear-gradient(
+    115deg,
+    transparent 27%,
+    rgb(255 104 116 / 24%) 36%,
+    rgb(255 184 104 / 30%) 40%,
+    rgb(255 239 138 / 35%) 44%,
+    rgb(240 255 255 / 55%) 47%,
+    rgb(106 239 184 / 35%) 50%,
+    rgb(111 211 255 / 30%) 54%,
+    rgb(189 131 255 / 24%) 58%,
+    transparent 66%
+  );
+  background-size: 250% 100%;
+  background-position: calc(100% - var(--orbit-glint-progress, 0) * 100%) 0;
+}
+.modern-orbit-glint {
+  position: absolute;
+  inset: -6px;
+  z-index: 3;
+  pointer-events: none;
+  opacity: var(--orbit-glint, 0);
+}
+.modern-orbit-glint:before,
+.modern-orbit-glint:after {
+  content: "";
+  position: absolute;
+  width: 17px;
+  height: 17px;
+  background: linear-gradient(135deg, #a5eaff, #fff 45%, #d4baff 72%, #ffcce8);
+  clip-path: polygon(50% 0, 58% 40%, 100% 50%, 58% 58%, 50% 100%, 42% 58%, 0 50%, 42% 40%);
+  transform: rotate(12deg) scale(calc(0.65 + var(--orbit-glint, 0) * 0.35));
+}
+.modern-orbit-glint:before {
+  top: 12%;
+  right: 5%;
+}
+.modern-orbit-glint:after {
+  bottom: 18%;
+  left: 0;
+  width: 10px;
+  height: 10px;
+}
+.modern-orbit-avatar {
+  height: 80px !important;
+  width: 80px !important;
+}
+.modern-orbit-portrait[data-camera] {
+  width: 136px;
+  height: 100px;
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  background: var(--shell-panel, var(--card));
+  box-shadow: 0 18px 30px -19px #000b;
+  overflow: hidden;
+}
+.modern-orbit-portrait[data-camera][data-orbit-lit] {
+  /* Camera content clips its inner reflections, so keep the halo on the frame. */
+  box-shadow:
+    0 18px 30px -19px #000b,
+    0 0 18px rgb(166 217 255 / calc(var(--orbit-glint, 0) * 0.45));
+}
+.modern-orbit-person > strong {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 550;
+}
+.modern-orbit-state {
+  display: flex;
+  /* The card is centred on its orbit point, so keep its height stable when icons change. */
+  min-height: 11px;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  color: var(--muted-foreground);
+}
+.modern-orbit-state svg {
+  flex-shrink: 0;
+}
+.modern-orbit-person[data-speaking] .modern-orbit-portrait[data-camera] {
+  border-bottom: 3px solid var(--primary);
+}
+.modern-orbit-person[data-speaking] .modern-orbit-state {
+  color: var(--primary);
+}
+/* AFK: the portrait greys out and the name follows, so the person reads as away */
+.modern-orbit-person[data-afk] .modern-orbit-portrait {
+  opacity: 0.45;
+  filter: grayscale(1);
+}
+.modern-orbit-person[data-afk] > strong {
+  opacity: 0.6;
+}
+
+/* Connecting: VoiceOrbit's measurements as container units, so nothing moves when the call arrives. */
+.call-connecting {
+  --orbit-width: 70cqw;
+  --orbit-radius-y: min(16.8cqw, 26cqh);
+  --orbit-height: calc(var(--orbit-radius-y) * 2);
+  /* a conversation's small call panel is shorter than the orbit's usual minimum */
+  min-height: 0;
+  container-type: size;
+}
+.call-connecting .modern-orbit-orb::after {
+  opacity: 0.85;
+  animation: modern-orb-flow 3s linear infinite;
+}
+.call-connecting-seats {
+  position: absolute;
+  inset: 0;
+}
+.call-connecting-seat {
+  left: calc(50% + var(--cos) * 35cqw);
+  top: calc(50% + var(--sin) * var(--orbit-radius-y) - var(--cos) * 3.5cqw);
+  transform: translate(-50%, -50%) scale(calc(0.76 + (var(--sin) + 1) * 0.17));
+  opacity: calc(0.77 + (var(--sin) + 1) * 0.115);
+}
+.call-connecting-portrait {
+  width: 80px;
+  height: 80px;
+  border-radius: 50%;
+}
+.call-connecting-name {
+  width: 64px;
+}
+@container (max-height: 260px) {
+  .call-connecting-seats,
+  .call-connecting .modern-orbit-path {
+    display: none;
+  }
+}
+.modern-speaking-bars {
+  position: absolute;
+  bottom: -3px;
+  display: flex;
+  align-items: end;
+  gap: 3px;
+  height: 22px;
+  padding: 4px 8px;
+  background: var(--shell-panel, var(--card));
+  border-radius: 5px;
+}
+.modern-speaking-bars i {
+  width: 3px;
+  height: 5px;
+  background: var(--primary);
+  animation: modern-speak 550ms alternate infinite;
+}
+.modern-speaking-bars i:nth-child(even) {
+  height: 12px;
+  animation-delay: -150ms;
+}
+.modern-speaking-bars i:nth-child(3) {
+  height: 16px;
+  animation-delay: -350ms;
+}
+.modern-voice-pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  font-size: 11px;
+}
+.modern-voice-pager button {
+  padding: 4px;
+}
+.modern-voice-pager button:disabled {
+  opacity: 0.3;
+}
+@keyframes modern-speak {
+  from {
+    transform: scaleY(0.5);
+  }
+  to {
+    transform: scaleY(1.2);
+  }
+}
+@keyframes modern-orb-breathe {
+  from {
+    opacity: 0.7;
+    transform: scale(1.05);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1.2);
+  }
+}
+@keyframes modern-orb-flow {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .modern-speaking-bars i {
+    animation: none;
+  }
+  .modern-voice-orbit .modern-orbit-orb,
+  .modern-voice-orbit .modern-orbit-orb::before,
+  .modern-voice-orbit .modern-orbit-orb::after,
+  .modern-voice-orbit .modern-orbit-energy::before,
+  .modern-voice-orbit[data-speaking] .modern-orbit-orb,
+  .modern-voice-orbit[data-speaking] .modern-orbit-orb::before,
+  .modern-voice-orbit[data-speaking] .modern-orbit-orb::after,
+  .modern-voice-orbit[data-speaking] .modern-orbit-energy::before {
+    animation: none;
+    transition: none;
+  }
+}
+/* decoration, so Reduce effects stills it too */
+:is(.modern-shell[data-animations="false"], :root[data-effects="reduced"]) .modern-speaking-bars i {
+  animation: none;
+}
+:is(.modern-shell[data-animations="false"], :root[data-effects="reduced"]) .modern-orbit-orb,
+:is(.modern-shell[data-animations="false"], :root[data-effects="reduced"]) .modern-orbit-orb::before,
+:is(.modern-shell[data-animations="false"], :root[data-effects="reduced"]) .modern-orbit-orb::after,
+:is(.modern-shell[data-animations="false"], :root[data-effects="reduced"]) .modern-orbit-energy::before {
+  animation: none;
+  transition: none;
+}
+@media (max-width: 720px) {
+  .modern-orbit-person {
+    width: 85px;
+  }
+  .modern-orbit-portrait {
+    width: 50px;
+    height: 50px;
+  }
+  .modern-orbit-avatar {
+    width: 50px !important;
+    height: 50px !important;
+  }
+  .modern-orbit-portrait[data-camera] {
+    width: 85px;
+    height: 62px;
+    border-radius: 20px;
+  }
+  .modern-orbit-person > strong {
+    font-size: 10px;
+  }
+  .modern-orbit-centre {
+    max-width: 100px;
+  }
+  .modern-orbit-orb {
+    width: 70px;
+    height: 70px;
+  }
+  .modern-orbit-logo {
+    width: 48px;
+    height: 48px;
+  }
+}

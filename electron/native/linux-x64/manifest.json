@@ -1,0 +1,10 @@
+{
+  "package": "@vencord/venmic",
+  "version": "7.2.3",
+  "integrity": "sha512-57ei2g+mSJidLf8B2SSYPbHBsh5SS/Y08IWqkJ2+uWaj66qnWLPQjtJ2TslczgZqbVwE1JvYxCNTR1zVJGLW9A==",
+  "source": "https://github.com/Vencord/venmic/tree/v7.2.3",
+  "license": "MPL-2.0",
+  "arch": "x64",
+  "file": "venmic.node",
+  "sha256": "6c10a6d33ab59f2c3f13994e2572f653cf7c26961454b6300ed9add777e142ce"
+}

@@ -1,0 +1,254 @@
+.shell-dock[data-movable-dock] {
+  position: fixed;
+  z-index: 46;
+  bottom: 12px;
+  width: max-content;
+  max-width: calc(100vw - 16px);
+}
+.shell-dock[data-pinned="false"] {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.shell-dock[data-movable-dock] > [data-dock-control] {
+  width: 22px;
+  min-width: 18px;
+  flex-shrink: 0;
+}
+.shell-dock[data-movable-dock] > [data-dock-grip] {
+  cursor: grab;
+  touch-action: none;
+}
+.shell-dock[data-movable-dock][data-bottom-align="left"] {
+  max-width: min(calc(100vw - 24px), var(--dock-sidebar-width, calc(100vw - 24px)));
+}
+.shell-dock[data-movable-dock] > [data-dock-lock] {
+  color: var(--muted-foreground);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 120ms ease,
+    color 120ms ease;
+}
+.shell-dock[data-movable-dock]:is(:hover, :focus-within) > [data-dock-lock] {
+  opacity: 0.6;
+  pointer-events: auto;
+}
+.shell-dock[data-movable-dock] > [data-dock-lock]:is(:hover, :focus-visible) {
+  opacity: 1;
+  color: var(--primary);
+}
+@media (hover: none) {
+  .shell-dock[data-movable-dock] > [data-dock-lock] {
+    opacity: 0.6;
+    pointer-events: auto;
+  }
+}
+.shell-dock[data-movable-dock] > [data-dock-grip]:hover {
+  transform: none;
+}
+.shell-dock[data-dragging],
+.shell-dock[data-dragging] > [data-dock-grip] {
+  cursor: grabbing;
+}
+.shell-dock[data-movable-dock] > button:not([data-dock-control]) {
+  min-width: 0;
+  flex-shrink: 1;
+}
+.shell-header-dock-slot {
+  display: contents;
+}
+.shell-header-dock-slot:has([data-docked="top"]) {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  min-width: 0;
+}
+.shell-header-dock-slot:has([data-dock-drop-area]) {
+  display: flex;
+  align-items: center;
+  min-height: 51px;
+}
+.shell-dock[data-movable-dock][data-docked="top"] {
+  position: relative;
+  z-index: 25;
+  inset: auto;
+  transform: none;
+  padding: 3px 5px;
+  gap: 2px;
+  max-width: 100%;
+  border-radius: 14px;
+  box-shadow: none;
+}
+.shell-dock[data-docked="top"] > button:not([data-dock-control]) {
+  width: 50px;
+  height: 43px;
+  gap: 3px;
+  border-radius: 10px;
+}
+.shell-dock[data-docked="top"] > [data-dock-control] {
+  height: 43px;
+}
+.shell-dock[data-snap-preview="bottom"] {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+}
+.shell-dock-drop-area {
+  display: block;
+  width: 100%;
+  height: 51px;
+  border: 1px dashed color-mix(in srgb, var(--primary) 70%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--primary) 8%, transparent);
+  color: var(--primary);
+  pointer-events: none;
+}
+.shell-dock-drop-area[data-active="true"] {
+  border-style: solid;
+  background: color-mix(in srgb, var(--primary) 24%, transparent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 20%, transparent);
+}
+.shell-dock-bottom-guide {
+  position: fixed;
+  z-index: 47;
+  inset: auto 12px 4px;
+  height: 5px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--primary) 28%, transparent);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--primary) 20%, transparent);
+  pointer-events: none;
+}
+.shell-dock-bottom-guide[data-active="true"] {
+  background: color-mix(in srgb, var(--primary) 80%, transparent);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--primary) 55%, transparent);
+}
+/* Brand, left lane, command, right lane, account actions. FusionDock sizes the
+   command and the left lane: the command stays centred while both sides fit, then
+   slides clear of the fuller side, and narrows only once neither lane has room to spare. */
+.modern-shell[data-layout="fusion"] .shell-header {
+  display: grid;
+  grid-template-columns:
+    max-content var(--fusion-lane-left, 0px) var(--fusion-command-width, 610px) minmax(0, 1fr)
+    max-content;
+  column-gap: clamp(4px, 1.1vw, 16px);
+}
+.modern-shell[data-layout="fusion"] .shell-header > .shell-wordmark {
+  grid-column: 1;
+  grid-row: 1;
+  justify-self: start;
+}
+.modern-shell[data-layout="fusion"] .shell-header > .shell-search {
+  grid-column: 3;
+  grid-row: 1;
+  width: var(--fusion-command-width, 610px);
+  max-width: none;
+  min-width: 32px;
+  margin: 0;
+  justify-self: center;
+}
+.modern-shell[data-layout="fusion"] .shell-header > .shell-header-actions {
+  grid-column: 5;
+  grid-row: 1;
+  justify-self: end;
+  margin: 0;
+}
+.modern-shell[data-layout="fusion"] [data-fusion-dock-slot] {
+  grid-row: 1;
+  justify-self: stretch;
+}
+.modern-shell[data-layout="fusion"] [data-fusion-dock-slot="left"] {
+  grid-column: 2;
+}
+.modern-shell[data-layout="fusion"] [data-fusion-dock-slot="right"] {
+  grid-column: 4;
+}
+.modern-shell[data-layout="fusion"] .shell-header[data-header-rows="2"] {
+  grid-template-columns: max-content 0px minmax(0, 1fr) 0px max-content;
+  grid-auto-rows: minmax(42px, auto);
+  height: auto;
+  min-height: 66px;
+  row-gap: 8px;
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+.modern-shell[data-layout="fusion"] .shell-header[data-header-rows="2"] > .shell-search {
+  grid-column: 1 / -1;
+  grid-row: 2;
+}
+/* A snapped dock always shares one row with the command and account actions. When
+   the command would be too narrow to read, the dock drops its labels and the account
+   actions tighten up instead. */
+.shell-header[data-header-compact="true"] .shell-header-actions > .shell-icon-button,
+.shell-header[data-header-compact="true"] .shell-top-bar-servers > .shell-icon-button {
+  width: 26px;
+}
+.shell-header[data-header-compact="true"] .shell-profile-button {
+  gap: 0;
+  padding: 0;
+}
+.shell-header[data-header-compact="true"] .shell-profile-button > svg {
+  display: none;
+}
+.shell-header[data-header-compact="true"] .shell-profile-button [data-slot="avatar"] {
+  width: 28px;
+  height: 28px;
+}
+.shell-header[data-header-compact="true"] .shell-dock[data-docked="top"] {
+  padding-inline: 3px;
+  gap: 1px;
+}
+.shell-header[data-header-compact="true"] .shell-dock[data-docked="top"] > button:not([data-dock-control]) {
+  width: 28px;
+}
+.shell-header[data-header-compact="true"] .shell-dock[data-docked="top"] > button > .shell-dock-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.shell-header[data-header-compact="true"] .shell-dock[data-docked="top"] > [data-dock-control] {
+  width: 18px;
+}
+.modern-shell[data-layout="fusion"] .shell-header:has(.shell-dock[data-dragging]) .shell-search {
+  outline: none;
+  box-shadow: none;
+  background: var(--fusion-glass-input, var(--secondary));
+  border-color: var(--border);
+}
+.modern-shell[data-layout="fusion"][data-dock-placement="bottom"][data-dock-over-call="true"] {
+  --call-bar-bottom: 88px;
+}
+@media (max-width: 540px) {
+  .shell-dock[data-docked="top"] > button:not([data-dock-control]) {
+    width: 42px;
+  }
+  .modern-shell[data-layout="fusion"] .shell-header {
+    column-gap: 8px;
+  }
+  .shell-header[data-header-compact="true"] .shell-search {
+    padding-inline: 5px;
+    gap: 0;
+  }
+  .shell-header[data-header-compact="true"] .shell-search > svg {
+    flex-shrink: 0;
+  }
+}
+/* From the width where the header padding shrinks; a compact command is still held at
+   its readable width there, so these savings don't make it jump wider. */
+@media (max-width: 759px) {
+  .modern-shell[data-layout="fusion"] .shell-header[data-header-compact="true"] {
+    column-gap: 2px;
+    padding-inline: 6px;
+  }
+  .shell-header[data-header-compact="true"] .shell-brand-icon {
+    width: 24px;
+    height: 24px;
+  }
+  /* the brand's padding and minimum width are what keep a 320px header from fitting on one row */
+  .modern-shell[data-layout="fusion"] .shell-header[data-header-compact="true"] .shell-wordmark {
+    min-width: 0;
+    padding: 0;
+  }
+}

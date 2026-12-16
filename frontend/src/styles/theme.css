@@ -1,0 +1,568 @@
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * The Fusion palette, the only one the app has. A person restyles it with
+ * their own colour CSS (Settings → Appearance), which is not in a cascade
+ * layer and so overrides anything in this one, whatever its selectors. The
+ * derived tokens refer to the base ones, so changing a base colour carries
+ * through: --card and --popover follow --background, --ring follows --primary.
+ */
+@layer palette {
+  :root {
+    --font-size: 16px;
+    --background: #080d18;
+    --foreground: #eef5ff;
+    --card: var(--background);
+    --card-foreground: var(--foreground);
+    --popover: var(--background);
+    --popover-foreground: var(--foreground);
+    --primary: #70e3ff;
+    --primary-foreground: var(--button-text);
+    --secondary: #101a2a;
+    --secondary-foreground: var(--foreground);
+    --muted: #152238;
+    --muted-foreground: #bacce2;
+    --accent: #20324a;
+    --accent-foreground: var(--foreground);
+    --destructive: #d4183d;
+    --destructive-foreground: #ffffff;
+    --border: #3b4e68;
+    --input: color-mix(in srgb, var(--foreground) 15%, transparent);
+    --input-background: color-mix(in srgb, var(--foreground) 6%, var(--background));
+    --switch-background: #cbced4;
+    --font-weight-medium: 500;
+    --font-weight-normal: 400;
+    --ring: var(--primary);
+    --chart-1: oklch(0.646 0.222 41.116);
+    --chart-2: oklch(0.6 0.118 184.704);
+    --chart-3: oklch(0.398 0.07 227.392);
+    --chart-4: oklch(0.828 0.189 84.429);
+    --chart-5: oklch(0.769 0.188 70.08);
+    --radius: 0.625rem;
+    --sidebar: oklch(0.985 0 0);
+    --sidebar-foreground: oklch(0.145 0 0);
+    --sidebar-primary: #030213;
+    --sidebar-primary-foreground: oklch(0.985 0 0);
+    --sidebar-accent: oklch(0.97 0 0);
+    --sidebar-accent-foreground: oklch(0.205 0 0);
+    --sidebar-border: oklch(0.922 0 0);
+    --sidebar-ring: oklch(0.708 0 0);
+
+    /* buttons and the shell's panels */
+    --button-bg: var(--primary);
+    --button-text: #081522;
+    --shell-panel: var(--secondary);
+
+    /* the backdrop behind the sign-in pages */
+    --app-bg-gradient-from: #080d18;
+    --app-bg-gradient-via: #102337;
+    --app-bg-gradient-to: #211a3b;
+
+    /* code blocks' syntax colours, by the kinds @refract-chat/sdk/highlight names */
+    --code-keyword: #c792ea;
+    --code-builtin: #82aaff;
+    --code-type: #ffcb6b;
+    --code-function: #82aaff;
+    --code-variable: #f07178;
+    --code-constant: #f78c6c;
+    --code-string: #c3e88d;
+    --code-regexp: #89ddff;
+    --code-comment: color-mix(in srgb, var(--foreground) 45%, transparent);
+    --code-meta: #89ddff;
+    --code-tag: #f07178;
+    --code-attribute: #ffcb6b;
+    --code-operator: #89ddff;
+    --code-punctuation: color-mix(in srgb, var(--foreground) 70%, transparent);
+    --code-addition: #c3e88d;
+    --code-deletion: #f07178;
+  }
+
+  /* the same kinds, dark enough to read on a light background (ThemeContext measures it) */
+  :root[data-theme="light"] {
+    --code-keyword: #cf222e;
+    --code-builtin: #0550ae;
+    --code-type: #953800;
+    --code-function: #8250df;
+    --code-variable: #953800;
+    --code-constant: #0550ae;
+    --code-string: #0a3069;
+    --code-regexp: #116329;
+    --code-comment: #6e7781;
+    --code-meta: #0550ae;
+    --code-tag: #116329;
+    --code-attribute: #0550ae;
+    --code-operator: #cf222e;
+    --code-addition: #116329;
+    --code-deletion: #82071e;
+  }
+}
+
+/*
+ * Inter is bundled (fonts.css); the rest of the stack is for a browser that
+ * cannot use it. Not `inline`, so the var is emitted and components can use it.
+ */
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-input-background: var(--input-background);
+  --color-switch-background: var(--switch-background);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+}
+
+/*
+ * A native <select> draws its list in the platform's colours - white on
+ * Windows - under the theme's light text, which left it unreadable. Every
+ * list takes the theme's popover colours instead.
+ */
+select option,
+select optgroup {
+  background-color: var(--popover);
+  color: var(--popover-foreground);
+}
+
+[data-theme="light"] .text-white {
+  color: var(--foreground) !important;
+}
+
+/* white on a fill of its own, such as an avatar's initials, stays white */
+[data-theme="light"] .text-white[class*="bg-gradient-"] {
+  color: #ffffff !important;
+}
+
+[data-theme="light"] .text-white\/90 {
+  color: color-mix(in srgb, var(--foreground) 94%, transparent) !important;
+}
+
+[data-theme="light"] .text-white\/80 {
+  color: color-mix(in srgb, var(--foreground) 88%, transparent) !important;
+}
+
+[data-theme="light"] .text-white\/70 {
+  color: color-mix(in srgb, var(--foreground) 80%, transparent) !important;
+}
+
+[data-theme="light"] .text-white\/60 {
+  color: color-mix(in srgb, var(--foreground) 72%, transparent) !important;
+}
+
+[data-theme="light"] .text-white\/50 {
+  color: color-mix(in srgb, var(--foreground) 64%, transparent) !important;
+}
+
+[data-theme="light"] .text-white\/40 {
+  color: color-mix(in srgb, var(--foreground) 56%, transparent) !important;
+}
+
+[data-theme="light"] .text-white\/30 {
+  color: color-mix(in srgb, var(--foreground) 48%, transparent) !important;
+}
+
+[data-theme="light"] .text-white\/20 {
+  color: color-mix(in srgb, var(--foreground) 40%, transparent) !important;
+}
+
+[data-theme="light"] .placeholder\:text-white\/50::placeholder {
+  color: color-mix(in srgb, var(--foreground) 64%, transparent) !important;
+}
+
+[data-theme="light"] .placeholder\:text-white\/40::placeholder {
+  color: color-mix(in srgb, var(--foreground) 56%, transparent) !important;
+}
+
+[data-theme="light"] .text-green-400 {
+  color: #059669 !important;
+}
+
+[data-theme="light"] .text-yellow-400 {
+  color: #b45309 !important;
+}
+
+[data-theme="light"] .text-red-400 {
+  color: #dc2626 !important;
+}
+
+[data-theme="light"] .bg-white\/5 {
+  background-color: color-mix(in srgb, var(--foreground) 5%, transparent) !important;
+}
+
+[data-theme="light"] .bg-white\/10 {
+  background-color: color-mix(in srgb, var(--foreground) 8%, transparent) !important;
+}
+
+[data-theme="light"] .bg-white\/15 {
+  background-color: color-mix(in srgb, var(--foreground) 12%, transparent) !important;
+}
+
+[data-theme="light"] .bg-white\/20 {
+  background-color: color-mix(in srgb, var(--foreground) 14%, transparent) !important;
+}
+
+[data-theme="light"] .border-white\/5 {
+  border-color: color-mix(in srgb, var(--foreground) 8%, transparent) !important;
+}
+
+[data-theme="light"] .border-white\/10 {
+  border-color: color-mix(in srgb, var(--foreground) 12%, transparent) !important;
+}
+
+[data-theme="light"] .border-white\/20 {
+  border-color: color-mix(in srgb, var(--foreground) 20%, transparent) !important;
+}
+
+/* a plain dim: a blurred scrim under a blurred dialog is the costliest pair there is */
+[data-theme="light"] .glass-modal-overlay {
+  background-color: color-mix(in srgb, var(--foreground) 28%, transparent) !important;
+}
+
+[data-theme="light"] .glass-modal-content {
+  background-color: color-mix(in srgb, #ffffff 90%, var(--secondary) 10%) !important;
+  border-color: color-mix(in srgb, var(--foreground) 16%, transparent) !important;
+  color: var(--foreground) !important;
+  backdrop-filter: var(--fusion-blur) !important;
+}
+
+[data-theme="light"] .glass-modal-content .bg-black\/10 {
+  background-color: color-mix(in srgb, var(--foreground) 4%, transparent) !important;
+}
+
+[data-theme="light"] .glass-modal-content .bg-black\/20 {
+  background-color: color-mix(in srgb, var(--foreground) 6%, transparent) !important;
+}
+
+[data-theme="light"] .glass-modal-content .bg-black\/30 {
+  background-color: color-mix(in srgb, var(--foreground) 8%, transparent) !important;
+}
+
+[data-theme="light"] .glass-modal-content .bg-black\/40 {
+  background-color: color-mix(in srgb, var(--foreground) 10%, transparent) !important;
+}
+
+[data-theme="light"] .glass-modal-content .bg-black\/50 {
+  background-color: color-mix(in srgb, var(--foreground) 12%, transparent) !important;
+}
+
+[data-theme="light"] .glass-modal-content .border-white\/30 {
+  border-color: color-mix(in srgb, var(--foreground) 24%, transparent) !important;
+}
+
+[data-theme="light"] .message-input-shell {
+  background-color: color-mix(in srgb, #ffffff 78%, var(--foreground) 8%) !important;
+  border-color: color-mix(in srgb, var(--foreground) 24%, transparent) !important;
+}
+
+[data-theme="light"] .message-input-shell:focus-within {
+  background-color: color-mix(in srgb, #ffffff 86%, var(--foreground) 6%) !important;
+  border-color: color-mix(in srgb, var(--foreground) 34%, transparent) !important;
+}
+
+[data-theme="light"] .message-input-field {
+  color: var(--foreground) !important;
+}
+
+/* the composer is editable text that draws its placeholder before it while empty */
+[data-theme="light"] .message-input-field::placeholder,
+[data-theme="light"] .message-input-field:empty::before {
+  color: color-mix(in srgb, var(--foreground) 62%, transparent) !important;
+}
+
+[data-theme="light"] .message-input-icon {
+  color: color-mix(in srgb, var(--foreground) 72%, transparent) !important;
+}
+
+[data-theme="light"] .message-input-icon:hover {
+  color: var(--foreground) !important;
+}
+
+[data-theme="light"] .message-input-send {
+  color: color-mix(in srgb, var(--foreground) 84%, transparent) !important;
+}
+
+[data-theme="light"] .message-input-send:hover:not(:disabled) {
+  color: var(--primary) !important;
+}
+
+/* misspelt words in the composer (lib/spellchecker.ts), drawn as browsers draw their own */
+::highlight(composer-misspelling) {
+  text-decoration: underline wavy var(--destructive);
+  text-decoration-skip-ink: none;
+  text-underline-offset: 3px;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+    font-family: var(--font-sans);
+  }
+
+  body {
+    @apply bg-background text-foreground;
+    /*
+     * The bundled Inter has an optical-size axis. Pinned to its default (14),
+     * which is what the app always rendered, rather than the browser's automatic
+     * sizing that would change the look at larger sizes.
+     */
+    font-optical-sizing: none;
+  }
+
+  /**
+  * Default typography styles for HTML elements (h1-h4, p, label, button, input).
+  * These are in @layer base, so Tailwind utility classes (like text-sm, text-lg) automatically override them.
+  */
+
+  html {
+    font-size: var(--font-size);
+  }
+
+  h1 {
+    font-size: var(--text-2xl);
+    font-weight: var(--font-weight-medium);
+    line-height: 1.5;
+  }
+
+  h2 {
+    font-size: var(--text-xl);
+    font-weight: var(--font-weight-medium);
+    line-height: 1.5;
+  }
+
+  h3 {
+    font-size: var(--text-lg);
+    font-weight: var(--font-weight-medium);
+    line-height: 1.5;
+  }
+
+  h4 {
+    font-size: var(--text-base);
+    font-weight: var(--font-weight-medium);
+    line-height: 1.5;
+  }
+
+  label {
+    font-size: var(--text-base);
+    font-weight: var(--font-weight-medium);
+    line-height: 1.5;
+  }
+
+  button {
+    font-size: var(--text-base);
+    font-weight: var(--font-weight-medium);
+    line-height: 1.5;
+  }
+
+  input {
+    font-size: var(--text-base);
+    font-weight: var(--font-weight-normal);
+    line-height: 1.5;
+  }
+
+  /* emoji picker custom styling to match app theme */
+  aside.EmojiPickerReact {
+    --epr-bg-color: transparent !important;
+    --epr-category-label-bg-color: transparent !important;
+    --epr-picker-border-color: transparent !important;
+    --epr-search-border-color: rgba(255, 255, 255, 0.15) !important;
+    --epr-search-input-bg-color: rgba(255, 255, 255, 0.05) !important;
+    --epr-search-input-bg-color-active: rgba(255, 255, 255, 0.08) !important;
+    --epr-search-input-text-color: rgba(255, 255, 255, 0.9) !important;
+    --epr-search-input-placeholder-color: rgba(255, 255, 255, 0.4) !important;
+    --epr-category-icon-active-color: rgba(255, 255, 255, 0.7) !important;
+    --epr-skin-tone-picker-menu-color: rgba(10, 15, 26, 0.95) !important;
+    --epr-horizontal-padding: 12px !important;
+    --epr-search-bar-inner-padding: 12px !important;
+    --epr-search-input-padding: 0 14px 0 42px !important;
+    --epr-search-input-height: 38px !important;
+    --epr-category-padding: 0 12px !important;
+    --epr-emoji-size: 30px !important;
+    --epr-emoji-gap: 5px !important;
+    --epr-highlight-color: rgba(255, 255, 255, 0.08) !important;
+    --epr-hover-bg-color: rgba(255, 255, 255, 0.08) !important;
+    border: none !important;
+    font-family: var(--font-sans) !important;
+  }
+
+  aside.EmojiPickerReact .epr-header {
+    background: transparent !important;
+    padding-bottom: 0 !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+  }
+
+  aside.EmojiPickerReact .epr-category-nav {
+    padding: 10px 12px !important;
+    background: transparent !important;
+    backdrop-filter: none !important;
+    border-bottom: none !important;
+    margin-bottom: 4px !important;
+  }
+
+  aside.EmojiPickerReact .epr-category-nav .epr-cat-btn {
+    color: rgba(255, 255, 255, 0.25) !important;
+    filter: grayscale(0.15) !important;
+    opacity: 0.6 !important;
+    border-radius: 9999px !important;
+  }
+
+  aside.EmojiPickerReact .epr-category-nav .epr-cat-btn:hover {
+    background-color: rgba(255, 255, 255, 0.06) !important;
+    opacity: 0.7 !important;
+    filter: grayscale(0.1) !important;
+  }
+
+  aside.EmojiPickerReact .epr-category-nav .epr-cat-btn.epr-active {
+    color: rgba(255, 255, 255, 1) !important;
+    background-color: rgba(255, 255, 255, 0.15) !important;
+    opacity: 1 !important;
+    filter: grayscale(0) brightness(1.2) !important;
+  }
+
+  aside.EmojiPickerReact .epr-search-container {
+    background: transparent !important;
+    padding: 6px 12px 6px !important;
+    position: relative !important;
+  }
+
+  aside.EmojiPickerReact .epr-search-container input {
+    border-radius: 9999px !important;
+    padding: var(--epr-search-input-padding) !important;
+    height: var(--epr-search-input-height) !important;
+    font-size: 12px !important;
+    border: 1px solid rgba(255, 255, 255, 0.15) !important;
+  }
+
+  aside.EmojiPickerReact .epr-search-container input:focus {
+    border-color: rgba(255, 255, 255, 0.25) !important;
+    background: rgba(255, 255, 255, 0.08) !important;
+    outline: none !important;
+    box-shadow: none !important;
+  }
+
+  aside.EmojiPickerReact .epr-search-container .epr-icn-search {
+    left: 20px !important;
+    top: calc(6px + (var(--epr-search-input-height) / 2)) !important;
+    transform: translateY(-50%) !important;
+    position: absolute !important;
+  }
+
+  aside.EmojiPickerReact .epr-search-container .epr-btn-clear-search {
+    top: calc(6px + (var(--epr-search-input-height) / 2)) !important;
+    transform: translateY(-50%) !important;
+  }
+
+  aside.EmojiPickerReact .epr-emoji-category-label {
+    font-size: 10px !important;
+    font-weight: 700 !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.1em !important;
+    color: rgba(255, 255, 255, 0.35) !important;
+    padding: 10px 12px 8px !important;
+    margin-left: 0 !important;
+    /* the popover's own glass, rather than a blur of the emoji scrolling under each sticky label */
+    background: var(--fusion-glass-menu) !important;
+    border: none !important;
+  }
+
+  aside.EmojiPickerReact .epr-body {
+    padding-top: 4px !important;
+  }
+
+  aside.EmojiPickerReact button.epr-emoji {
+    border-radius: 6px !important;
+    transition: all 0.12s ease !important;
+  }
+
+  aside.EmojiPickerReact button.epr-emoji:hover {
+    background: rgba(255, 255, 255, 0.1) !important;
+    transform: scale(1.08) !important;
+  }
+
+  aside.EmojiPickerReact .epr-emoji-category {
+    gap: 4px !important;
+  }
+
+  aside.EmojiPickerReact::-webkit-scrollbar {
+    width: 6px !important;
+  }
+
+  aside.EmojiPickerReact::-webkit-scrollbar-track {
+    background: var(--scrollbar-track) !important;
+  }
+
+  aside.EmojiPickerReact::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb) !important;
+    border-radius: 3px !important;
+  }
+
+  aside.EmojiPickerReact::-webkit-scrollbar-thumb:hover {
+    background: var(--scrollbar-thumb-hover) !important;
+  }
+}
+
+/*
+ * Poll results: one colour per answer, in this order, never cycled (polls
+ * stop at eight answers). The order is what keeps neighbours apart for
+ * colour-blind readers, pie wrap-around included; both sets were validated
+ * against the chat card in their mode. In light mode aqua, yellow and magenta
+ * sit under 3:1 against the card, so results always list every answer with
+ * its count as well.
+ */
+:root {
+  --poll-series-1: #3987e5;
+  --poll-series-2: #d95926;
+  --poll-series-3: #199e70;
+  --poll-series-4: #c98500;
+  --poll-series-5: #d55181;
+  --poll-series-6: #008300;
+  --poll-series-7: #9085e9;
+  --poll-series-8: #e66767;
+}
+
+:root[data-theme="light"] {
+  --poll-series-1: #2a78d6;
+  --poll-series-2: #eb6834;
+  --poll-series-3: #1baf7a;
+  --poll-series-4: #eda100;
+  --poll-series-5: #e87ba4;
+  --poll-series-6: #008300;
+  --poll-series-7: #4a3aa7;
+  --poll-series-8: #e34948;
+}

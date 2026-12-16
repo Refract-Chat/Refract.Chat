@@ -1,0 +1,144 @@
+# Nothing here is published to the host: ports and proxy routing go in docker-compose.override.yaml.
+networks:
+  refract-net:
+
+services:
+  mariadb:
+    image: ghcr.io/linuxserver/mariadb:10.6.11
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${DB_DATABASE:-refract}
+      MYSQL_USER: ${DB_USER:-refract}
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - ./data/mariadb:/config
+    healthcheck:
+      # logs in as the app's user, so it only passes once first-run setup has created the user and database
+      test:
+        [
+          "CMD-SHELL",
+          'MYSQL_PWD="$$MYSQL_PASSWORD" mariadb -h 127.0.0.1 -u "$$MYSQL_USER" -e "SELECT 1" "$$MYSQL_DATABASE" > /dev/null',
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    networks:
+      refract-net:
+
+  # app-side redis
+  redis:
+    image: redis:8.6
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks:
+      refract-net:
+
+  livekit:
+    image: livekit/livekit-server:v1.14
+    restart: unless-stopped
+    command: --config /config.yaml
+    volumes:
+      - ./livekit-server.yaml:/config.yaml:ro
+    depends_on:
+      livekit_redis:
+        condition: service_healthy
+    healthcheck:
+      # must match `port:` in livekit-server.yaml; "/" answers 200 only once the node is up to date
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:7866/"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      refract-net:
+
+  # livekit-side redis instance
+  livekit_redis:
+    image: redis:8.6
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks:
+      refract-net:
+
+  backend:
+    image: ghcr.io/refract-chat/refract.chat:${DOCKER_TAG}
+    restart: unless-stopped
+    build:
+      context: ../
+      dockerfile: Dockerfile
+    depends_on:
+      mariadb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      search:
+        condition: service_healthy
+    # start_period covers server-wrapper.sh's migration checks before the server listens.
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          'curl -fsS -o /dev/null "http://127.0.0.1:$${SERVER_PORT:-8778}/health/ready"',
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      BASE_URL: ${BASE_URL:-https://${BASE_DOMAIN}}
+      DATABASE_URL: mariadb://${DB_USER:-refract}:${DB_PASSWORD}@mariadb:3306/${DB_DATABASE:-refract}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379}
+      MEILI_URL: http://search:7700
+      # voice joins wait on this, so it stays on the compose network
+      LIVEKIT_API_URL: ${LIVEKIT_API_URL:-http://livekit:7866}
+
+      # uploads, the instance key that seals secret settings, and the federation signing key all
+      # live on the /data volume; keep it in backups with the database
+      DATA_DIR: /data
+
+    networks:
+      refract-net:
+
+    volumes:
+      - ./data/refract:/data:rw
+
+  # message search. holds only an index the backend rebuilds from the database,
+  # so ./data/search needs no backup: delete it and the index is rebuilt on start
+  search:
+    image: getmeili/meilisearch:v1.54
+    restart: unless-stopped
+    environment:
+      - MEILI_MASTER_KEY=${MEILI_MASTER_KEY:?set MEILI_MASTER_KEY in .env}
+      - MEILI_NO_ANALYTICS=true
+      - MEILI_ENV=production
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "curl",
+          "-fsS",
+          "-o",
+          "/dev/null",
+          "http://127.0.0.1:7700/health",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    networks:
+      refract-net:
+    volumes:
+      - ./data/search:/meili_data

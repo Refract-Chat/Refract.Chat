@@ -1,0 +1,157 @@
+@layer components {
+  .refract-loader {
+    display: inline-block;
+    flex-shrink: 0;
+    transform-origin: center;
+    animation: refract-loader-pulse 1.6s ease-in-out infinite;
+  }
+
+  .refract-loading-status {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0 0 0.75rem 0.25rem;
+    color: var(--muted-foreground);
+    font-size: 0.8125rem;
+  }
+
+  .refract-loading-status .refract-loader {
+    color: var(--primary);
+  }
+
+  .refract-skeleton-group {
+    animation: refract-skeleton-pulse 1.6s ease-in-out infinite;
+  }
+
+  .refract-skeleton {
+    display: inline-block;
+    height: 0.625rem;
+    border-radius: 0.25rem;
+    background: color-mix(in srgb, var(--foreground) 18%, transparent);
+  }
+
+  .refract-channel-skeleton {
+    padding: 0.5rem 0.75rem;
+  }
+
+  .refract-skeleton-heading {
+    width: 5.5rem;
+    height: 0.5rem;
+    margin: 0.75rem 0.625rem 0.25rem;
+  }
+
+  .refract-skeleton-icon {
+    width: 1rem;
+    height: 1rem;
+    flex-shrink: 0;
+  }
+
+  .refract-message-skeleton {
+    max-width: 52rem;
+  }
+
+  .refract-message-skeleton-region {
+    position: absolute;
+    right: 1rem;
+    bottom: 1rem;
+    left: 1rem;
+    display: flex;
+    max-height: calc(100% - 2rem);
+    flex-direction: column;
+  }
+
+  .refract-message-skeleton-region .refract-skeleton-group {
+    display: flex;
+    min-height: 0;
+    flex-direction: column;
+    justify-content: flex-end;
+    overflow: hidden;
+  }
+
+  .refract-message-skeleton-region .refract-loading-status {
+    flex-shrink: 0;
+    margin: 0.75rem 0 0 0.25rem;
+  }
+
+  .refract-message-skeleton-row {
+    display: flex;
+    gap: 0.75rem;
+    padding: 0.75rem 0;
+  }
+
+  .refract-skeleton-avatar {
+    width: 2.5rem;
+    height: 2.5rem;
+    flex-shrink: 0;
+    border-radius: 50%;
+  }
+
+  .refract-message-skeleton-lines {
+    display: flex;
+    min-width: 0;
+    flex: 1;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding-top: 0.25rem;
+  }
+
+  .refract-skeleton-name {
+    width: 6rem;
+  }
+
+  .refract-member-skeleton-row {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.5rem;
+  }
+
+  .refract-member-skeleton > div + div {
+    margin-top: 1.5rem;
+  }
+
+  .refract-skeleton-member-avatar {
+    width: 2rem;
+    height: 2rem;
+    flex-shrink: 0;
+    border-radius: 50%;
+  }
+
+  .refract-member-skeleton-lines {
+    display: flex;
+    min-width: 0;
+    flex: 1;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  @keyframes refract-loader-pulse {
+    0%,
+    100% {
+      opacity: 0.55;
+      transform: scale(0.94);
+    }
+    50% {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+
+  @keyframes refract-skeleton-pulse {
+    0%,
+    100% {
+      opacity: 0.55;
+    }
+    50% {
+      opacity: 1;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .refract-loader,
+    .refract-skeleton-group {
+      animation: none;
+      transform: none;
+    }
+  }
+}

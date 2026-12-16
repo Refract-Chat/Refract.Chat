@@ -284,7 +284,10 @@ jobs:
     if: needs.plan.outputs.full == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    container: mcr.microsoft.com/playwright:v1.60.0-noble
+    container:
+      image: mcr.microsoft.com/playwright:v1.60.0-noble
+      # the runner's user, who owns the workspace and $HOME: Firefox won't launch as root with another user's $HOME
+      options: --user 1001
     services:
       redis:
         image: redis:8.6

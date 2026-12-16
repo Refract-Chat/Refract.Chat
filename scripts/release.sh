@@ -168,7 +168,7 @@ manifest() {
       version: $version,
       publishedAt: $publishedAt,
       commit: $commit,
-      platforms: {
+      platforms: ({
         windows: {
           updateMethod: "electron-updater",
           feedUrl: ($base + "/" + $id + ".yml"),
@@ -187,7 +187,7 @@ manifest() {
       } + if $runtimes == null then {} else {
         android: { updateMethod: "expo", runtimeVersion: $runtimes.android },
         ios: { updateMethod: "expo", runtimeVersion: $runtimes.ios }
-      } end
+      } end)
     }
   ' >"$assets/release.json"
   echo "Wrote $assets/release.json for $RELEASE_VERSION on $RELEASE_CHANNEL."

@@ -51,7 +51,7 @@ A release run goes in this order:
 | ------- | ------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
 | checks  | `ci / meta`, `ci / sdk-build`, every check                                                                                            | the version and channel; `sdk/dist`                                                                     |
 | build   | `docker-build`, `electron-linux`, `electron-windows`                                                                                  | the image at its version, the signed installers                                                         |
-| approve | `approve` (the `release-approval` environment)                                                                                        | nothing: the run waits for a reviewer                                                                   |
+| approve | `approve` (the `release-approval` environment), which fails unless a reviewer approved the run                                        | nothing: the run waits for a reviewer                                                                   |
 | publish | `current`, then `docker-publish`, `website-publish`, `sdk-publish`, `mobile-eas-update`; releases also `mobile-ship-ios` / `-android` | the channels pointed at the builds; the SDK; the website image; the mobile update; native builds queued |
 | release | `github-release`                                                                                                                      | the GitHub release, published once every file is on it                                                  |
 
@@ -223,12 +223,13 @@ After it lands, try the next develop prerelease: set `DOCKER_TAG=develop`, choos
 | ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | A check or build failed                                                      | Nothing was published, and nothing asks for approval. Fix it and push, or re-run the failed jobs.                                                                                              |
 | The approval was rejected, or never given                                    | Nothing was published. Re-run the run to ask again.                                                                                                                                            |
+| `approve` says nobody approved the run                                       | `release-approval` has no required reviewers, so GitHub let the job through unasked; nothing was published. Add them ([Setup](#setup)), then re-run it.                                        |
 | One publishing job failed after the others succeeded                         | Re-run the failed jobs. They reuse the same builds; a native mobile retry makes a new build with a new build number. Other targets may already be published.                                   |
 | A native mobile job passed but its EAS build or TestFlight submission failed | Inspect the EAS link in the job log: CI only waits for queueing. Fix the build, signing or submission problem before retrying; a retry makes a new build.                                      |
 | `mobile-ship-ios` fails                                                      | It's allowed to fail, so the release goes ahead; re-run it once fixed. Set the `SKIP_IOS_SHIP` variable to `true` to leave it out.                                                             |
 | `current` says develop has moved on                                          | Nothing to do: the newer commit's run publishes the channel.                                                                                                                                   |
 | `sdk-build` or `sdk-publish` refuses to publish a file                       | `check:package` found something outside the published paths, or a name that looks like a secret. Remove it from `sdk/dist` or `sdk/src` (or fix `files` in `sdk/package.json`), then push.     |
-| `sdk-publish` fails with a 401, 403 or 404 from npm                          | The trusted publisher on npmjs.com doesn't match: check it names this repository and `ci.yml`. See [Setup](#setup).                                                                            |
+| `sdk-publish` fails with `ENEEDAUTH`, or a 401, 403 or 404 from npm          | npm has no trusted publisher for this workflow, or it doesn't match: check it names this repository and `ci.yml`, with no environment. See [Setup](#setup).                                    |
 | "EXPO_TOKEN is not set", or the desktop build is refused as unsigned         | The secret is missing from its environment (`release` or `signing`). See [Setup](#setup).                                                                                                      |
 | "No `<channel>` feed was built"                                              | Re-run both desktop build jobs, then `github-release`.                                                                                                                                         |
 | `github-release` failed                                                      | Re-run it. If a draft or release is already on the tag, one made by hand included, delete it first: keep a `vX.Y.Z` tag (`gh release delete v1.9.11 --yes`), but delete a develop tag it made. |
@@ -241,11 +242,11 @@ GitHub settings:
 
 - **Rulesets.** `develop`: require a pull request, the `ci / checks` status and the merge queue. `main`: require a pull request and `ci / checks`. Tags `v[0-9]*` can only be created by maintainers and GitHub Actions, which tags develop prereleases and releases from **Run workflow**.
 - **Environments:**
-  - `release-approval`: required reviewers, the people who may release. No secrets.
+  - `release-approval`: required reviewers, the people who may release. No secrets. GitHub creates a missing environment without reviewers, so `approve` also checks that someone approved the run.
   - `signing`: `CS_ENC_KEY`, `CS_KEY_PWD`, for the desktop builds.
   - `release`: `EXPO_TOKEN`, and `GOOGLE_SERVICES_JSON` (the file's JSON text), for the mobile jobs.
 - **Variables:** `BUILD_NUMBER_OFFSET`, above the last GitLab pipeline number (develop versions must keep growing); `SKIP_IOS_SHIP`, `true` to leave out iOS builds.
-- **npm:** a trusted publisher for `@refract-chat/sdk` on npmjs.com: this repository, workflow `ci.yml`.
+- **npm:** a trusted publisher for `@refract-chat/sdk` on npmjs.com (the package's **Settings → Trusted publishing**): GitHub Actions, owner `Refract-Chat`, repository `Refract.Chat`, workflow `ci.yml`, no environment.
 - **Packages:** make `refract.chat` and `refract.website` public after their first push.
 - **Container cleanup:** the registry has no cleanup policy; old prerelease image tags stay until deleted.
 

@@ -16,6 +16,10 @@ on:
         description: "On main: the version to release, like v1.2.0 (github-release tags it). On develop: leave empty for a prerelease."
         type: string
         required: false
+      mobile:
+        description: "Also publish the mobile update, and for a release queue the native builds. Only this publishes mobile."
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -174,13 +178,26 @@ jobs:
           retention-days: 1
 
   # APPROVAL: once every check and build has passed, one approval releases everything below.
+  # GitHub creates a missing environment without reviewers, which would let the run straight through,
+  # so this also fails unless someone approved this run.
 
   approve:
     needs: [ci, docker-build, electron-linux, electron-windows]
     runs-on: ubuntu-24.04
     environment: release-approval
+    permissions:
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
-      - run: echo "Approved for release."
+      - run: |
+          approvals="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/approvals" --jq \
+            '[.[] | select(.state == "approved" and any(.environments[]; .name == "release-approval"))] | length')"
+          [ "$approvals" -gt 0 ] || {
+            echo "::error::Nobody approved this run: give the release-approval environment required reviewers (website/src/docs/develop/releasing.md#setup), then re-run it."
+            exit 1
+          }
+          echo "Approved for release."
 
   # a develop run that finishes after develop has moved on leaves the channel to the newer run
   current:
@@ -309,9 +326,10 @@ jobs:
   # The mobile JS as an EAS Update on the channel, built with the production EAS environment, so every
   # channel runs on production builds. Its runtime versions go into the release's manifest.
   # EXPO_TOKEN is only on the steps that run eas, never while dependencies install.
+  # Mobile publishes only when Run workflow asks for it (the mobile input); other runs skip all three jobs.
   mobile-eas-update:
     needs: [ci, current]
-    if: needs.current.outputs.current == 'true'
+    if: needs.current.outputs.current == 'true' && inputs.mobile
     runs-on: ubuntu-24.04
     environment: release
     concurrency:
@@ -353,7 +371,7 @@ jobs:
   # check runs before EXPO_TOKEN is present; only eas build gets it.
   mobile-ship-ios:
     needs: [ci, current]
-    if: needs.current.outputs.current == 'true' && contains(needs.ci.outputs.release-env, 'RELEASE_KIND=stable') && vars.SKIP_IOS_SHIP != 'true'
+    if: needs.current.outputs.current == 'true' && inputs.mobile && contains(needs.ci.outputs.release-env, 'RELEASE_KIND=stable') && vars.SKIP_IOS_SHIP != 'true'
     continue-on-error: true
     runs-on: ubuntu-24.04
     environment: release
@@ -397,7 +415,7 @@ jobs:
 
   mobile-ship-android:
     needs: [ci, current]
-    if: needs.current.outputs.current == 'true' && contains(needs.ci.outputs.release-env, 'RELEASE_KIND=stable')
+    if: needs.current.outputs.current == 'true' && inputs.mobile && contains(needs.ci.outputs.release-env, 'RELEASE_KIND=stable')
     continue-on-error: true
     runs-on: ubuntu-24.04
     environment: release
@@ -437,6 +455,8 @@ jobs:
   # (develop, and Run workflow on main); a tag made by this token starts no run.
   github-release:
     needs: [ci, current, docker-publish, website-publish, sdk-publish, mobile-eas-update]
+    # a skipped mobile update doesn't hold it back; a failed job does
+    if: ${{ !failure() && !cancelled() && needs.current.outputs.current == 'true' }}
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -445,6 +465,7 @@ jobs:
       cancel-in-progress: false
     env:
       GH_TOKEN: ${{ github.token }}
+      MOBILE: ${{ needs.mobile-eas-update.result == 'success' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -459,26 +480,35 @@ jobs:
           pattern: desktop-*
           path: electron/release
           merge-multiple: true
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - if: env.MOBILE == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: eas-update
           path: mobile
+      # without a mobile update, release.json has no mobile platforms
       - run: |
           (cd electron && sh scripts/release.sh assets ../release-assets)
+          eas=""
+          if [ "$MOBILE" = "true" ]; then eas=mobile/eas-update.json; fi
           RELEASE_DOWNLOAD_URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$RELEASE_TAG" \
-            sh scripts/release.sh manifest mobile/eas-update.json release-assets
+            sh scripts/release.sh manifest "$eas" release-assets
       - run: |
+          if [ "$MOBILE" = "true" ]; then
+            mobile="Mobile: published to the \`$RELEASE_CHANNEL\` channel; builds with the same native code pick it up."
+          else
+            mobile="Mobile: not part of this release."
+          fi
           if [ "$RELEASE_CHANNEL" = "latest" ]; then
             notes="Server image: \`$IMAGE:$RELEASE_VERSION\` (also \`latest\`). Set \`DOCKER_TAG\` in \`docker/.env\` to pull it.
 
-          Desktop: the installers below. Mobile: published to the \`latest\` channel; production builds with the same native code pick it up.
+          Desktop: the installers below. $mobile
 
           SDK: \`npm install @refract-chat/sdk@$RELEASE_VERSION\`"
             set -- --generate-notes
             if [ -n "$RELEASE_PREVIOUS" ]; then set -- "$@" --notes-start-tag "$RELEASE_PREVIOUS"; fi
             latest=true
           else
-            notes="A develop prerelease of \`$RELEASE_COMMIT\`. Server image: \`$IMAGE:develop\` (exactly this build: \`$IMAGE:$RELEASE_VERSION\`). Mobile: published to the \`develop\` channel. SDK: \`npm install @refract-chat/sdk@develop\`"
+            notes="A develop prerelease of \`$RELEASE_COMMIT\`. Server image: \`$IMAGE:develop\` (exactly this build: \`$IMAGE:$RELEASE_VERSION\`). $mobile SDK: \`npm install @refract-chat/sdk@develop\`"
             set -- --prerelease
             latest=false
           fi

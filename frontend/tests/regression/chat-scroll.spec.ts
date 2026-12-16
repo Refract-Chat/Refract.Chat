@@ -456,3 +456,42 @@ test.describe("after the socket reconnects", () => {
     await expectLatest(page);
   });
 });
+
+for (const how of ["opening at the read marker", "jumping to a message"]) {
+  test(`${how} near the end leaves the composer at the bottom of the window`, async ({ page }) => {
+    await page.setViewportSize({ width: 900, height: 800 });
+    await page.route("**/api/**", (route) => route.abort());
+    await page.goto("/tests/regression/index.html?composer&scroll");
+    await expect(page.locator('[data-message-id="1000"]')).toBeVisible();
+    await page.evaluate(async (unread) => {
+      const control = (window as any).regression;
+      control.scrollHistory(80);
+      // its label for screen readers is positioned, and once stretched the pane behind the list
+      control.emit(6080, 30, 2, undefined, {
+        createdBy: null,
+        author: null,
+        systemType: "member_joined",
+        content: "Welcome!",
+      });
+      control.emit(6081);
+      control.emit(6082);
+      if (unread) control.readUpTo(6081, 1);
+      await control.data.selectChannel(30);
+    }, how === "opening at the read marker");
+    const target = page.locator('[data-message-id="6081"]');
+    await expect(target).toBeInViewport();
+    if (how === "jumping to a message") {
+      await page.evaluate(() => (window as any).regression.data.jumpToMessage(6081));
+      await expect(target).toHaveClass(/bg-foreground\/10/);
+    }
+    await frames(page);
+
+    const composer = (await page.locator("[data-message-composer]").boundingBox())!;
+    expect(composer.y + composer.height).toBe(800);
+    // nothing in the list may reach outside it, or anything else that scrolls could still move the pane
+    expect(
+      await page.locator("[data-message-area]").evaluate((node) => node.scrollHeight - node.clientHeight),
+    ).toBeLessThanOrEqual(0);
+    await expectLatest(page);
+  });
+}

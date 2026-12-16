@@ -119,6 +119,17 @@ function distanceFromBottom(container: HTMLElement): number {
   return container.scrollHeight - container.scrollTop - container.clientHeight;
 }
 
+/**
+ * Put a message in the middle of the list, moving the list alone. `scrollIntoView`
+ * also scrolls the boxes around it, even those that hide their overflow: a message
+ * too near the end to be centred took the composer up the window with it.
+ */
+function centreInList(container: HTMLElement, row: HTMLElement) {
+  const list = container.getBoundingClientRect();
+  const target = row.getBoundingClientRect();
+  container.scrollTop += target.top + target.height / 2 - (list.top + list.height / 2);
+}
+
 type MessageRow = {
   message: IMessage;
   createdAtMs: number;
@@ -965,7 +976,7 @@ export function TextChannelContent({
     if (initialScrollMessageId) {
       const targetElement = container.querySelector<HTMLElement>(`[data-message-id="${initialScrollMessageId}"]`);
       if (targetElement) {
-        targetElement.scrollIntoView({ behavior: "auto", block: "center" });
+        centreInList(container, targetElement);
       } else {
         container.scrollTop = container.scrollHeight;
       }
@@ -1037,15 +1048,14 @@ export function TextChannelContent({
   useEffect(() => {
     if (!jumpToMessageId) return;
 
-    const jumpTarget = messagesContainerRef.current?.querySelector<HTMLElement>(
-      `[data-message-id="${jumpToMessageId}"]`,
-    );
-    if (!jumpTarget) return;
+    const container = messagesContainerRef.current;
+    const jumpTarget = container?.querySelector<HTMLElement>(`[data-message-id="${jumpToMessageId}"]`);
+    if (!container || !jumpTarget) return;
 
     const frame = requestAnimationFrame(() => {
       // Finish positioning before clearing the jump guard, so following cannot
       // resume from the old bottom partway through an animated jump.
-      jumpTarget.scrollIntoView({ behavior: "auto", block: "center" });
+      centreInList(container, jumpTarget);
       highlightedMessageRef.current?.classList.remove("bg-foreground/10");
       jumpTarget.classList.add("bg-foreground/10");
       highlightedMessageRef.current = jumpTarget;
@@ -1062,13 +1072,10 @@ export function TextChannelContent({
 
       onJumpMessageHandled();
 
-      const container = messagesContainerRef.current;
-      if (container) {
-        // a jump to one of the newest messages carries on following; any other reads history
-        isFollowingLatestRef.current = distanceFromBottom(container) <= AT_BOTTOM_TOLERANCE_PX;
-        syncScrollState(container);
-        scheduleReadCandidate(container);
-      }
+      // a jump to one of the newest messages carries on following; any other reads history
+      isFollowingLatestRef.current = distanceFromBottom(container) <= AT_BOTTOM_TOLERANCE_PX;
+      syncScrollState(container);
+      scheduleReadCandidate(container);
     });
     return () => cancelAnimationFrame(frame);
   }, [jumpToMessageId, messages.length, onJumpMessageHandled, syncScrollState, scheduleReadCandidate]);
@@ -1460,7 +1467,9 @@ export function TextChannelContent({
             clipPath:
               "polygon(0 0, 100% 0, 100% 100%, calc(100% - 1rem) 100%, calc(100% - 1rem) calc(100% - 1rem), 0 calc(100% - 1rem))",
           }}
-          className={`min-h-0 flex-1 min-w-0 overflow-y-auto overflow-x-hidden p-4 custom-scrollbar ${isLoadingChannelMessages && renderedChannelId !== channelId ? "relative" : ""}`}>
+          // `relative` holds what is positioned in a message, such as a screen reader's label, to the list:
+          // anchored outside it, one would not scroll with the list and would stretch the pane behind it.
+          className="relative min-h-0 flex-1 min-w-0 overflow-y-auto overflow-x-hidden p-4 custom-scrollbar">
           {/* Only the message area waits; the channel header and composer stay in place. */}
           {isLoadingChannelMessages && renderedChannelId !== channelId ? (
             <MessageListSkeleton />

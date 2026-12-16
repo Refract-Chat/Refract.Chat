@@ -41,10 +41,7 @@ if (process.argv.includes("--seed")) {
   const redisUrl = new URL(process.env.E2E_REDIS_URL || "redis://127.0.0.1:16389/4");
   const localTestRedis =
     ["127.0.0.1", "localhost", "[::1]"].includes(redisUrl.hostname) && redisUrl.port && redisUrl.port !== "6379";
-  const ciTestRedis =
-    (process.env.CI === "true" || process.env.GITLAB_CI === "true") &&
-    redisUrl.hostname === "redis" &&
-    redisUrl.port === "6379";
+  const ciTestRedis = process.env.CI === "true" && redisUrl.hostname === "redis" && redisUrl.port === "6379";
   if (
     redisUrl.protocol !== "redis:" ||
     (!localTestRedis && !ciTestRedis) ||

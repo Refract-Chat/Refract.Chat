@@ -1,6 +1,6 @@
 # Design decisions
 
-The rules Refract.Chat's code follows, and why. A change that breaks one should say why in its merge request. How the parts fit together is in [Architecture](../../internals/index.md).
+The rules Refract.Chat's code follows, and why. A change that breaks one should say why in its pull request. How the parts fit together is in [Architecture](../../internals/index.md).
 
 ## The SDK is the shared contract
 
@@ -74,10 +74,10 @@ The mobile app uses the SDK directly. Its native modules (LiveKit, `modules/call
 
 ## CI and releases
 
-- **GitLab CI** (`.gitlab-ci.yml`) runs each package's format check, type check and tests on Node 26. Backend tests use disposable Redis processes and a MinIO service; the backend and browser regression jobs each run three shards of two workers.
-- **The SDK is built once** (`sdk:build`, in the first stage), and every later job gets `sdk/dist` as an artifact, so a job installs only its own package. Don't add per-job SDK builds.
+- **GitHub Actions** (`.github/workflows/checks.yml`) runs each package's format check, type check and tests on Node 26: the quick checks for what changed on every push and PR, and every check in the merge queue before a PR lands on `develop`. `ci / checks` is the one required status. Backend tests use disposable Redis processes and MinIO; the backend and browser regression jobs each run three shards of two workers.
+- **The SDK is built once** (`sdk-build`), and every job that needs it installs that build (`.github/actions/setup`), so a job installs only its own package. Don't add per-job SDK builds.
 - **The server image** (`Dockerfile`) builds the SDK and the frontend, and serves the frontend's `dist/` from the backend image (`scripts/server-wrapper.sh`, pm2).
-- **Versions and channels are decided in one place,** `scripts/release.sh meta`, and handed to jobs as `release.env`: `latest` for a release tag, `develop` for a prerelease. Don't compute them anywhere else. Local builds stay `1.0.0`.
-- **Release jobs keep stage order** (`dependencies`, not `needs`), so nothing publishes before every check and build has passed.
-- Branches go `feature → MR → develop → MR → main → tag vX.Y.Z`. Read [Releasing](../releasing.md) before touching release jobs.
-- **A new pipeline check** is added to that package's `ready` and to the table in [Checks & tests](../checks.md#pipeline-jobs-and-where-each-runs-locally).
+- **Versions and channels are decided in one place,** `scripts/release.sh meta`, and handed to every release job by the `meta` job: `latest` for a release tag, `develop` for a prerelease. Don't compute them anywhere else. Local builds stay `1.0.0`.
+- **Nothing publishes before approval:** release jobs need the builds and the `approve` job, which waits for every check and build, then for a reviewer.
+- Branches go `feature → PR → merge queue → develop → PR → main → tag vX.Y.Z`. Read [Releasing](../releasing.md) before touching release jobs.
+- **A new CI check** is added to that package's `ready` and to the table in [Checks & tests](../checks.md#ci-jobs-and-where-each-runs-locally).

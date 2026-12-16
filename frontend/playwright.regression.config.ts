@@ -2,7 +2,7 @@ import { defineConfig } from "@playwright/test";
 import { availableParallelism } from "node:os";
 import { browserTimeouts, browserOperationTimeouts, builtServerStartupTimeout } from "./playwright.timeouts";
 
-const reportName = process.env.CI_NODE_INDEX ? `regression-${process.env.CI_NODE_INDEX}` : "regression";
+const reportName = process.env.TEST_SHARD ? `regression-${process.env.TEST_SHARD}` : "regression";
 
 export default defineConfig({
   ...browserTimeouts,

@@ -1,0 +1,24 @@
+name: Set up EAS
+description: eas-cli, and the production Firebase config for native builds' fingerprint checks. Run after the mobile install.
+
+inputs:
+  google-services:
+    description: The GOOGLE_SERVICES_JSON secret's contents; only native builds need it
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: npm install -g eas-cli
+
+    # EAS's ignore check needs a path inside the tree (mobile/.expo is ignored); the cloud builder uses
+    # the EAS production File variable of the same name, which must have the same contents.
+    - if: inputs.google-services != ''
+      shell: bash
+      env:
+        GOOGLE_SERVICES: ${{ inputs.google-services }}
+      run: |
+        mkdir -p mobile/.expo
+        printf '%s' "$GOOGLE_SERVICES" >mobile/.expo/google-services.ci.json
+        echo "GOOGLE_SERVICES_JSON=.expo/google-services.ci.json" >>"$GITHUB_ENV"

@@ -1,0 +1,7 @@
+version: 2
+updates:
+  # the workflows and the setup action use only actions/* and docker/* actions, pinned by major version
+  - package-ecosystem: github-actions
+    directories: ["/", "/.github/actions/setup"]
+    schedule:
+      interval: weekly

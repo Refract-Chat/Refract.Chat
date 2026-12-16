@@ -27,7 +27,7 @@ Write for a person reading, and keep it short.
 
 ## Keeping docs current
 
-- A change to code updates the pages that describe it, in the same merge request.
+- A change to code updates the pages that describe it, in the same pull request.
 - The references are complete: [REST endpoints](../../extend/rest-api.md) lists every route, [socket events](../../extend/socket-events.md) every event, [instance settings](../../configure/app-config.md) every setting and the [environment reference](../../configure/environment.md) every variable. Add a row when you add one; remove it when you remove one.
 
 ## Links

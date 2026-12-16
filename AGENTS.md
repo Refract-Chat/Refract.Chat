@@ -37,7 +37,7 @@ Each is explained in `design-decisions.md`.
 - **A schema change gets a new migration.**
 - **Web app data lives in `lib/stores/`**, one store per domain; there is no app-wide data context. Socket effects return their cleanup function. Keep `ChatArea` lazy. Style with theme tokens, never hex colours.
 - **The desktop page never touches Node.js:** native features go through `electron/src/preload/preload.js` only.
-- **The SDK keeps `version` at `1.0.0`;** CI publishes it. Versions and channels are decided only by `scripts/release.sh meta`; release jobs use `dependencies`, not `needs`; don't add per-job SDK builds.
+- **The SDK keeps `version` at `1.0.0`;** CI publishes it. Versions and channels are decided only by `scripts/release.sh meta`; release jobs need the builds and the `approve` job, so nothing publishes before every check, build and the approval; don't add per-job SDK builds.
 - **Docs live in `website/src/docs/`.** Never name repositories other than this one and the public push relay.
 - **Docs change with the code.** A change updates the pages that describe it in the same change, and the references (REST endpoints, socket events, instance settings, environment) list everything.
 - **Keep docs short.** Agents tend to over-document: improve or cut existing text rather than adding to it, describe the current state rather than history, and don't narrate the code.
@@ -55,7 +55,7 @@ yarn --cwd frontend check:ts && yarn --cwd frontend build
 yarn --cwd mobile check:ts && yarn --cwd mobile check:bundle
 ```
 
-`./ready.sh` at the root runs the quick checks for every package (SDK sync, each package's `ready`: format, type checks, unit tests, builds). `./ready.sh --full` adds the heavy integration and browser suites (`ready:full` in backend, frontend), matching every pipeline check except `backend:migrations` (MariaDB); it needs `docker compose up -d` in `backend/` first, and no container starts or stops during the run. See `website/src/docs/develop/checks.md` for the job-to-step mapping and Redis database numbers; when adding a CI check, add it to the package's `ready` and that table.
+`./ready.sh` at the root runs the quick checks for every package (SDK sync, each package's `ready`: format, type checks, unit tests, builds). `./ready.sh --full` adds the heavy integration and browser suites (`ready:full` in backend, frontend), matching every CI check except `backend-migrations` (MariaDB); it needs `docker compose up -d` in `backend/` first, and no container starts or stops during the run. See `website/src/docs/develop/checks.md` for the job-to-step mapping and Redis database numbers; when adding a CI check, add it to the package's `ready` and that table.
 
 ### Refreshing the SDK in consumers
 
@@ -99,4 +99,4 @@ All docs live in `website/src/docs/` and are published on the website. Read the 
 - `internals/`: `index.md` (architecture), `configuration.md` (environment vs instance settings, the catalogue, secrets, runtime), `frontend/data-stores.md` (how app data is held: stores, the dispatcher, the fetch scheduler, DataBootstrap), `frontend/effects.md` (where blur and animation are allowed, and their switches), `frontend/fusion.md` (the interface, personal colour CSS), `desktop.md` and `mobile.md` (how the apps' features work, and the mobile native modules), `sessions.md`, `private-media.md`, `voice-authorization.md`, `federation-protocol.md`, `backend/` (`permissions.md`, `permission-caching.md`, `service-layer.md`, `livekit.md`), `features/` (one page per feature: `messages.md`, `notifications.md`, `people.md`, `servers.md`, `voice.md`, `soundboard.md`, `activities.md`, `calendar-events.md`, `profiles-and-badges.md`, `hdr-screen-sharing.md`).
 - `extend/`: `rest-api.md`, `socket-events.md`, `local-control.md` (the desktop app's local control socket: the contract with the Stream Deck plugin, kept word for word with the plugin's copy).
 - `configure/`: `environment.md` (every environment variable), `limits.md` (request and upload limits).
-- `develop/`: `checks.md` (the checks, the pipeline jobs and how to run each locally), `releasing.md` (read it before touching release jobs), `desktop-releases.md` (signing, update feeds, channels), `mobile-releases.md` (EAS, credentials, OTA updates, fingerprints), `guidelines/`.
+- `develop/`: `checks.md` (the checks, the CI jobs and how to run each locally), `releasing.md` (read it before touching release jobs), `desktop-releases.md` (signing, update feeds, channels), `mobile-releases.md` (EAS, credentials, OTA updates, fingerprints), `guidelines/`.

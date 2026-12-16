@@ -1,6 +1,6 @@
 const { reporters } = require("mocha");
 
-// Keep GitLab's XML artifact and include failures/diffs in the job log too.
+// Write the XML report CI keeps, and print failures and diffs in the job log too.
 module.exports = class CIReporter extends reporters.XUnit {
   constructor(runner, options = {}) {
     options.reporterOptions ??= {};

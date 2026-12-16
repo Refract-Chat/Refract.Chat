@@ -3,14 +3,14 @@
 ## Branches
 
 ```text
-feature branch ──MR──▶ develop ──MR──▶ main ──tag vX.Y.Z──▶ release
+feature branch ──PR──▶ merge queue ──▶ develop ──PR──▶ main ──tag vX.Y.Z──▶ release
 ```
 
-- Work on a **feature branch**, and open a merge request into `develop`.
+- Work on a **feature branch**, and open a pull request into `develop`. Every push runs the quick checks for what changed; the PR lands through the merge queue, which runs every check on the merged result first.
 - `develop` collects finished work. Its builds are published as prereleases on the `develop` channel.
 - When `develop` is ready, it's merged into `main`, and a `vX.Y.Z` tag on `main` makes a release.
 
-## A good merge request
+## A good pull request
 
 - **Keep it to one change**, with tests that cover it.
 - **Change contracts in the SDK first.** A new API shape or socket event goes in `sdk/src/types/`, then the backend, then the apps. See [Project structure](project-structure.md#the-sdk-is-the-contract).

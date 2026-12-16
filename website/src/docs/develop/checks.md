@@ -10,12 +10,12 @@ Every package has the same commands:
 | `yarn test`         | Runs the package's tests                             |
 | `yarn ready`        | Formats, type checks, tests and builds               |
 
-## Before a merge request
+## Before a pull request
 
 There are two levels:
 
 - **`./ready.sh`** (each package's `yarn ready`): formatting, type checks, unit tests and builds. Quick and light on the machine; run it before every push. It needs nothing running.
-- **`./ready.sh --full`** (`yarn ready:full` in `backend` and `frontend`): adds the integration and browser suites, the backend tests, federation, E2E and regression. These are heavy; the pipeline runs them on every merge request anyway, so run them locally only to chase a failure. If `--full` passes, the pipeline's checks pass too, except the [MariaDB migration checks](#mariadb-migrations).
+- **`./ready.sh --full`** (`yarn ready:full` in `backend` and `frontend`): adds the integration and browser suites, the backend tests, federation, E2E and regression. These are heavy; CI runs them in the merge queue before anything lands on `develop` anyway, so run them locally only to chase a failure. If `--full` passes, CI's checks pass too, except the [MariaDB migration checks](#mariadb-migrations).
 
 Both sync the SDK first, run frontend before backend (so the federation suite reuses frontend's build), and finish with the release script tests. Every `ready` starts with `format:write`, so it rewrites files rather than only checking them. In a dirty tree, use `format:check` or format only what you changed.
 
@@ -113,31 +113,40 @@ None of these are needed for a normal run.
 | `E2E_CHROMIUM_EXECUTABLE`, `E2E_FIREFOX_EXECUTABLE`                  | Playwright's browsers       | Another Chromium, or Firefox, for the browser suites                            |
 | `REFRACT_PREBUILT`                                                   | unset                       | Set by `./ready.sh` so E2E and federation reuse `frontend/dist/` (see above)    |
 
-## Pipeline jobs and where each runs locally
+## CI jobs and where each runs locally
+
+| When                                                                 | What runs                         |
+| -------------------------------------------------------------------- | --------------------------------- |
+| a push to a branch with no PR open (`branch.yml`)                    | the quick checks for what changed |
+| a pull request (`ci.yml`)                                            | the quick checks for what changed |
+| the merge queue into `develop`                                       | every check, on the merged result |
+| a ready PR into `main`, a release tag, **Run workflow** on `develop` | every check                       |
+
+What changed is measured from the merge base with the PR's target (`develop` for a branch push), in `.github/scripts/plan.sh`; a change under `.github/` runs every quick check. `ci / checks` is the one status branch protection requires: it passes when every check that ran passed.
 
 Steps marked _full_ run only in `ready:full` (`./ready.sh --full`).
 
-| Pipeline job                                      | Local `ready` step                                                                                  |
-| ------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `sdk:build`, `sdk:validate`, `sdk:tests`          | `sdk`: `check:ts`, `tests/tsconfig.federation.json`, `test --forbid-only`, `build`, `check:package` |
-| `backend:validate`, `backend:tests`               | `backend`: `check:ts`, `test:all --forbid-only` (_full_)                                            |
-| `backend:federation`                              | `backend`: `test:federation --instances 3 --web` (_full_)                                           |
-| `frontend:validate`, `frontend:unit`              | `frontend`: `check:ts`, `test:unit`                                                                 |
-| `docker:build` (frontend bundle)                  | `frontend`: `build`                                                                                 |
-| `frontend:tests`, `frontend:regression`           | `frontend`: `test` (E2E), `test:regression` (_full_)                                                |
-| `electron:checks`                                 | `electron`: `check:ts`, `test`                                                                      |
-| `mobile:validate`, `mobile:unit`, `mobile:bundle` | `mobile`: `check:ts`, `test`, `check:bundle`                                                        |
-| `website:check`                                   | `website`: `check:ts`, `build`                                                                      |
-| `release:checks`                                  | `ready.sh`: `node --test scripts/release.test.mjs scripts/eas-apple-auth.test.mjs`                  |
-| `backend:migrations`                              | not run locally                                                                                     |
+| CI job                                | Local `ready` step                                                                                  |
+| ------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `sdk-build`, `sdk`                    | `sdk`: `check:ts`, `tests/tsconfig.federation.json`, `test --forbid-only`, `build`, `check:package` |
+| `backend`, `backend-tests`            | `backend`: `check:ts`, `test:all --forbid-only` (_full_)                                            |
+| `backend-federation`                  | `backend`: `test:federation --instances 3 --web` (_full_)                                           |
+| `frontend`                            | `frontend`: `check:ts`, `test:unit`                                                                 |
+| the server image (frontend bundle)    | `frontend`: `build`                                                                                 |
+| `frontend-e2e`, `frontend-regression` | `frontend`: `test` (E2E), `test:regression` (_full_)                                                |
+| `electron`                            | `electron`: `check:ts`, `test`                                                                      |
+| `mobile`, `mobile-bundle`             | `mobile`: `check:ts`, `test`, `check:bundle`                                                        |
+| `website`                             | `website`: `check:ts`, `build`                                                                      |
+| `release-scripts`                     | `ready.sh`: `node --test scripts/release.test.mjs scripts/eas-apple-auth.test.mjs`                  |
+| `backend-migrations`                  | not run locally                                                                                     |
 
-The pipeline splits the backend and regression suites into shards; locally each runs whole. Each `<package>:validate` job runs that package's `format:check` and `check:ts` after one install, and fails if either fails. Test jobs start once `prepare` is done, alongside the validate jobs. Packaging and release jobs (Electron builds, mobile submissions, image and npm publishing) aren't checks and have no local step.
+CI splits the backend and regression suites into three shards; locally each runs whole. A package's job runs its `format:check`, `check:ts` and tests after one install, and runs each even when an earlier one fails. Packaging and release jobs (Electron builds, mobile submissions, image and npm publishing) aren't checks and have no local step.
 
-When you add a pipeline check, add it to that package's `ready` and to this table.
+When you add a CI check, add it to that package's `ready` and to this table.
 
 ### MariaDB migrations
 
-`backend:migrations` runs against MariaDB, the production dialect, with services of its own. `check-mariadb-migrations.mjs` runs every migration from empty and checks the migration ledger, checks that the baseline leaves a database built by the migrations it replaced alone and refuses an older one, undoes every migration and runs them again, and checks the calendar's foreign keys. `check-mariadb-calendar.mjs` deletes an event's channel while the event is being saved, a race SQLite's single writer can't reproduce, and checks that nothing is left dangling.
+`backend-migrations` runs against MariaDB, the production dialect, on production's Node and a production install, with services of its own. `check-mariadb-migrations.mjs` runs every migration from empty and checks the migration ledger, checks that the baseline leaves a database built by the migrations it replaced alone and refuses an older one, undoes every migration and runs them again, and checks the calendar's foreign keys. `check-mariadb-calendar.mjs` deletes an event's channel while the event is being saved, a race SQLite's single writer can't reproduce, and checks that nothing is left dangling.
 
 To run them yourself, start a disposable `mariadb:10.6.11` (`MARIADB_ROOT_PASSWORD=migration-test-only`) and a Redis, each on a loopback port other than its default. Then, from `backend/`, run `node scripts/check-mariadb-migrations.mjs` and `node scripts/check-mariadb-calendar.mjs` with `MIGRATION_TEST_HOST`, `MIGRATION_TEST_PORT` and `CALENDAR_TEST_REDIS_URL` set. They ignore `DATABASE_URL`, and create and remove only their own randomly named schemas.
 

@@ -19,7 +19,7 @@ COPY ./scripts/third-party-notices.mjs ./scripts/third-party-notices.mjs
 
 # What the settings show as this build (frontend/vite.config.js): the release tag,
 # branch and short commit. There's no git here, so they're passed in
-# (.gitlab-ci.yml); without them it shows 1.0.0 and no branch or commit.
+# (.github/workflows/ci.yml); without them it shows 1.0.0 and no branch or commit.
 ARG REFRACT_VERSION=""
 ARG REFRACT_GIT_BRANCH=""
 ARG REFRACT_GIT_COMMIT=""

@@ -1,0 +1,451 @@
+# Checks for PRs, the merge queue, release tags and runs on develop (website/src/docs/develop/checks.md),
+# and for a release run (website/src/docs/develop/releasing.md) the builds, one approval, and publishing.
+# `ci / checks` is the status branch protection requires.
+name: ci
+
+on:
+  pull_request:
+    branches: [develop, main]
+    types: [opened, synchronize, reopened, ready_for_review]
+  merge_group:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push to the same PR or ref replaces a run still checking. A run that may release is never
+# cancelled, so nothing stops halfway through publishing; one left behind by develop skips publishing.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ !(github.ref_type == 'tag' || github.event_name == 'workflow_dispatch' || (github.base_ref == 'main' && github.head_ref == 'develop')) }}
+
+env:
+  CHECKOUT_REF: ${{ github.event.pull_request.head.sha || github.sha }}
+
+jobs:
+  ci:
+    uses: ./.github/workflows/checks.yml
+
+  # BUILD: things that never change once made, named by the version. Nothing here is a channel yet.
+
+  docker-build:
+    needs: ci
+    if: needs.ci.outputs.release == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.CHECKOUT_REF }}
+      - run: |
+          echo "$RELEASE_ENV" >>"$GITHUB_ENV"
+          echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >>"$GITHUB_ENV"
+        env:
+          RELEASE_ENV: ${{ needs.ci.outputs.release-env }}
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      # The build cache rides inside the pushed image (inline), read back from this channel's image, or
+      # develop's for a channel's first build. What Settings shows as this build is passed in, as the
+      # image has no git (Dockerfile).
+      - run: >-
+          docker buildx build --pull --push --tag "$IMAGE:$RELEASE_VERSION"
+          --cache-from "$IMAGE:$RELEASE_CHANNEL" --cache-from "$IMAGE:develop" --cache-to type=inline
+          --build-arg REFRACT_VERSION --build-arg REFRACT_GIT_BRANCH --build-arg REFRACT_GIT_COMMIT
+          --label "org.opencontainers.image.version=$RELEASE_VERSION"
+          --label "org.opencontainers.image.revision=$RELEASE_COMMIT"
+          --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          .
+
+  # electron-builder can't sign AppImages, so codesign.sh writes detached .p7s signatures
+  electron-linux:
+    needs: ci
+    if: needs.ci.outputs.release == 'true'
+    runs-on: ubuntu-24.04
+    container: electronuserland/builder:latest
+    environment: signing
+    env:
+      CS_ENC_KEY: ${{ secrets.CS_ENC_KEY }}
+      CS_KEY_PWD: ${{ secrets.CS_KEY_PWD }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.CHECKOUT_REF }}
+      - run: echo "$RELEASE_ENV" >>"$GITHUB_ENV"
+        env:
+          RELEASE_ENV: ${{ needs.ci.outputs.release-env }}
+      - run: |
+          apt-get update
+          apt-get install -y --no-install-recommends build-essential python3 \
+            libx11-dev libxt-dev libxtst-dev libxinerama-dev libx11-xcb-dev libxkbcommon-dev \
+            libxkbcommon-x11-dev libxkbfile-dev libxrandr-dev libxext-dev openssl
+      - uses: ./.github/actions/setup
+        with:
+          packages: frontend electron
+          node-version: ""
+      - working-directory: electron
+        run: |
+          # a release is published, so fail now rather than after building it unsigned
+          sh scripts/codesign.sh check
+          sh scripts/release.sh version
+          yarn build:linux
+          sh scripts/codesign.sh appimage
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-linux
+          path: |
+            electron/release/*.AppImage
+            electron/release/*.AppImage.p7s
+            electron/release/*.yml
+            !electron/release/builder-*.yml
+          retention-days: 1
+
+  # electron-builder signs the app, installer, uninstaller and portable exe, but only from a .pfx,
+  # so one is built from the PEM key; without one the build is unsigned (refused for a release)
+  electron-windows:
+    needs: ci
+    if: needs.ci.outputs.release == 'true'
+    runs-on: ubuntu-24.04
+    container: electronuserland/builder:wine
+    environment: signing
+    env:
+      CS_ENC_KEY: ${{ secrets.CS_ENC_KEY }}
+      CS_KEY_PWD: ${{ secrets.CS_KEY_PWD }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.CHECKOUT_REF }}
+      - run: echo "$RELEASE_ENV" >>"$GITHUB_ENV"
+        env:
+          RELEASE_ENV: ${{ needs.ci.outputs.release-env }}
+      - uses: ./.github/actions/setup
+        with:
+          packages: frontend electron
+          node-version: ""
+      - working-directory: electron
+        run: |
+          sh scripts/codesign.sh check
+          sh scripts/release.sh version
+          pfx="$(sh scripts/codesign.sh pfx)"
+          WIN_CSC_LINK="$pfx" WIN_CSC_KEY_PASSWORD="$CS_KEY_PWD" yarn build:win
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-windows
+          path: |
+            electron/release/*.exe
+            electron/release/*.exe.blockmap
+            electron/release/*.yml
+            !electron/release/builder-*.yml
+          retention-days: 1
+
+  # APPROVAL: once every check and build has passed, one approval releases everything below.
+
+  approve:
+    needs: [ci, docker-build, electron-linux, electron-windows]
+    runs-on: ubuntu-24.04
+    environment: release-approval
+    steps:
+      - run: echo "Approved for release."
+
+  # a develop run that finishes after develop has moved on leaves the channel to the newer run
+  current:
+    needs: [ci, approve]
+    runs-on: ubuntu-24.04
+    outputs:
+      current: ${{ steps.current.outputs.current }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.CHECKOUT_REF }}
+      - run: echo "$RELEASE_ENV" >>"$GITHUB_ENV"
+        env:
+          RELEASE_ENV: ${{ needs.ci.outputs.release-env }}
+      - id: current
+        run: |
+          current="$(sh scripts/release.sh current)"
+          echo "current=$current" >>"$GITHUB_OUTPUT"
+          if [ "$current" != "true" ]; then echo "::notice::develop has moved on: leaving its channel to the newer run."; fi
+
+  # PUBLISH: point the channels at the builds, and publish what has no build of its own.
+
+  docker-publish:
+    needs: [ci, current]
+    if: needs.current.outputs.current == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    concurrency:
+      group: docker-publish
+      cancel-in-progress: false
+    steps:
+      - run: |
+          echo "$RELEASE_ENV" >>"$GITHUB_ENV"
+          echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >>"$GITHUB_ENV"
+        env:
+          RELEASE_ENV: ${{ needs.ci.outputs.release-env }}
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      # a retag of this run's image, not a rebuild
+      - run: |
+          for tag in $(echo "$DOCKER_TAGS" | tr ',' ' '); do
+            docker buildx imagetools create --tag "$IMAGE:$tag" "$IMAGE:$RELEASE_VERSION"
+          done
+
+  # The website image has only its channel's tag, so it's built here, once the run is approved.
+  website-docker:
+    needs: [ci, current]
+    if: needs.current.outputs.current == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    concurrency:
+      group: website-publish
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.CHECKOUT_REF }}
+      - run: |
+          echo "$RELEASE_ENV" >>"$GITHUB_ENV"
+          echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}/website" >>"$GITHUB_ENV"
+        env:
+          RELEASE_ENV: ${{ needs.ci.outputs.release-env }}
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - run: >-
+          docker buildx build --pull --push --file website/Dockerfile --tag "$IMAGE:$RELEASE_CHANNEL"
+          --cache-from "$IMAGE:$RELEASE_CHANNEL" --cache-from "$IMAGE:develop" --cache-to type=inline
+          --label "org.opencontainers.image.version=$RELEASE_VERSION"
+          --label "org.opencontainers.image.revision=$RELEASE_COMMIT"
+          --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          .
+
+  # @refract-chat/sdk on npm, on the dist-tag named after the channel, through npm's trusted publishing:
+  # npm trusts this workflow by its OIDC token, so there is no npm token, and npm records the provenance.
+  # It ships the SDK build every check ran against, so package scripts are skipped.
+  sdk-publish:
+    needs: [ci, current]
+    if: needs.current.outputs.current == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
+    concurrency:
+      group: sdk-publish
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.CHECKOUT_REF }}
+      - run: echo "$RELEASE_ENV" >>"$GITHUB_ENV"
+        env:
+          RELEASE_ENV: ${{ needs.ci.outputs.release-env }}
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "26"
+      - uses: actions/download-artifact@v5
+        with:
+          name: sdk-dist
+          path: sdk/dist
+      - working-directory: sdk
+        run: |
+          node -e 'const [a, b, c] = process.argv[1].split(".").map(Number);
+            process.exit(a > 11 || (a === 11 && (b > 5 || (b === 5 && c >= 1))) ? 0 : 1)' "$(npm --version)" ||
+            { echo "::error::Trusted publishing needs npm 11.5.1 or later, not $(npm --version)."; exit 1; }
+          npm version "$RELEASE_VERSION" --no-git-tag-version --allow-same-version
+          node scripts/check-package.mjs
+          # npm never takes a version twice, so a retried job whose version is out has nothing to do
+          if npm view "@refract-chat/sdk@$RELEASE_VERSION" version >/dev/null 2>&1; then
+            echo "@refract-chat/sdk@$RELEASE_VERSION is already on npm."
+            exit 0
+          fi
+          npm publish --ignore-scripts --tag "$RELEASE_CHANNEL"
+
+  # The mobile JS as an EAS Update on the channel, built with the production EAS environment, so every
+  # channel runs on production builds. Its runtime versions go into the release's manifest.
+  mobile-eas-update:
+    needs: [ci, current]
+    if: needs.current.outputs.current == 'true'
+    runs-on: ubuntu-24.04
+    environment: release
+    concurrency:
+      group: mobile-publish
+      cancel-in-progress: false
+    env:
+      APP_VARIANT: production
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.CHECKOUT_REF }}
+      - run: echo "$RELEASE_ENV" >>"$GITHUB_ENV"
+        env:
+          RELEASE_ENV: ${{ needs.ci.outputs.release-env }}
+      - run: '[ -n "$EXPO_TOKEN" ] || { echo "::error::EXPO_TOKEN is not set."; exit 1; }'
+      - uses: ./.github/actions/setup
+        with:
+          packages: mobile
+      - uses: ./.github/actions/eas
+      # latest and develop each have an EAS channel and a branch of the same name
+      - working-directory: mobile
+        run: |
+          eas channel:view "$RELEASE_CHANNEL" --non-interactive >/dev/null 2>&1 ||
+            eas channel:create "$RELEASE_CHANNEL" --non-interactive
+          eas update --channel "$RELEASE_CHANNEL" --environment production --message "$RELEASE_VERSION" \
+            --non-interactive --json >eas-update.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: eas-update
+          path: mobile/eas-update.json
+          retention-days: 7
+
+  # A release also queues production native builds on EAS: iOS submitted to TestFlight, Android as an APK.
+  # The jobs pass once EAS accepts the build; a failure doesn't hold back the release.
+  mobile-ship-ios:
+    needs: [ci, current]
+    if: needs.current.outputs.current == 'true' && github.ref_type == 'tag' && vars.SKIP_IOS_SHIP != 'true'
+    continue-on-error: true
+    runs-on: ubuntu-24.04
+    environment: release
+    concurrency:
+      group: mobile-native-ios
+      cancel-in-progress: false
+    env:
+      APP_VARIANT: production
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      # eas-cli's capability sync asks Apple for an entitlement its API rejects; capabilities are switched on
+      # by hand in the Apple Developer portal (website/src/docs/develop/mobile-releases.md)
+      EXPO_NO_CAPABILITY_SYNC: "1"
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.CHECKOUT_REF }}
+      - run: echo "$RELEASE_ENV" >>"$GITHUB_ENV"
+        env:
+          RELEASE_ENV: ${{ needs.ci.outputs.release-env }}
+      - run: |
+          [ -n "$EXPO_TOKEN" ] || { echo "::error::EXPO_TOKEN is not set."; exit 1; }
+          [ -n "$GOOGLE_SERVICES" ] || { echo "::error::GOOGLE_SERVICES_JSON is not set."; exit 1; }
+        env:
+          GOOGLE_SERVICES: ${{ secrets.GOOGLE_SERVICES_JSON }}
+      - uses: ./.github/actions/setup
+        with:
+          packages: mobile
+      - uses: ./.github/actions/eas
+        with:
+          google-services: ${{ secrets.GOOGLE_SERVICES_JSON }}
+      - working-directory: mobile
+        run: |
+          yarn check:fingerprint:ios
+          # EAS asks Apple for its longest token lifetime, which can produce 401s with valid keys:
+          # this limits the token and its refresh cache to 15 minutes for this process
+          node --require ../scripts/eas-apple-auth.cjs "$(command -v eas)" build -p ios --profile production \
+            --auto-submit --non-interactive --no-wait --message "$RELEASE_VERSION"
+
+  mobile-ship-android:
+    needs: [ci, current]
+    if: needs.current.outputs.current == 'true' && github.ref_type == 'tag'
+    continue-on-error: true
+    runs-on: ubuntu-24.04
+    environment: release
+    concurrency:
+      group: mobile-native-android
+      cancel-in-progress: false
+    env:
+      APP_VARIANT: production
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.CHECKOUT_REF }}
+      - run: echo "$RELEASE_ENV" >>"$GITHUB_ENV"
+        env:
+          RELEASE_ENV: ${{ needs.ci.outputs.release-env }}
+      - run: |
+          [ -n "$EXPO_TOKEN" ] || { echo "::error::EXPO_TOKEN is not set."; exit 1; }
+          [ -n "$GOOGLE_SERVICES" ] || { echo "::error::GOOGLE_SERVICES_JSON is not set."; exit 1; }
+        env:
+          GOOGLE_SERVICES: ${{ secrets.GOOGLE_SERVICES_JSON }}
+      - uses: ./.github/actions/setup
+        with:
+          packages: mobile
+      - uses: ./.github/actions/eas
+        with:
+          google-services: ${{ secrets.GOOGLE_SERVICES_JSON }}
+      - working-directory: mobile
+        run: yarn ship:android --non-interactive --no-wait --message "$RELEASE_VERSION"
+
+  # The GitHub release, made as a draft with every file and published last, so nobody sees it half made:
+  # a prerelease for develop (tagged here), the release for a vX.Y.Z tag.
+  github-release:
+    needs: [ci, current, docker-publish, website-docker, sdk-publish, mobile-eas-update]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    concurrency:
+      group: github-release
+      cancel-in-progress: false
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.CHECKOUT_REF }}
+      - run: |
+          echo "$RELEASE_ENV" >>"$GITHUB_ENV"
+          echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >>"$GITHUB_ENV"
+        env:
+          RELEASE_ENV: ${{ needs.ci.outputs.release-env }}
+      - uses: actions/download-artifact@v5
+        with:
+          pattern: desktop-*
+          path: electron/release
+          merge-multiple: true
+      - uses: actions/download-artifact@v5
+        with:
+          name: eas-update
+          path: mobile
+      - run: |
+          (cd electron && sh scripts/release.sh assets ../release-assets)
+          RELEASE_DOWNLOAD_URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$RELEASE_TAG" \
+            sh scripts/release.sh manifest mobile/eas-update.json release-assets
+      - run: |
+          if [ "$RELEASE_CHANNEL" = "latest" ]; then
+            notes="Server image: \`$IMAGE:$RELEASE_VERSION\` (also \`latest\`). Set \`DOCKER_TAG\` in \`docker/.env\` to pull it.
+
+          Desktop: the installers below. Mobile: published to the \`latest\` channel; production builds with the same native code pick it up.
+
+          SDK: \`npm install @refract-chat/sdk@$RELEASE_VERSION\`"
+            set -- --verify-tag --generate-notes
+            if [ -n "$RELEASE_PREVIOUS" ]; then set -- "$@" --notes-start-tag "$RELEASE_PREVIOUS"; fi
+            latest=true
+          else
+            notes="A develop prerelease of \`$RELEASE_COMMIT\`. Server image: \`$IMAGE:develop\` (exactly this build: \`$IMAGE:$RELEASE_VERSION\`). Mobile: published to the \`develop\` channel. SDK: \`npm install @refract-chat/sdk@develop\`"
+            set -- --target "$RELEASE_COMMIT" --prerelease
+            latest=false
+          fi
+          gh release create "$RELEASE_TAG" --draft --title "$RELEASE_VERSION" --notes "$notes" "$@" release-assets/*
+          gh release edit "$RELEASE_TAG" --draft=false --latest="$latest"
+      # keep the newest 10 develop prereleases; older ones go with their tags
+      - if: env.RELEASE_CHANNEL == 'develop'
+        run: |
+          gh release list --limit 200 --json tagName,createdAt --jq \
+            '[.[] | select(.tagName | test("-develop\\."))] | sort_by(.createdAt) | reverse | .[10:] | .[].tagName' |
+            while read -r tag; do gh release delete "$tag" --cleanup-tag --yes; done

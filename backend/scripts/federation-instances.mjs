@@ -92,10 +92,7 @@ if (testMode && flag("keep-data")) throw new Error("--keep-data is only supporte
 const redisBase = new URL(process.env.FEDERATION_REDIS_URL || "redis://127.0.0.1:16389");
 const loopbackRedis =
   ["127.0.0.1", "localhost", "[::1]"].includes(redisBase.hostname) && redisBase.port && redisBase.port !== "6379";
-const ciRedis =
-  (process.env.CI === "true" || process.env.GITLAB_CI === "true") &&
-  redisBase.hostname === "redis" &&
-  redisBase.port === "6379";
+const ciRedis = process.env.CI === "true" && redisBase.hostname === "redis" && redisBase.port === "6379";
 if (redisBase.protocol !== "redis:" || (!loopbackRedis && !ciRedis) || redisBase.username || redisBase.password) {
   throw new Error(
     "FEDERATION_REDIS_URL must be a dedicated Redis on a loopback port other than 6379 (or the CI redis service)",

@@ -16,7 +16,7 @@ export const STABLE_CHANNEL = "latest";
 const MAX_ERROR_LENGTH = 300;
 const MAX_CHANNELS = 100;
 const MAX_CHANNEL_NAME_LENGTH = 100;
-// stable ("latest"), or a branch's channel: GitLab's slug of its name (scripts/release.sh)
+// stable ("latest"), or a prerelease channel such as "develop" (scripts/release.sh)
 const CHANNEL_ID = /^[a-z0-9][a-z0-9-]{0,62}$/;
 const VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]{1,48})?$/;
 

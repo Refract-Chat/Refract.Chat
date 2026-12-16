@@ -1,25 +1,29 @@
 #!/bin/sh
 # Release helpers for CI (website/src/docs/develop/releasing.md):
 #
-#   scripts/release.sh meta [file]                    write this pipeline's version and channel (release.env)
-#   scripts/release.sh list <file> <version> [jq...]  list this pipeline's channel in a channel list in the install bucket
-#   scripts/release.sh catalog <eas-update.json>     publish the shared client catalog after all release jobs succeed
+#   scripts/release.sh meta [file]                           write this run's version and channel (release.env)
+#   scripts/release.sh current                               print whether develop is still at this run's commit
+#   scripts/release.sh manifest <eas-update.json> <assets>   write <assets>/release.json, the release's manifest
 #
-# meta decides, for every target at once (release:meta hands the file to later jobs as a dotenv report):
+# meta reads what CI knows about the run:
 #
-#   RELEASE_KIND          stable (a vX.Y.Z tag) or develop (a prerelease pipeline)
-#   RELEASE_VERSION       1.9.11 for a tag; 1.9.12-develop.413 for a branch: the patch after the
-#                         highest release tag, the channel, and the pipeline's number
+#   SOURCE_TAG     the tag the run is for (v1.9.11), or empty
+#   SOURCE_BRANCH  the branch it builds otherwise (only develop publishes prereleases)
+#   SOURCE_COMMIT  the commit it builds
+#   BUILD_NUMBER   a number that grows with every run, for a develop build's version
+#
+# and decides, for every target at once (the meta job hands the file to every later job):
+#
+#   RELEASE_KIND          stable (a vX.Y.Z tag) or develop (a prerelease)
+#   RELEASE_VERSION       1.9.11 for a tag; 1.9.12-develop.1413 for develop: the patch after the
+#                         highest release tag, the channel, and the build number
 #   RELEASE_CHANNEL       latest (stable) or develop
 #   RELEASE_CHANNEL_NAME  how the build switchers list it: Stable or develop
+#   RELEASE_TAG           the release's tag: the run's own, or v<version> for develop, which CI creates
+#   RELEASE_COMMIT        the commit it builds
 #   RELEASE_PREVIOUS      for a tag, the release tag before it
 #   DOCKER_TAGS           the image tags to point at this build, comma-separated
 #   REFRACT_*             what a build shows as itself (frontend/vite.config.js)
-#
-# list keeps channels.json compatible with desktop's electron/src/main/autoUpdate.ts:
-# { id, name, version, publishedAt, commit } plus per-platform details, stable first. It needs
-# INSTALL_URL (.gitlab-ci.yml), APP_S3_BUCKET_NAME and the AWS credentials, and one writer per file
-# at a time (a resource_group).
 #
 # Only CI runs this: a local build has no release.env and stays 1.0.0.
 set -e
@@ -36,24 +40,27 @@ releases() {
 
 meta() {
   output="${1:-release.env}"
-  # the tags, and the full history a tag is checked against; a shallow or reused clone may have neither
+  [ -n "$SOURCE_COMMIT" ] || fail "No SOURCE_COMMIT: CI sets it to the commit it builds."
+  # the tags, and the full history a tag is checked against; a shallow clone has neither
   [ "$(git rev-parse --is-shallow-repository)" = "false" ] || git fetch --quiet --unshallow origin
   git fetch --quiet --force --tags origin
   previous=""
+  branch=""
 
-  if [ -n "$CI_COMMIT_TAG" ]; then
+  if [ -n "$SOURCE_TAG" ]; then
     kind="stable"
-    echo "$CI_COMMIT_TAG" | grep -Eq '^v?[0-9]+\.[0-9]+\.[0-9]+$' ||
-      fail "Tag $CI_COMMIT_TAG is not a release version like v1.9.11: only vX.Y.Z tags release, branch builds are the prereleases."
-    version="${CI_COMMIT_TAG#v}"
+    echo "$SOURCE_TAG" | grep -Eq '^v?[0-9]+\.[0-9]+\.[0-9]+$' ||
+      fail "Tag $SOURCE_TAG is not a release version like v1.9.11: only vX.Y.Z tags release, develop builds are the prereleases."
+    version="${SOURCE_TAG#v}"
+    tag="$SOURCE_TAG"
 
     git fetch --quiet origin "+refs/heads/main:refs/remotes/origin/main"
-    git merge-base --is-ancestor "$CI_COMMIT_SHA" origin/main ||
-      fail "Tag $CI_COMMIT_TAG is not on main: merge develop into main, then tag there."
+    git merge-base --is-ancestor "$SOURCE_COMMIT" origin/main ||
+      fail "Tag $SOURCE_TAG is not on main: merge develop into main, then tag there."
 
     # latest and X.Y only ever move forward, and a version is released once (v1.9.11 and 1.9.11 are the same)
     newest="$(releases | tail -n 1)"
-    [ "$newest" = "$version" ] || fail "Tag $CI_COMMIT_TAG is older than release $newest: a release must be newer than every other."
+    [ "$newest" = "$version" ] || fail "Tag $SOURCE_TAG is older than release $newest: a release must be newer than every other."
     [ "$(releases | grep -cxF "$version")" -eq 1 ] || fail "Version $version is already tagged."
     before="$(releases | tail -n 2 | head -n 1)"
     [ "$before" = "$version" ] || previous="$(git tag --list "v$before" "$before" | head -n 1)"
@@ -62,16 +69,18 @@ meta() {
     channel_name="Stable"
     docker_tags="${version%.*},latest"
   else
-    branch="${CI_MERGE_REQUEST_SOURCE_BRANCH_NAME:-$CI_COMMIT_BRANCH}"
+    branch="$SOURCE_BRANCH"
     [ "$branch" = "develop" ] || fail "Only develop publishes prereleases; tag a commit on main to publish latest."
+    echo "$BUILD_NUMBER" | grep -Eq '^[0-9]+$' || fail "BUILD_NUMBER must be a whole number, not '$BUILD_NUMBER'."
     kind="develop"
     channel="develop"
     channel_name="develop"
 
     release="$(releases | tail -n 1)"
     [ -n "$release" ] || fail "No release tag (vX.Y.Z) to version a $channel build from."
-    # the next patch: 1.9.11 -> 1.9.12-develop.413
-    version="${release%.*}.$((${release##*.} + 1))-$channel.$CI_PIPELINE_IID"
+    # the next patch: 1.9.11 -> 1.9.12-develop.1413
+    version="${release%.*}.$((${release##*.} + 1))-$channel.$BUILD_NUMBER"
+    tag="v$version"
     docker_tags="$channel"
   fi
 
@@ -80,91 +89,95 @@ RELEASE_KIND=$kind
 RELEASE_VERSION=$version
 RELEASE_CHANNEL=$channel
 RELEASE_CHANNEL_NAME=$channel_name
+RELEASE_TAG=$tag
+RELEASE_COMMIT=$SOURCE_COMMIT
 RELEASE_PREVIOUS=$previous
 DOCKER_TAGS=$docker_tags
 REFRACT_VERSION=$version
-REFRACT_GIT_BRANCH=${CI_COMMIT_BRANCH:-$CI_MERGE_REQUEST_SOURCE_BRANCH_NAME}
-REFRACT_GIT_COMMIT=$CI_COMMIT_SHORT_SHA
+REFRACT_GIT_BRANCH=$branch
+REFRACT_GIT_COMMIT=$(printf '%.8s' "$SOURCE_COMMIT")
 EOF
   cat "$output"
 }
 
-list() {
-  file="$1"
-  version="$2"
-  [ -n "$file" ] && [ -n "$version" ] || fail "Usage: $0 list <file> <version> [jq args]"
-  shift 2
-  [ -n "$RELEASE_CHANNEL" ] || fail "No RELEASE_CHANNEL: run after release:meta."
-  [ -n "$INSTALL_URL" ] || fail "No INSTALL_URL (.gitlab-ci.yml variables)."
-
-  # One that isn't there yet answers 403 (the bucket has no public listing) or 404 and starts empty;
-  # anything else stops here rather than drop the other channels.
-  status="$(curl --silent --show-error --header 'Cache-Control: no-cache' --output "$file" --write-out '%{http_code}' "${INSTALL_URL%/}/$file")"
-  case "$status" in
-    200) ;;
-    403 | 404) echo '{ "channels": [] }' >"$file" ;;
-    *) fail "Could not read $file (HTTP $status)." ;;
-  esac
-
-  jq -e '.channels | type == "array"' "$file" >/dev/null || fail "Invalid channel list in $file."
-  jq \
-    --arg id "$RELEASE_CHANNEL" \
-    --arg name "$RELEASE_CHANNEL_NAME" \
-    --arg version "$version" \
-    --arg publishedAt "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-    --arg commit "$CI_COMMIT_SHORT_SHA" \
-    "$@" \
-    '.channels |= map(select((.id == "latest" or .id == "develop") and .id != $id)) + [$ARGS.named]
-      | .channels |= sort_by(.id != "latest", .id)' \
-    "$file" >"$file.next"
-  mv "$file.next" "$file"
-  aws s3 cp "$file" "s3://$APP_S3_BUCKET_NAME/$file" --only-show-errors \
-    --cache-control "no-cache, max-age=0" --content-type "application/json"
-  echo "Listed $version on $RELEASE_CHANNEL in $file."
+# A develop run that finishes after develop has moved on leaves the channel to the newer run.
+current() {
+  [ -n "$RELEASE_CHANNEL" ] && [ -n "$RELEASE_COMMIT" ] || fail "No RELEASE_CHANNEL / RELEASE_COMMIT: run after meta."
+  if [ "$RELEASE_CHANNEL" != "develop" ]; then
+    echo true
+    return
+  fi
+  tip="$(git ls-remote origin refs/heads/develop | cut -f 1)"
+  [ -n "$tip" ] || fail "Could not find develop's current commit."
+  if [ "$tip" = "$RELEASE_COMMIT" ]; then echo true; else echo false; fi
 }
 
-catalog() {
-  [ -n "$RELEASE_VERSION" ] && [ -n "$INSTALL_URL" ] || fail "No RELEASE_VERSION / INSTALL_URL: run after release:meta."
+# The release's own description of itself, from the files it carries: where each client's download is,
+# and which mobile builds can run its over-the-air update. RELEASE_DOWNLOAD_URL is where the files are
+# served from (the release's download URL).
+manifest() {
+  eas="$1"
+  assets="$2"
+  [ -f "$eas" ] && [ -d "$assets" ] || fail "Usage: $0 manifest <eas-update.json> <assets dir>"
+  [ -n "$RELEASE_VERSION" ] && [ -n "$RELEASE_DOWNLOAD_URL" ] || fail "No RELEASE_VERSION / RELEASE_DOWNLOAD_URL: run after meta."
   case "$RELEASE_CHANNEL" in
     latest | develop) ;;
-    *) fail "Only latest and develop have a client catalog." ;;
+    *) fail "Only latest and develop are released." ;;
   esac
-  [ -f "$1" ] || fail "Usage: $0 catalog <eas-update.json>"
 
-  # EAS output is the artifact of a successful mobile:eas-update job. Require both
-  # platforms, so a partial update cannot become a complete release in the catalog.
+  # Require both platforms, so a partial update cannot become a complete release.
   runtimes="$(jq -ce '
     if type != "array" then error("Expected EAS updates") else . end
     | if (map(.platform) | sort) != ["android", "ios"] then error("Expected Android and iOS updates") else . end
     | if all(.[]; (.runtimeVersion | type == "string" and length > 0)) then . else error("Missing runtime version") end
     | map({ (.platform): .runtimeVersion }) | add
-  ' "$1")"
-  platforms="$(jq -n \
-    --arg base "${INSTALL_URL%/}" \
+  ' "$eas")"
+
+  # every download it names must be one of the release's files
+  for file in "Refract.Chat-Setup-$RELEASE_VERSION.exe" "Refract.Chat-$RELEASE_VERSION.AppImage" \
+    "Refract.Chat-$RELEASE_VERSION.AppImage.p7s" "$RELEASE_CHANNEL.yml" "$RELEASE_CHANNEL-linux.yml"; do
+    [ -f "$assets/$file" ] || fail "$file is not among the release's files."
+  done
+  if [ "$RELEASE_CHANNEL" = "latest" ]; then
+    [ -f "$assets/Refract.Chat-Portable-$RELEASE_VERSION.exe" ] || fail "A release needs its portable exe."
+  fi
+
+  jq -n \
+    --arg base "${RELEASE_DOWNLOAD_URL%/}" \
+    --arg id "$RELEASE_CHANNEL" \
+    --arg name "$RELEASE_CHANNEL_NAME" \
     --arg version "$RELEASE_VERSION" \
-    --arg channel "$RELEASE_CHANNEL" \
+    --arg publishedAt "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+    --arg commit "$(printf '%.8s' "$RELEASE_COMMIT")" \
     --argjson runtimes "$runtimes" '
     {
-      windows: {
-        updateMethod: "electron-updater",
-        feedUrl: ($base + "/" + $channel + ".yml"),
-        downloads: ([{ kind: "installer", url: ($base + "/Refract.Chat-Setup-" + $version + ".exe") }]
-          + if $channel == "latest" then [{ kind: "portable", url: ($base + "/Refract.Chat-Portable-" + $version + ".exe") }] else [] end)
-      },
-      linux: {
-        updateMethod: "electron-updater",
-        feedUrl: ($base + "/" + $channel + "-linux.yml"),
-        downloads: [{
-          kind: "appimage",
-          url: ($base + "/Refract.Chat-" + $version + ".AppImage"),
-          signatureUrl: ($base + "/Refract.Chat-" + $version + ".AppImage.p7s")
-        }]
-      },
-      android: { updateMethod: "expo", runtimeVersion: $runtimes.android },
-      ios: { updateMethod: "expo", runtimeVersion: $runtimes.ios }
+      id: $id,
+      name: $name,
+      version: $version,
+      publishedAt: $publishedAt,
+      commit: $commit,
+      platforms: {
+        windows: {
+          updateMethod: "electron-updater",
+          feedUrl: ($base + "/" + $id + ".yml"),
+          downloads: ([{ kind: "installer", url: ($base + "/Refract.Chat-Setup-" + $version + ".exe") }]
+            + if $id == "latest" then [{ kind: "portable", url: ($base + "/Refract.Chat-Portable-" + $version + ".exe") }] else [] end)
+        },
+        linux: {
+          updateMethod: "electron-updater",
+          feedUrl: ($base + "/" + $id + "-linux.yml"),
+          downloads: [{
+            kind: "appimage",
+            url: ($base + "/Refract.Chat-" + $version + ".AppImage"),
+            signatureUrl: ($base + "/Refract.Chat-" + $version + ".AppImage.p7s")
+          }]
+        },
+        android: { updateMethod: "expo", runtimeVersion: $runtimes.android },
+        ios: { updateMethod: "expo", runtimeVersion: $runtimes.ios }
+      }
     }
-  ')"
-  list channels.json "$RELEASE_VERSION" --argjson platforms "$platforms"
+  ' >"$assets/release.json"
+  echo "Wrote $assets/release.json for $RELEASE_VERSION on $RELEASE_CHANNEL."
 }
 
 case "$1" in
@@ -172,13 +185,10 @@ case "$1" in
     shift
     meta "$@"
     ;;
-  list)
+  current) current ;;
+  manifest)
     shift
-    list "$@"
+    manifest "$@"
     ;;
-  catalog)
-    shift
-    catalog "$@"
-    ;;
-  *) fail "Usage: $0 <meta [file] | list <file> <version> [jq args] | catalog <eas-update.json>>" ;;
+  *) fail "Usage: $0 <meta [file] | current | manifest <eas-update.json> <assets dir>>" ;;
 esac

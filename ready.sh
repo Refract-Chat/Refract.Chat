@@ -1,8 +1,8 @@
 #!/bin/bash
-# Check every package before a merge request. See website/src/docs/develop/checks.md.
+# Check every package before a pull request. See website/src/docs/develop/checks.md.
 #
 #   ./ready.sh          format, type checks, unit tests and builds: quick, light on the machine
-#   ./ready.sh --full   also the integration and browser suites, as the pipeline runs them
+#   ./ready.sh --full   also the integration and browser suites, as CI runs them
 #
 # Each package's `yarn ready` formats its files (format:write) before checking,
 # so this modifies files in a dirty tree.
@@ -32,7 +32,7 @@ echo "==> release scripts"
 node --test scripts/release.test.mjs scripts/eas-apple-auth.test.mjs
 
 if [ "$script" = ready ]; then
-  echo "Quick checks passed. The pipeline also runs the integration and browser suites (./ready.sh --full)."
+  echo "Quick checks passed. CI also runs the integration and browser suites (./ready.sh --full)."
 else
-  echo "All checks passed. The pipeline also checks migrations against MariaDB (backend:migrations), which runs only there."
+  echo "All checks passed. CI also checks migrations against MariaDB (backend-migrations), which runs only there."
 fi

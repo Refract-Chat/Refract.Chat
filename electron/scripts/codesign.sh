@@ -5,14 +5,14 @@
 #   scripts/codesign.sh pfx       build a temporary .pfx for electron-builder and print its path
 #   scripts/codesign.sh appimage  write a detached signature (<file>.p7s) for each release/*.AppImage
 #
-# Inputs (GitLab CI/CD variables):
+# Inputs (secrets of the GitHub `signing` environment):
 #   CS_ENC_KEY  PEM private key (may be encrypted), optionally followed by the certificate.
 #               Either the PEM text itself or a File variable (a path); plain or base64-encoded.
 #   CS_KEY_PWD  passphrase of the key; also used as the .pfx password
 # When CS_ENC_KEY has no certificate in it, the committed codesign.crt is used.
 #
 # Without CS_ENC_KEY every mode does nothing, so unsigned builds still work, except
-# on a tag pipeline (CI_COMMIT_TAG), whose builds are released and must be signed.
+# for a stable release (RELEASE_KIND=stable, from release.env), which must be signed.
 #
 # electron-builder only takes a .p12/.pfx for Windows signing, hence the "pfx" mode.
 # AppImages have no embedded signature format; verify one with:
@@ -27,9 +27,9 @@ case "$mode" in
 esac
 
 if [ -z "$CS_ENC_KEY" ]; then
-  if [ -n "$CI_COMMIT_TAG" ]; then
-    echo "CS_ENC_KEY is not set on tag $CI_COMMIT_TAG: refusing to build an unsigned release." >&2
-    echo "Protected variables only reach protected tags: protect the tag pattern (Settings > Repository)." >&2
+  if [ "$RELEASE_KIND" = "stable" ]; then
+    echo "CS_ENC_KEY is not set for release $RELEASE_VERSION: refusing to build an unsigned release." >&2
+    echo "It comes from the signing environment's secrets (Settings > Environments)." >&2
     exit 1
   fi
   echo "CS_ENC_KEY is not set: skipping code signing." >&2

@@ -179,7 +179,8 @@ export default withMermaid(
         },
       },
       footer: {
-        message: "Released under the GNU Affero General Public License v3.0 or later. The SDK and mobile app are MIT-licensed.",
+        message:
+          "Released under the GNU Affero General Public License v3.0 or later. The SDK and mobile app are MIT-licensed.",
       },
     },
   }),

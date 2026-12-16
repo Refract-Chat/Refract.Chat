@@ -54,10 +54,10 @@ process.env.LIVEKIT_PUBLIC_URL = "wss://test.public.example.org";
 process.env.LIVEKIT_API_KEY = "test-key";
 process.env.LIVEKIT_API_SECRET = "test-secret";
 
-// The test MinIO (docker compose locally, the silo service in CI) only takes
-// these. Set outright rather than as defaults: on protected branches GitLab
-// gives every job the real AWS keys meant for the desktop update feed, which
-// MinIO refuses. A profile or session token would override or spoil them.
+// The test MinIO (docker compose locally, the same image in CI) only takes
+// these. Set outright rather than as defaults: real AWS keys in the
+// environment would be refused by MinIO, and a profile or session token would
+// override or spoil them.
 process.env.AWS_ACCESS_KEY_ID = "minioadmin";
 process.env.AWS_SECRET_ACCESS_KEY = "minioadmin";
 process.env.AWS_REGION = "us-east-1";

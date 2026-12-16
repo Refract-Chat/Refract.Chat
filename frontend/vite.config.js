@@ -26,7 +26,7 @@ function git(...args) {
 /**
  * What this build is, for the settings sidebar: the release tag it was built
  * from (else 1.0.0), and its branch and short commit. CI passes them in, into
- * the Docker build too (.gitlab-ci.yml, Dockerfile); other builds read git.
+ * the Docker build too (.github/workflows/ci.yml, Dockerfile); other builds read git.
  */
 function readBuildInfo() {
   const tag = process.env.REFRACT_VERSION;
@@ -36,7 +36,7 @@ function readBuildInfo() {
     version: tag ? tag.replace(/^v/, "") : "1.0.0",
     // a detached checkout has no branch
     branch: branch === "HEAD" ? null : branch,
-    // eight characters, as GitLab shortens them
+    // eight characters, as release builds show them (scripts/release.sh)
     commit: process.env.REFRACT_GIT_COMMIT || git("rev-parse", "--short=8", "HEAD"),
   };
 }

@@ -1,0 +1,462 @@
+# Every check, called by ci.yml (PRs, the merge queue, tags, runs on develop) and branch.yml (pushes).
+# Quick runs check what changed; full runs check everything (.github/scripts/plan.sh).
+# The `checks` job at the end is the one status branch protection requires.
+name: checks
+
+on:
+  workflow_call:
+    outputs:
+      full:
+        description: Whether every check ran
+        value: ${{ jobs.plan.outputs.full }}
+      release:
+        description: Whether this run goes on to build and publish
+        value: ${{ jobs.plan.outputs.release }}
+      release-env:
+        description: The release's version and channel (scripts/release.sh meta), as KEY=value lines
+        value: ${{ jobs.meta.outputs.env }}
+
+permissions:
+  contents: read
+
+env:
+  # a PR's own commit, not GitHub's merge of it, so a release builds the commit it names
+  CHECKOUT_REF: ${{ github.event.pull_request.head.sha || github.sha }}
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      full: ${{ steps.plan.outputs.full }}
+      release: ${{ steps.plan.outputs.release }}
+      sdk: ${{ steps.plan.outputs.sdk }}
+      backend: ${{ steps.plan.outputs.backend }}
+      migrations: ${{ steps.plan.outputs.migrations }}
+      frontend: ${{ steps.plan.outputs.frontend }}
+      regression: ${{ steps.plan.outputs.regression }}
+      mobile: ${{ steps.plan.outputs.mobile }}
+      website: ${{ steps.plan.outputs.website }}
+      electron: ${{ steps.plan.outputs.electron }}
+      scripts: ${{ steps.plan.outputs.scripts }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.CHECKOUT_REF }}
+          fetch-depth: 0
+      - id: plan
+        run: bash .github/scripts/plan.sh
+        env:
+          EVENT: ${{ github.event_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          BASE_REF: ${{ github.base_ref }}
+          HEAD_REF: ${{ github.head_ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          REPO: ${{ github.repository }}
+          DRAFT: ${{ github.event.pull_request.draft }}
+
+  # A release run's version and channel, decided once for every target (scripts/release.sh meta).
+  # A tag that isn't vX.Y.Z, isn't on main, or isn't newer than every release stops here.
+  meta:
+    needs: plan
+    if: needs.plan.outputs.release == 'true'
+    runs-on: ubuntu-24.04
+    outputs:
+      env: ${{ steps.meta.outputs.env }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.CHECKOUT_REF }}
+          fetch-depth: 0
+      - id: meta
+        env:
+          SOURCE_TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+          SOURCE_BRANCH: ${{ github.head_ref || github.ref_name }}
+          SOURCE_COMMIT: ${{ env.CHECKOUT_REF }}
+          # above GitLab's last pipeline number, so develop versions keep growing
+          BUILD_NUMBER_OFFSET: ${{ vars.BUILD_NUMBER_OFFSET }}
+        run: |
+          BUILD_NUMBER=$((GITHUB_RUN_NUMBER + ${BUILD_NUMBER_OFFSET:-0})) sh scripts/release.sh meta release.env
+          { echo "env<<EOF"; cat release.env; echo "EOF"; } >>"$GITHUB_OUTPUT"
+
+  # The SDK is built once; every other job installs this build (.github/actions/setup).
+  sdk-build:
+    needs: plan
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.CHECKOUT_REF }}
+      - uses: ./.github/actions/setup
+        with:
+          packages: sdk
+          sdk: "false"
+      - run: yarn --cwd sdk build
+      # what npm would publish: only dist, src, README, LICENSE and package.json
+      - run: yarn --cwd sdk check:package
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sdk-dist
+          path: sdk/dist/
+          retention-days: 7
+
+  sdk:
+    needs: [plan, sdk-build]
+    if: needs.plan.outputs.sdk == 'true'
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: sdk
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.CHECKOUT_REF }}
+      - id: setup
+        uses: ./.github/actions/setup
+        with:
+          packages: sdk
+      - if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: yarn format:check
+      - if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: yarn check:ts
+      - if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: yarn tsc --project tests/tsconfig.federation.json
+      - if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: yarn test --forbid-only
+
+  backend:
+    needs: [plan, sdk-build]
+    if: needs.plan.outputs.backend == 'true'
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.CHECKOUT_REF }}
+      # formatting and type checking need declarations, not native addons
+      - id: setup
+        uses: ./.github/actions/setup
+        with:
+          packages: backend
+          args: --ignore-scripts
+      - if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: yarn format:check
+      - if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: yarn check:ts
+
+  backend-tests:
+    needs: [plan, sdk-build]
+    if: needs.plan.outputs.full == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.CHECKOUT_REF }}
+      # the MinIO the S3 tests use, run as backend/docker-compose.yaml runs it (services can't take a command)
+      - run: >-
+          docker run -d --name minio -p 127.0.0.1:9000:9000
+          -e MINIO_ROOT_USER=minioadmin -e MINIO_ROOT_PASSWORD=minioadmin
+          docker.io/pgsty/silo:latest server /data --console-address ":9001"
+      # each test worker starts its own redis-server
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg redis-server
+          sudo systemctl stop redis-server
+      - uses: ./.github/actions/setup
+        with:
+          packages: backend
+      - run: until curl -fsS http://127.0.0.1:9000/minio/health/live; do sleep 1; done
+        timeout-minutes: 2
+      - working-directory: backend
+        run: >-
+          yarn test:all --jobs 2 --shard=${{ matrix.shard }}/3 --forbid-only
+          --reporter ./tests/ci-reporter.cjs --reporter-option output=test-results/backend.xml
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: backend-tests-${{ matrix.shard }}
+          path: backend/test-results/
+          retention-days: 7
+
+  # Migrations against MariaDB, the production dialect, on production's Node and a production install.
+  # The checkers own only randomly named schemas; the calendar race has its own Redis.
+  backend-migrations:
+    needs: [plan, sdk-build]
+    if: needs.plan.outputs.migrations == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      mariadb:
+        image: mariadb:10.6.11
+        env:
+          MARIADB_ROOT_PASSWORD: migration-test-only
+        ports:
+          - 127.0.0.1:13306:3306
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -pmigration-test-only"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+      redis:
+        image: redis:8.6
+        ports:
+          - 127.0.0.1:16399:6379
+    env:
+      MIGRATION_TEST_HOST: 127.0.0.1
+      MIGRATION_TEST_PORT: "13306"
+      CALENDAR_TEST_REDIS_URL: redis://127.0.0.1:16399/0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.CHECKOUT_REF }}
+      - uses: ./.github/actions/setup
+        with:
+          packages: backend
+          args: --production=true
+          node-version: "24"
+      - run: test ! -d backend/node_modules/mocha && test ! -d backend/node_modules/typescript
+      - run: node backend/scripts/check-mariadb-migrations.mjs
+      - run: node backend/scripts/check-mariadb-calendar.mjs
+
+  # three real instances, SDK/socket integration and two real browser contexts; the same isolated harness
+  # runs locally with `yarn test:federation --instances 3 --web`
+  backend-federation:
+    needs: [plan, sdk-build]
+    if: needs.plan.outputs.full == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    container: mcr.microsoft.com/playwright:v1.60.0-noble
+    services:
+      redis:
+        image: redis:8.6
+    env:
+      FEDERATION_REDIS_URL: redis://redis:6379
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.CHECKOUT_REF }}
+      - uses: ./.github/actions/setup
+        with:
+          packages: backend frontend
+          node-version: ""
+      - working-directory: backend
+        run: yarn test:federation --instances 3 --web
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: backend-federation
+          path: |
+            backend/.data/federation/*/server.log
+            frontend/test-results/
+            frontend/playwright-report/
+          retention-days: 7
+
+  frontend:
+    needs: [plan, sdk-build]
+    if: needs.plan.outputs.frontend == 'true'
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.CHECKOUT_REF }}
+      - id: setup
+        uses: ./.github/actions/setup
+        with:
+          packages: frontend
+      - if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: yarn format:check
+      - if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: yarn check:ts
+      # pure logic tests, without the backend, storage or a browser
+      - if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: yarn test:unit
+
+  frontend-e2e:
+    needs: [plan, sdk-build]
+    if: needs.plan.outputs.full == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    container: mcr.microsoft.com/playwright:v1.60.0-noble
+    services:
+      redis:
+        image: redis:8.6
+    env:
+      E2E_REDIS_URL: redis://redis:6379/4
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.CHECKOUT_REF }}
+      - uses: ./.github/actions/setup
+        with:
+          packages: backend frontend
+          node-version: ""
+      - working-directory: frontend
+        run: yarn test
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: frontend-e2e
+          path: frontend/test-results/
+          retention-days: 7
+
+  frontend-regression:
+    needs: [plan, sdk-build]
+    if: needs.plan.outputs.regression == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    container: mcr.microsoft.com/playwright:v1.60.0-noble
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    env:
+      TEST_SHARD: ${{ matrix.shard }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.CHECKOUT_REF }}
+      - uses: ./.github/actions/setup
+        with:
+          packages: frontend
+          node-version: ""
+      - working-directory: frontend
+        run: yarn test:regression --workers=2 --shard=${{ matrix.shard }}/3
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: frontend-regression-${{ matrix.shard }}
+          path: frontend/test-results/
+          retention-days: 7
+
+  mobile:
+    needs: [plan, sdk-build]
+    if: needs.plan.outputs.mobile == 'true'
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.CHECKOUT_REF }}
+      - id: setup
+        uses: ./.github/actions/setup
+        with:
+          packages: mobile
+      - if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: yarn format:check
+      - if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: yarn check:ts
+      - if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: yarn test
+
+  mobile-bundle:
+    needs: [plan, sdk-build]
+    if: needs.plan.outputs.full == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.CHECKOUT_REF }}
+      - uses: ./.github/actions/setup
+        with:
+          packages: mobile
+      - working-directory: mobile
+        run: yarn check:bundle
+
+  # The static site, with an SDK reference TypeDoc generates from sdk/src: it installs the SDK's
+  # dependencies, not a build. The build fails on a dead internal link.
+  website:
+    needs: plan
+    if: needs.plan.outputs.website == 'true'
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: website
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.CHECKOUT_REF }}
+      - id: setup
+        uses: ./.github/actions/setup
+        with:
+          packages: sdk website
+          sdk: "false"
+      - if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: yarn format:check
+      - if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: yarn check:ts
+      - if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: yarn build
+
+  electron:
+    needs: plan
+    if: needs.plan.outputs.electron == 'true'
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: electron
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.CHECKOUT_REF }}
+      - id: setup
+        uses: ./.github/actions/setup
+        with:
+          packages: electron
+          sdk: "false"
+      - if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: yarn check:ts
+      - if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: yarn test
+
+  release-scripts:
+    needs: plan
+    if: needs.plan.outputs.scripts == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.CHECKOUT_REF }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26"
+      - run: sh -n scripts/release.sh && sh -n electron/scripts/release.sh
+      - run: node --test scripts/release.test.mjs scripts/eas-apple-auth.test.mjs
+
+  # The one required status: it passes when every check that ran passed. A check a quick run
+  # doesn't need is skipped, which counts as passing.
+  checks:
+    if: always()
+    needs:
+      - plan
+      - meta
+      - sdk-build
+      - sdk
+      - backend
+      - backend-tests
+      - backend-migrations
+      - backend-federation
+      - frontend
+      - frontend-e2e
+      - frontend-regression
+      - mobile
+      - mobile-bundle
+      - website
+      - electron
+      - release-scripts
+    runs-on: ubuntu-24.04
+    steps:
+      - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: |
+          echo "::error::A check failed or was cancelled."
+          exit 1

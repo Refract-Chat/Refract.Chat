@@ -1,0 +1,52 @@
+name: Set up packages
+description: Node, Yarn Classic and its cache, this run's SDK build, and each package's dependencies.
+
+inputs:
+  packages:
+    description: The packages to install, space-separated (sdk, backend, frontend, ...)
+    required: true
+  args:
+    description: Extra arguments for every yarn install
+    default: ""
+  node-version:
+    description: The Node version, or empty to keep the container image's
+    default: "26"
+  sdk:
+    description: Whether to fetch the sdk-dist artifact first
+    default: "true"
+
+runs:
+  using: composite
+  steps:
+    - if: inputs.node-version != ''
+      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version: ${{ inputs.node-version }}
+
+    - shell: bash
+      run: |
+        [ "$(yarn --version 2>/dev/null)" = "1.22.22" ] || npm install -g yarn@1.22.22
+        echo "YARN_CACHE_FOLDER=$GITHUB_WORKSPACE/.yarn-cache" >>"$GITHUB_ENV"
+
+    # package downloads only, never node_modules, one cache per job as the jobs install different packages
+    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: .yarn-cache
+        key: yarn-${{ runner.os }}-${{ github.job }}-${{ hashFiles('*/yarn.lock') }}
+        restore-keys: yarn-${{ runner.os }}-${{ github.job }}-
+
+    - if: inputs.sdk == 'true'
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      with:
+        name: sdk-dist
+        path: sdk/dist
+
+    - shell: bash
+      env:
+        PACKAGES: ${{ inputs.packages }}
+        ARGS: ${{ inputs.args }}
+      run: |
+        for package in $PACKAGES; do
+          # shellcheck disable=SC2086 # ARGS is a list of arguments
+          bash "$GITHUB_ACTION_PATH/install.sh" "$package" $ARGS
+        done

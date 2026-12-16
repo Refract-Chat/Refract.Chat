@@ -3,6 +3,11 @@
   "version": "1.0.0",
   "description": "Refract.Chat API SDK for TypeScript/JavaScript",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Refract-Chat/Refract.Chat.git",
+    "directory": "sdk"
+  },
   "homepage": "https://refract.chat/docs/api/reference/",
   "keywords": [
     "refract",

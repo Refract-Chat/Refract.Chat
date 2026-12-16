@@ -10,7 +10,6 @@ electron/node_modules/
 sdk/node_modules/
 
 IGNORE/
-.gitlab-ci-local
 
 # All packages' generated files; legacy builders do not use Dockerfile-specific ignore files.
 .git/

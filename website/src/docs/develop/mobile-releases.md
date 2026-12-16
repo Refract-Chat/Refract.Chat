@@ -1,6 +1,6 @@
 # Mobile releases
 
-Mobile builds are made by EAS, Expo's build service, and its JavaScript reaches installed apps as over-the-air updates. Every release pipeline publishes an update alongside the server image and the desktop app ([Releasing](releasing.md)); these are the mobile app's own parts. The build commands are listed in the [mobile README](https://github.com/Refract-Chat/Refract.Chat/blob/main/mobile/README.md#development-builds). Files named here are in `mobile/` unless the path says otherwise.
+Mobile builds are made by EAS, Expo's build service, and its JavaScript reaches installed apps as over-the-air updates. Every release run publishes an update alongside the server image and the desktop app ([Releasing](releasing.md)); these are the mobile app's own parts. The build commands are listed in the [mobile README](https://github.com/Refract-Chat/Refract.Chat/blob/main/mobile/README.md#development-builds). Files named here are in `mobile/` unless the path says otherwise.
 
 ## Building with EAS
 
@@ -20,14 +20,14 @@ EAS prepares its upload from the Git repository root. The root [`.easignore`](ht
 
 Build scripts start EAS cloud builds from your terminal. Run `eas login`, then `eas credentials --platform android` to configure or inspect the production keystore. EAS manages its alias and passwords and reuses that key on subsequent builds. The production profile uses remote signing credentials. Keep the existing signing key when rebuilding an app already distributed to users.
 
-`GOOGLE_SERVICES_JSON` is a file path, supplied by an EAS **File** environment variable or a GitLab **File** CI variable. Locally, `app.config.js` falls back to the ignored `mobile/google-services.json`. Preview and production builds use the `production` EAS environment, matching CI updates; development builds use `development` and the `chat.refract.app.dev` package. The Firebase file must contain that profile's Android package. The relay's private Firebase Admin service-account key is separate and stays on the relay.
+`GOOGLE_SERVICES_JSON` is a file path, supplied by an EAS **File** environment variable, or in CI by the native jobs, which write the `GOOGLE_SERVICES_JSON` secret into `mobile/.expo/`. Locally, `app.config.js` falls back to the ignored `mobile/google-services.json`. Preview and production builds use the `production` EAS environment, matching CI updates; development builds use `development` and the `chat.refract.app.dev` package. The Firebase file must contain that profile's Android package. The relay's private Firebase Admin service-account key is separate and stays on the relay.
 
-EAS's message that no plain text or sensitive variables were found does not report secret variables. The warning that the ignored Google services file is not uploaded is expected when EAS supplies it through its **File** variable on the build worker. Verify that `GOOGLE_SERVICES_JSON` is assigned to the production environment on the linked EAS project; a GitLab File variable alone does not provide the file to that worker.
+EAS's message that no plain text or sensitive variables were found does not report secret variables. The warning that the ignored Google services file is not uploaded is expected when EAS supplies it through its **File** variable on the build worker. Verify that `GOOGLE_SERVICES_JSON` is assigned to the production environment on the linked EAS project; the CI secret alone does not provide the file to that worker.
 
-Keep the production Firebase file byte-for-byte identical locally, in GitLab and in the EAS production file variable. Fingerprinting hashes its raw contents, so even a formatting or trailing-newline difference changes the runtime. For a `Runtime version mismatch`, compare the `expoConfigExternalFile` hashes in the diff and replace the differing copies with the same downloaded file. Check a local or GitLab file without printing its contents:
+Keep the production Firebase file byte-for-byte identical locally, in the `GOOGLE_SERVICES_JSON` secret and in the EAS production file variable. Fingerprinting hashes its raw contents, so even a formatting or trailing-newline difference changes the runtime. For a `Runtime version mismatch`, compare the `expoConfigExternalFile` hashes in the diff and replace the differing copies with the same downloaded file. Check a file without printing its contents:
 
 ```sh
-# From mobile/. GitLab's File variable already points to its temporary file.
+# From mobile/. In CI, GOOGLE_SERVICES_JSON already points to the file the job wrote.
 sha1sum "${GOOGLE_SERVICES_JSON:-./google-services.json}"
 ```
 
@@ -39,7 +39,7 @@ To compile on your own machine instead, install the Android build toolchain and 
 
 iOS builds need an Apple Developer account. EAS asks to sign in on the first build and creates the certificates and provisioning profiles itself, including the push extension's own bundle id (`<app id>.NotificationService`). For a local `expo run:ios`, set `APPLE_TEAM_ID` so both targets sign with your team.
 
-EAS does not switch on App ID capabilities for this app. Its capability sync asks Apple for `USERNOTIFICATIONS_COMMUNICATION`, from the Communication Notifications entitlement (`com.apple.developer.usernotifications.communication`) that both targets declare. Apple's API rejects that value and the build fails. Every iOS `eas build` therefore runs with `EXPO_NO_CAPABILITY_SYNC=1`. The `mobile:ship:ios` CI job sets it. For a local build, set it yourself: `EXPO_NO_CAPABILITY_SYNC=1 yarn ship:ios` in Git Bash, or `$env:EXPO_NO_CAPABILITY_SYNC = "1"` first in PowerShell.
+EAS does not switch on App ID capabilities for this app. Its capability sync asks Apple for `USERNOTIFICATIONS_COMMUNICATION`, from the Communication Notifications entitlement (`com.apple.developer.usernotifications.communication`) that both targets declare. Apple's API rejects that value and the build fails. Every iOS `eas build` therefore runs with `EXPO_NO_CAPABILITY_SYNC=1`. The `mobile-ship-ios` CI job sets it. For a local build, set it yourself: `EXPO_NO_CAPABILITY_SYNC=1 yarn ship:ios` in Git Bash, or `$env:EXPO_NO_CAPABILITY_SYNC = "1"` first in PowerShell.
 
 With sync off, turn capabilities on by hand in the Apple Developer portal (**Certificates, Identifiers & Profiles > Identifiers**):
 
@@ -50,9 +50,9 @@ With sync off, turn capabilities on by hand in the Apple Developer portal (**Cer
 
 Develop builds use `chat.refract.app.dev` and `chat.refract.app.dev.NotificationService`, which need the same capabilities. The shared keychain group (`keychain-access-groups`) needs no portal capability. A provisioning profile made before a capability was turned on does not include it. After a change, run `eas credentials --platform ios` and remove each affected target's provisioning profile; the next build makes new ones. Without this, the build fails with "provisioning profile doesn't include the … entitlement". When a plugin adds an entitlement, add its capability to this table and to the portal.
 
-## Native builds from GitLab CI
+## Native builds from CI
 
-Release tags on `main` automatically run `mobile:ship:ios` and `mobile:ship:android` after the pipeline's checks and build stage pass. The existing `release:meta` job rejects release tags outside `main` before native jobs can start. iOS queues a production build with automatic TestFlight submission; Android queues a signed production APK for download from its EAS build page. These jobs use a Linux runner to start EAS cloud builds. Native builds do not run for `develop`, branch pushes or merge requests; the existing OTA publishing rules stay unchanged.
+A release tag's run, once approved, runs `mobile-ship-ios` and `mobile-ship-android` ([releasing](releasing.md)); `meta` refuses a release tag outside `main` before anything is built. iOS queues a production build with automatic TestFlight submission; Android queues a signed production APK for download from its EAS build page. Native builds don't run for develop prereleases, branch pushes or pull requests. Between releases, **Run workflow** on the `mobile native` workflow, on `main`, queues the same builds without submitting (`.github/workflows/mobile-native.yml`).
 
 The jobs use `--non-interactive --no-wait`, so a successful job means EAS accepted the build request. Follow the EAS links in the job log for the final build and TestFlight submission results. Retrying a native job creates another build and increments its build number or Android version code. The native app's user-facing version remains the value in `app.json`; the EAS build message identifies the release version.
 
@@ -60,14 +60,14 @@ Configure authentication once before the first release tag:
 
 1. Complete a production build for each platform locally so EAS has the Android keystore and the iOS distribution certificate and provisioning profiles, including the notification service extension. The production profile already selects remote credentials.
 2. Run `eas credentials --platform ios`, select `production`, then **App Store Connect: Manage your API Key > Set up your project to use an API Key for EAS Submit**. Sign into Apple during this setup and let EAS store the key. Subsequent CI submissions use that key rather than an interactive Apple login. The production submission profile already contains this app's numeric App Store Connect ID, `6823879190`.
-3. Set GitLab's `EXPO_TOKEN` CI/CD variable to an Expo access token authorized for this project; the existing OTA publisher uses the same variable. Keep it masked and protected, and protect release tags (`v*`) so the variable is available to their pipelines.
-4. Set `GOOGLE_SERVICES_JSON` as a protected GitLab **File** variable for local fingerprint checks. Keep its contents byte-for-byte identical to the EAS **production File** variable of the same name used by the cloud builder. Both native CI jobs require the runner's file; a file stored only in EAS is unavailable to the local preflight.
+3. Set `EXPO_TOKEN`, a secret of the `release` environment, to an Expo access token authorized for this project; the OTA publisher uses the same secret.
+4. Set `GOOGLE_SERVICES_JSON`, a secret of the `release` environment, to the Firebase file's JSON text, for the jobs' fingerprint checks. Keep it byte-for-byte identical to the EAS **production File** variable of the same name, which the cloud builder uses. Both native jobs need the secret; a file stored only in EAS isn't available to the check.
 
-Valid stored signing credentials allow routine builds without Apple login. If Apple revokes or expires credentials, repair them through `eas credentials` before retrying. For automated iOS signing repairs, Expo also supports `EXPO_ASC_API_KEY_PATH` (a GitLab **File** variable containing the `.p8` key), `EXPO_ASC_KEY_ID`, `EXPO_ASC_ISSUER_ID`, `EXPO_APPLE_TEAM_ID` and `EXPO_APPLE_TEAM_TYPE`. Supply these through GitLab CI/CD settings when needed; EAS Submit's remotely assigned API key remains a separate requirement. Keep Apple passwords, tokens and private keys out of source control and job output.
+Valid stored signing credentials allow routine builds without Apple login. If Apple revokes or expires credentials, repair them through `eas credentials` before retrying. For automated iOS signing repairs, Expo also supports `EXPO_ASC_API_KEY_PATH` (a path to the `.p8` key), `EXPO_ASC_KEY_ID`, `EXPO_ASC_ISSUER_ID`, `EXPO_APPLE_TEAM_ID` and `EXPO_APPLE_TEAM_TYPE`. Add them to the `release` environment and the iOS jobs when needed; EAS Submit's remotely assigned API key remains a separate requirement. Keep Apple passwords, tokens and private keys out of source control and job output.
 
 An Apple `401` does not necessarily mean the stored key is invalid. EAS CLI can request tokens lasting exactly Apple's 20-minute limit, leaving no allowance for clock differences. The iOS CI job loads `scripts/eas-apple-auth.cjs` to cap tokens and their refresh cache at 15 minutes for that EAS process. This addresses the [upstream token-lifetime issue](https://github.com/expo/eas-cli/issues/4462) without changing signing credentials. Fingerprint checks still run before the build is queued. Retrying a job from an older release uses that release's original CI configuration; it cannot pick up this fix from a later commit.
 
-See [Expo's CI build guide](https://docs.expo.dev/build/building-on-ci/) and [non-interactive iOS submission setup](https://docs.expo.dev/submit/ios/#use-other-cicd-services). The native jobs leave APK download hosting and the install bucket's `latest-android.txt` pointer unchanged; see [the release guide](../develop/releasing.md#mobile).
+See [Expo's CI build guide](https://docs.expo.dev/build/building-on-ci/) and [non-interactive iOS submission setup](https://docs.expo.dev/submit/ios/#use-other-cicd-services). The native jobs don't host the APK download; see [the release guide](../develop/releasing.md#mobile).
 
 ## Build numbers
 
@@ -77,18 +77,16 @@ Production iOS builds automatically increment the build number stored on EAS (`c
 
 ## Over-the-air updates
 
-Release builds take new JavaScript from EAS Update without a reinstall. CI publishes an update on the pipeline's channel, the same channel the server image and desktop app get ([releasing](../develop/releasing.md)), and each build follows the channel its profile in `eas.json` names:
+Release builds take new JavaScript from EAS Update without a reinstall. CI publishes an update on the run's channel, the same channel the server image and desktop app get ([releasing](../develop/releasing.md)), and each build follows the channel its profile in `eas.json` names:
 
-| Channel   | Followed by         | Published by CI's `mobile:eas-update` job                                                       |
-| --------- | ------------------- | ----------------------------------------------------------------------------------------------- |
-| `latest`  | `production` builds | a release tag `vX.Y.Z`                                                                          |
-| `develop` | `preview` builds    | the ready `develop → main` MR, an on-demand develop pipeline, or a develop push with no open MR |
+| Channel   | Followed by         | Published by CI's `mobile-eas-update` job                       |
+| --------- | ------------------- | --------------------------------------------------------------- |
+| `latest`  | `production` builds | a release tag `vX.Y.Z`                                          |
+| `develop` | `preview` builds    | the ready `develop → main` PR, or **Run workflow** on `develop` |
 
-CI publishes only `latest` and `develop`, matching Docker and desktop. A draft release MR runs quick checks;
-use **Build → Pipelines → New pipeline → develop** to publish a prerelease on demand. While the release MR is
-open, its pipeline replaces the automatic develop push pipeline. Feature MRs don't publish updates.
+CI publishes only `latest` and `develop`, matching Docker and desktop, and only once the run is approved. Feature pull requests don't publish updates.
 
-Every update is built as production (`APP_VARIANT=production`, the `production` EAS environment), so any build made from the same native code can run any channel's. After all publishers succeed, CI lists each channel in the install bucket's shared `channels.json`, with mobile runtimes at `platforms.android.runtimeVersion` and `platforms.ios.runtimeVersion` ([catalog format](../develop/releasing.md#shared-client-catalog)). These describe OTA updates, not native installation downloads. For a build switcher, `Updates.setUpdateRequestHeadersOverride({ "expo-channel-name": id })` moves an app to another channel, then `fetchUpdateAsync()` and `reloadAsync()` load it. There's no switcher in the app yet.
+Every update is built as production (`APP_VARIANT=production`, the `production` EAS environment), so any build made from the same native code can run any channel's. Each GitHub release's `release.json` lists the update's runtimes at `platforms.android.runtimeVersion` and `platforms.ios.runtimeVersion` ([format](../develop/releasing.md#the-release-manifest)). These describe OTA updates, not native installation downloads. For a build switcher, `Updates.setUpdateRequestHeadersOverride({ "expo-channel-name": id })` moves an app to another channel, then `fetchUpdateAsync()` and `reloadAsync()` load it. There's no switcher in the app yet.
 
 A preview and a production APK share the app id `chat.refract.app`, so check Settings › Updates for which channel the installed one follows.
 

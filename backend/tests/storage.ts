@@ -11,16 +11,15 @@ import {
 
 import ConfigLibrary from "../src/lib/config";
 
-// MinIO: the compose service locally, the minio service in CI. Each test worker has its own bucket.
-const S3_TEST_ENDPOINT =
-  process.env.TEST_S3_ENDPOINT || (process.env.GITLAB_CI === "true" ? "http://minio:9000" : "http://127.0.0.1:9000");
+// MinIO: the compose service locally, the same image in CI. Each test worker has its own bucket.
+const S3_TEST_ENDPOINT = process.env.TEST_S3_ENDPOINT || "http://127.0.0.1:9000";
 const S3_TEST_BUCKET = process.env.TEST_MEDIA_BUCKET || "refract-media-test";
 
 /** The environment that stores media in the test MinIO, for withEnvironment(). */
 export const S3_TEST_ENVIRONMENT = {
   MEDIA_STORAGE: "s3",
   S3_BUCKET: S3_TEST_BUCKET,
-  S3_REGION: process.env.GITLAB_CI === "true" ? "local" : "us-east-1",
+  S3_REGION: "us-east-1",
   S3_ENDPOINT: S3_TEST_ENDPOINT,
   S3_FORCE_PATH_STYLE: "true",
   S3_KEY_PREFIX: "uploads",

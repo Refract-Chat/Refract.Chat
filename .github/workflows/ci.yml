@@ -38,7 +38,7 @@ jobs:
       contents: read
       packages: write
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ env.CHECKOUT_REF }}
       - run: |
@@ -46,8 +46,8 @@ jobs:
           echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >>"$GITHUB_ENV"
         env:
           RELEASE_ENV: ${{ needs.ci.outputs.release-env }}
-      - uses: docker/setup-buildx-action@v3
-      - uses: docker/login-action@v3
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -69,18 +69,21 @@ jobs:
     needs: ci
     if: needs.ci.outputs.release == 'true'
     runs-on: ubuntu-24.04
-    container: electronuserland/builder:latest
+    container: electronuserland/builder:24-10.26@sha256:22c93521ff6ea682e7ef153bb4846d90b769aa3b3f3f3be9ec9090aabc3e877c
     environment: signing
-    env:
-      CS_ENC_KEY: ${{ secrets.CS_ENC_KEY }}
-      CS_KEY_PWD: ${{ secrets.CS_KEY_PWD }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ env.CHECKOUT_REF }}
       - run: echo "$RELEASE_ENV" >>"$GITHUB_ENV"
         env:
           RELEASE_ENV: ${{ needs.ci.outputs.release-env }}
+      # a release is published, so fail now rather than after building it unsigned
+      - working-directory: electron
+        run: sh scripts/codesign.sh check
+        env:
+          CS_ENC_KEY: ${{ secrets.CS_ENC_KEY }}
+          CS_KEY_PWD: ${{ secrets.CS_KEY_PWD }}
       - run: |
           apt-get update
           apt-get install -y --no-install-recommends build-essential python3 \
@@ -90,14 +93,17 @@ jobs:
         with:
           packages: frontend electron
           node-version: ""
+      # the secrets are only on the steps that use them, never while dependencies install or build
       - working-directory: electron
         run: |
-          # a release is published, so fail now rather than after building it unsigned
-          sh scripts/codesign.sh check
           sh scripts/release.sh version
           yarn build:linux
-          sh scripts/codesign.sh appimage
-      - uses: actions/upload-artifact@v4
+      - working-directory: electron
+        run: sh scripts/codesign.sh appimage
+        env:
+          CS_ENC_KEY: ${{ secrets.CS_ENC_KEY }}
+          CS_KEY_PWD: ${{ secrets.CS_KEY_PWD }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: desktop-linux
           path: |
@@ -113,29 +119,43 @@ jobs:
     needs: ci
     if: needs.ci.outputs.release == 'true'
     runs-on: ubuntu-24.04
-    container: electronuserland/builder:wine
+    container: electronuserland/builder:24-wine-10.26@sha256:f3a8d451994c881d0972e7b1846ee4d4fdc15eb41fc6b1f350b38cbf99ca90fe
     environment: signing
-    env:
-      CS_ENC_KEY: ${{ secrets.CS_ENC_KEY }}
-      CS_KEY_PWD: ${{ secrets.CS_KEY_PWD }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ env.CHECKOUT_REF }}
       - run: echo "$RELEASE_ENV" >>"$GITHUB_ENV"
         env:
           RELEASE_ENV: ${{ needs.ci.outputs.release-env }}
+      - working-directory: electron
+        run: sh scripts/codesign.sh check
+        env:
+          CS_ENC_KEY: ${{ secrets.CS_ENC_KEY }}
+          CS_KEY_PWD: ${{ secrets.CS_KEY_PWD }}
       - uses: ./.github/actions/setup
         with:
           packages: frontend electron
           node-version: ""
+      # the app builds before the key is anywhere on the machine; only packaging, which signs, gets the .pfx
       - working-directory: electron
         run: |
-          sh scripts/codesign.sh check
           sh scripts/release.sh version
+          yarn build:app
+      - id: pfx
+        working-directory: electron
+        run: |
           pfx="$(sh scripts/codesign.sh pfx)"
-          WIN_CSC_LINK="$pfx" WIN_CSC_KEY_PASSWORD="$CS_KEY_PWD" yarn build:win
-      - uses: actions/upload-artifact@v4
+          echo "path=$pfx" >>"$GITHUB_OUTPUT"
+        env:
+          CS_ENC_KEY: ${{ secrets.CS_ENC_KEY }}
+          CS_KEY_PWD: ${{ secrets.CS_KEY_PWD }}
+      - working-directory: electron
+        run: yarn package:win
+        env:
+          WIN_CSC_LINK: ${{ steps.pfx.outputs.path }}
+          WIN_CSC_KEY_PASSWORD: ${{ secrets.CS_KEY_PWD }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: desktop-windows
           path: |
@@ -161,7 +181,7 @@ jobs:
     outputs:
       current: ${{ steps.current.outputs.current }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ env.CHECKOUT_REF }}
       - run: echo "$RELEASE_ENV" >>"$GITHUB_ENV"
@@ -191,8 +211,8 @@ jobs:
           echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >>"$GITHUB_ENV"
         env:
           RELEASE_ENV: ${{ needs.ci.outputs.release-env }}
-      - uses: docker/setup-buildx-action@v3
-      - uses: docker/login-action@v3
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -215,7 +235,7 @@ jobs:
       group: website-publish
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ env.CHECKOUT_REF }}
       - run: |
@@ -223,8 +243,8 @@ jobs:
           echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}/website" >>"$GITHUB_ENV"
         env:
           RELEASE_ENV: ${{ needs.ci.outputs.release-env }}
-      - uses: docker/setup-buildx-action@v3
-      - uses: docker/login-action@v3
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -251,16 +271,16 @@ jobs:
       group: sdk-publish
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ env.CHECKOUT_REF }}
       - run: echo "$RELEASE_ENV" >>"$GITHUB_ENV"
         env:
           RELEASE_ENV: ${{ needs.ci.outputs.release-env }}
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "26"
-      - uses: actions/download-artifact@v5
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: sdk-dist
           path: sdk/dist
@@ -280,6 +300,7 @@ jobs:
 
   # The mobile JS as an EAS Update on the channel, built with the production EAS environment, so every
   # channel runs on production builds. Its runtime versions go into the release's manifest.
+  # EXPO_TOKEN is only on the steps that run eas, never while dependencies install.
   mobile-eas-update:
     needs: [ci, current]
     if: needs.current.outputs.current == 'true'
@@ -290,34 +311,38 @@ jobs:
       cancel-in-progress: false
     env:
       APP_VARIANT: production
-      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ env.CHECKOUT_REF }}
       - run: echo "$RELEASE_ENV" >>"$GITHUB_ENV"
         env:
           RELEASE_ENV: ${{ needs.ci.outputs.release-env }}
       - run: '[ -n "$EXPO_TOKEN" ] || { echo "::error::EXPO_TOKEN is not set."; exit 1; }'
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
       - uses: ./.github/actions/setup
         with:
           packages: mobile
       - uses: ./.github/actions/eas
       # latest and develop each have an EAS channel and a branch of the same name
       - working-directory: mobile
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: |
           eas channel:view "$RELEASE_CHANNEL" --non-interactive >/dev/null 2>&1 ||
             eas channel:create "$RELEASE_CHANNEL" --non-interactive
           eas update --channel "$RELEASE_CHANNEL" --environment production --message "$RELEASE_VERSION" \
             --non-interactive --json >eas-update.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: eas-update
           path: mobile/eas-update.json
           retention-days: 7
 
   # A release also queues production native builds on EAS: iOS submitted to TestFlight, Android as an APK.
-  # The jobs pass once EAS accepts the build; a failure doesn't hold back the release.
+  # The jobs pass once EAS accepts the build; a failure doesn't hold back the release. The fingerprint
+  # check runs before EXPO_TOKEN is present; only eas build gets it.
   mobile-ship-ios:
     needs: [ci, current]
     if: needs.current.outputs.current == 'true' && github.ref_type == 'tag' && vars.SKIP_IOS_SHIP != 'true'
@@ -329,12 +354,11 @@ jobs:
       cancel-in-progress: false
     env:
       APP_VARIANT: production
-      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
       # eas-cli's capability sync asks Apple for an entitlement its API rejects; capabilities are switched on
       # by hand in the Apple Developer portal (website/src/docs/develop/mobile-releases.md)
       EXPO_NO_CAPABILITY_SYNC: "1"
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ env.CHECKOUT_REF }}
       - run: echo "$RELEASE_ENV" >>"$GITHUB_ENV"
@@ -344,6 +368,7 @@ jobs:
           [ -n "$EXPO_TOKEN" ] || { echo "::error::EXPO_TOKEN is not set."; exit 1; }
           [ -n "$GOOGLE_SERVICES" ] || { echo "::error::GOOGLE_SERVICES_JSON is not set."; exit 1; }
         env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
           GOOGLE_SERVICES: ${{ secrets.GOOGLE_SERVICES_JSON }}
       - uses: ./.github/actions/setup
         with:
@@ -352,12 +377,15 @@ jobs:
         with:
           google-services: ${{ secrets.GOOGLE_SERVICES_JSON }}
       - working-directory: mobile
-        run: |
-          yarn check:fingerprint:ios
-          # EAS asks Apple for its longest token lifetime, which can produce 401s with valid keys:
-          # this limits the token and its refresh cache to 15 minutes for this process
-          node --require ../scripts/eas-apple-auth.cjs "$(command -v eas)" build -p ios --profile production \
-            --auto-submit --non-interactive --no-wait --message "$RELEASE_VERSION"
+        run: yarn check:fingerprint:ios
+      # EAS asks Apple for its longest token lifetime, which can produce 401s with valid keys:
+      # this limits the token and its refresh cache to 15 minutes for this process
+      - working-directory: mobile
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: >-
+          node --require ../scripts/eas-apple-auth.cjs "$(command -v eas)" build -p ios --profile production
+          --auto-submit --non-interactive --no-wait --message "$RELEASE_VERSION"
 
   mobile-ship-android:
     needs: [ci, current]
@@ -370,9 +398,8 @@ jobs:
       cancel-in-progress: false
     env:
       APP_VARIANT: production
-      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ env.CHECKOUT_REF }}
       - run: echo "$RELEASE_ENV" >>"$GITHUB_ENV"
@@ -382,6 +409,7 @@ jobs:
           [ -n "$EXPO_TOKEN" ] || { echo "::error::EXPO_TOKEN is not set."; exit 1; }
           [ -n "$GOOGLE_SERVICES" ] || { echo "::error::GOOGLE_SERVICES_JSON is not set."; exit 1; }
         env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
           GOOGLE_SERVICES: ${{ secrets.GOOGLE_SERVICES_JSON }}
       - uses: ./.github/actions/setup
         with:
@@ -390,7 +418,11 @@ jobs:
         with:
           google-services: ${{ secrets.GOOGLE_SERVICES_JSON }}
       - working-directory: mobile
-        run: yarn ship:android --non-interactive --no-wait --message "$RELEASE_VERSION"
+        run: node scripts/check-fingerprint.mjs android production
+      - working-directory: mobile
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: eas build -p android --profile production --non-interactive --no-wait --message "$RELEASE_VERSION"
 
   # The GitHub release, made as a draft with every file and published last, so nobody sees it half made:
   # a prerelease for develop (tagged here), the release for a vX.Y.Z tag.
@@ -405,7 +437,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ env.CHECKOUT_REF }}
       - run: |
@@ -413,12 +445,12 @@ jobs:
           echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >>"$GITHUB_ENV"
         env:
           RELEASE_ENV: ${{ needs.ci.outputs.release-env }}
-      - uses: actions/download-artifact@v5
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: desktop-*
           path: electron/release
           merge-multiple: true
-      - uses: actions/download-artifact@v5
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: eas-update
           path: mobile

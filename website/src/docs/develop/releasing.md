@@ -250,7 +250,7 @@ GitHub settings:
 
 Native iOS submission uses the App Store Connect API key assigned to this app in EAS, plus the public `ascAppId` in `mobile/eas.json`. Routine builds reuse EAS's remote signing credentials, so they don't need an Apple login. Complete [the one-time mobile credential setup](mobile-releases.md#native-builds-from-ci) before the next release tag. `GOOGLE_SERVICES_JSON` must also exist as a File variable in EAS's production environment with identical contents.
 
-The secrets reach only the jobs that name their environment; checks never see them, and runs from forks get none.
+Each secret is set only on the steps that use it, never while dependencies install or build; checks never see them, and runs from forks get none. What runs beside them is pinned: the actions by commit (Dependabot proposes updates), eas-cli with its whole dependency tree by `.github/actions/eas/yarn.lock`, and the Electron builder images by digest in `ci.yml`, bumped by hand.
 
 ## Files
 

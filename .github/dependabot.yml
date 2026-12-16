@@ -1,7 +1,15 @@
 version: 2
 updates:
-  # the workflows and the setup action use only actions/* and docker/* actions, pinned by major version
+  # The workflows and actions use only actions/* and docker/* actions, pinned by commit with the release
+  # in a comment; Dependabot updates both. (The Electron builder images are pinned by digest in ci.yml,
+  # and bumped by hand.)
   - package-ecosystem: github-actions
-    directories: ["/", "/.github/actions/setup"]
+    directories: ["/", "/.github/actions/setup", "/.github/actions/eas"]
+    schedule:
+      interval: weekly
+
+  # eas-cli, which the mobile jobs run with EXPO_TOKEN, pinned with its whole tree by yarn.lock
+  - package-ecosystem: npm
+    directory: /.github/actions/eas
     schedule:
       interval: weekly

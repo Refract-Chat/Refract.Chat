@@ -9,11 +9,15 @@ inputs:
 runs:
   using: composite
   steps:
+    # eas-cli runs with EXPO_TOKEN, so it and its whole dependency tree are pinned by this directory's yarn.lock
+    # (Dependabot proposes updates). No package in it needs its install script.
     - shell: bash
-      run: npm install -g eas-cli
+      run: |
+        yarn --cwd "$GITHUB_ACTION_PATH" install --frozen-lockfile --ignore-scripts --non-interactive
+        echo "$GITHUB_ACTION_PATH/node_modules/.bin" >>"$GITHUB_PATH"
 
-    # EAS's ignore check needs a path inside the tree (mobile/.expo is ignored); the cloud builder uses
-    # the EAS production File variable of the same name, which must have the same contents.
+    # EAS's ignore check needs a path inside the tree (mobile/.expo, which .easignore keeps out of EAS's upload);
+    # the cloud builder uses the EAS production File variable of the same name, which must have the same contents.
     - if: inputs.google-services != ''
       shell: bash
       env:

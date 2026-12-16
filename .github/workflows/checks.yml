@@ -39,7 +39,7 @@ jobs:
       electron: ${{ steps.plan.outputs.electron }}
       scripts: ${{ steps.plan.outputs.scripts }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ env.CHECKOUT_REF }}
           fetch-depth: 0
@@ -64,7 +64,7 @@ jobs:
     outputs:
       env: ${{ steps.meta.outputs.env }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ env.CHECKOUT_REF }}
           fetch-depth: 0
@@ -84,7 +84,7 @@ jobs:
     needs: plan
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ env.CHECKOUT_REF }}
       - uses: ./.github/actions/setup
@@ -94,7 +94,7 @@ jobs:
       - run: yarn --cwd sdk build
       # what npm would publish: only dist, src, README, LICENSE and package.json
       - run: yarn --cwd sdk check:package
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sdk-dist
           path: sdk/dist/
@@ -108,7 +108,7 @@ jobs:
       run:
         working-directory: sdk
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ env.CHECKOUT_REF }}
       - id: setup
@@ -132,7 +132,7 @@ jobs:
       run:
         working-directory: backend
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ env.CHECKOUT_REF }}
       # formatting and type checking need declarations, not native addons
@@ -156,7 +156,7 @@ jobs:
       matrix:
         shard: [1, 2, 3]
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ env.CHECKOUT_REF }}
       # the MinIO the S3 tests use, run as backend/docker-compose.yaml runs it (services can't take a command)
@@ -179,7 +179,7 @@ jobs:
           yarn test:all --jobs 2 --shard=${{ matrix.shard }}/3 --forbid-only
           --reporter ./tests/ci-reporter.cjs --reporter-option output=test-results/backend.xml
       - if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: backend-tests-${{ matrix.shard }}
           path: backend/test-results/
@@ -211,7 +211,7 @@ jobs:
       MIGRATION_TEST_PORT: "13306"
       CALENDAR_TEST_REDIS_URL: redis://127.0.0.1:16399/0
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ env.CHECKOUT_REF }}
       - uses: ./.github/actions/setup
@@ -237,7 +237,7 @@ jobs:
     env:
       FEDERATION_REDIS_URL: redis://redis:6379
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ env.CHECKOUT_REF }}
       - uses: ./.github/actions/setup
@@ -247,7 +247,7 @@ jobs:
       - working-directory: backend
         run: yarn test:federation --instances 3 --web
       - if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: backend-federation
           path: |
@@ -264,7 +264,7 @@ jobs:
       run:
         working-directory: frontend
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ env.CHECKOUT_REF }}
       - id: setup
@@ -291,7 +291,7 @@ jobs:
     env:
       E2E_REDIS_URL: redis://redis:6379/4
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ env.CHECKOUT_REF }}
       - uses: ./.github/actions/setup
@@ -301,7 +301,7 @@ jobs:
       - working-directory: frontend
         run: yarn test
       - if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: frontend-e2e
           path: frontend/test-results/
@@ -320,7 +320,7 @@ jobs:
     env:
       TEST_SHARD: ${{ matrix.shard }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ env.CHECKOUT_REF }}
       - uses: ./.github/actions/setup
@@ -330,7 +330,7 @@ jobs:
       - working-directory: frontend
         run: yarn test:regression --workers=2 --shard=${{ matrix.shard }}/3
       - if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: frontend-regression-${{ matrix.shard }}
           path: frontend/test-results/
@@ -344,7 +344,7 @@ jobs:
       run:
         working-directory: mobile
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ env.CHECKOUT_REF }}
       - id: setup
@@ -364,7 +364,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ env.CHECKOUT_REF }}
       - uses: ./.github/actions/setup
@@ -383,7 +383,7 @@ jobs:
       run:
         working-directory: website
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ env.CHECKOUT_REF }}
       - id: setup
@@ -406,7 +406,7 @@ jobs:
       run:
         working-directory: electron
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ env.CHECKOUT_REF }}
       - id: setup
@@ -424,10 +424,10 @@ jobs:
     if: needs.plan.outputs.scripts == 'true'
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ env.CHECKOUT_REF }}
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "26"
       - run: sh -n scripts/release.sh && sh -n electron/scripts/release.sh

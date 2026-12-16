@@ -119,7 +119,10 @@ jobs:
     needs: ci
     if: needs.ci.outputs.release == 'true'
     runs-on: ubuntu-24.04
-    container: electronuserland/builder:24-wine-10.26@sha256:f3a8d451994c881d0972e7b1846ee4d4fdc15eb41fc6b1f350b38cbf99ca90fe
+    container:
+      image: electronuserland/builder:24-wine-10.26@sha256:f3a8d451994c881d0972e7b1846ee4d4fdc15eb41fc6b1f350b38cbf99ca90fe
+      # the runner's user, who owns the workspace and $HOME: Wine won't run as root with another user's $HOME
+      options: --user 1001
     environment: signing
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

@@ -8,20 +8,21 @@
 # meta reads what CI knows about the run:
 #
 #   SOURCE_TAG     the tag the run is for (v1.9.11), or empty
+#   SOURCE_VERSION the version Run workflow on main releases (v1.9.11), whose tag CI creates, or empty
 #   SOURCE_BRANCH  the branch it builds otherwise (only develop publishes prereleases)
 #   SOURCE_COMMIT  the commit it builds
 #   BUILD_NUMBER   a number that grows with every run, for a develop build's version
 #
 # and decides, for every target at once (the meta job hands the file to every later job):
 #
-#   RELEASE_KIND          stable (a vX.Y.Z tag) or develop (a prerelease)
-#   RELEASE_VERSION       1.9.11 for a tag; 1.9.12-develop.1413 for develop: the patch after the
+#   RELEASE_KIND          stable (vX.Y.Z) or develop (a prerelease)
+#   RELEASE_VERSION       1.9.11 for a release; 1.9.12-develop.1413 for develop: the patch after the
 #                         highest release tag, the channel, and the build number
 #   RELEASE_CHANNEL       latest (stable) or develop
 #   RELEASE_CHANNEL_NAME  how the build switchers list it: Stable or develop
-#   RELEASE_TAG           the release's tag: the run's own, or v<version> for develop, which CI creates
+#   RELEASE_TAG           the release's tag: the run's own, or v<version>, which CI creates
 #   RELEASE_COMMIT        the commit it builds
-#   RELEASE_PREVIOUS      for a tag, the release tag before it
+#   RELEASE_PREVIOUS      for a release, the release tag before it
 #   DOCKER_TAGS           the image tags to point at this build, comma-separated
 #   REFRACT_*             what a build shows as itself (frontend/vite.config.js)
 #
@@ -33,9 +34,13 @@ fail() {
   exit 1
 }
 
-# release tags without their "v", oldest first (sorted field by field: busybox sort has no -V)
+# release tags without their "v", and the version given, if any, oldest first
+# (sorted field by field: busybox sort has no -V)
 releases() {
-  git tag --list | grep -E '^v?[0-9]+\.[0-9]+\.[0-9]+$' | sed 's/^v//' | sort -t . -k 1,1n -k 2,2n -k 3,3n
+  {
+    git tag --list | grep -E '^v?[0-9]+\.[0-9]+\.[0-9]+$' | sed 's/^v//'
+    [ -z "$1" ] || echo "$1"
+  } | sort -t . -k 1,1n -k 2,2n -k 3,3n
 }
 
 meta() {
@@ -47,22 +52,25 @@ meta() {
   previous=""
   branch=""
 
-  if [ -n "$SOURCE_TAG" ]; then
+  if [ -n "$SOURCE_TAG" ] || [ -n "$SOURCE_VERSION" ]; then
     kind="stable"
-    echo "$SOURCE_TAG" | grep -Eq '^v?[0-9]+\.[0-9]+\.[0-9]+$' ||
-      fail "Tag $SOURCE_TAG is not a release version like v1.9.11: only vX.Y.Z tags release, develop builds are the prereleases."
-    version="${SOURCE_TAG#v}"
-    tag="$SOURCE_TAG"
+    name="${SOURCE_TAG:-$SOURCE_VERSION}"
+    echo "$name" | grep -Eq '^v?[0-9]+\.[0-9]+\.[0-9]+$' ||
+      fail "$name is not a release version like v1.9.11: only vX.Y.Z releases, develop builds are the prereleases."
+    version="${name#v}"
+    tag="${SOURCE_TAG:-v$version}"
 
     git fetch --quiet origin "+refs/heads/main:refs/remotes/origin/main"
     git merge-base --is-ancestor "$SOURCE_COMMIT" origin/main ||
-      fail "Tag $SOURCE_TAG is not on main: merge develop into main, then tag there."
+      fail "$name is not on main: merge develop into main, then release from there."
 
-    # latest and X.Y only ever move forward, and a version is released once (v1.9.11 and 1.9.11 are the same)
-    newest="$(releases | tail -n 1)"
-    [ "$newest" = "$version" ] || fail "Tag $SOURCE_TAG is older than release $newest: a release must be newer than every other."
-    [ "$(releases | grep -cxF "$version")" -eq 1 ] || fail "Version $version is already tagged."
-    before="$(releases | tail -n 2 | head -n 1)"
+    # latest and X.Y only ever move forward, and a version is released once (v1.9.11 and 1.9.11 are the same);
+    # a new version's tag doesn't exist yet, so it's counted with the tags
+    new="${SOURCE_VERSION:+$version}"
+    newest="$(releases "$new" | tail -n 1)"
+    [ "$newest" = "$version" ] || fail "$name is older than release $newest: a release must be newer than every other."
+    [ "$(releases "$new" | grep -cxF "$version")" -eq 1 ] || fail "Version $version is already tagged."
+    before="$(releases "$new" | tail -n 2 | head -n 1)"
     [ "$before" = "$version" ] || previous="$(git tag --list "v$before" "$before" | head -n 1)"
 
     channel="latest"
@@ -70,7 +78,7 @@ meta() {
     docker_tags="${version%.*},latest"
   else
     branch="$SOURCE_BRANCH"
-    [ "$branch" = "develop" ] || fail "Only develop publishes prereleases; tag a commit on main to publish latest."
+    [ "$branch" = "develop" ] || fail "Only develop publishes prereleases; release main with a version to publish latest."
     echo "$BUILD_NUMBER" | grep -Eq '^[0-9]+$' || fail "BUILD_NUMBER must be a whole number, not '$BUILD_NUMBER'."
     kind="develop"
     channel="develop"

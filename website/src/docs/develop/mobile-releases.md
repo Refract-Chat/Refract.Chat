@@ -52,11 +52,11 @@ Develop builds use `chat.refract.app.dev` and `chat.refract.app.dev.Notification
 
 ## Native builds from CI
 
-A release tag's run, once approved, runs `mobile-ship-ios` and `mobile-ship-android` ([releasing](releasing.md)); `meta` refuses a release tag outside `main` before anything is built. iOS queues a production build with automatic TestFlight submission; Android queues a signed production APK for download from its EAS build page. Native builds don't run for develop prereleases, branch pushes or pull requests. Between releases, **Run workflow** on the `mobile native` workflow, on `main`, queues the same builds without submitting (`.github/workflows/mobile-native.yml`).
+A release run, once approved, runs `mobile-ship-ios` and `mobile-ship-android` ([releasing](releasing.md)); `meta` refuses a release outside `main` before anything is built. iOS queues a production build with automatic TestFlight submission; Android queues a signed production APK for download from its EAS build page. Native builds don't run for develop prereleases, branch pushes or pull requests. Between releases, **Run workflow** on the `mobile native` workflow, on `main`, queues the same builds without submitting (`.github/workflows/mobile-native.yml`).
 
 The jobs use `--non-interactive --no-wait`, so a successful job means EAS accepted the build request. Follow the EAS links in the job log for the final build and TestFlight submission results. Retrying a native job creates another build and increments its build number or Android version code. The native app's user-facing version remains the value in `app.json`; the EAS build message identifies the release version.
 
-Configure authentication once before the first release tag:
+Configure authentication once before the first release:
 
 1. Complete a production build for each platform locally so EAS has the Android keystore and the iOS distribution certificate and provisioning profiles, including the notification service extension. The production profile already selects remote credentials.
 2. Run `eas credentials --platform ios`, select `production`, then **App Store Connect: Manage your API Key > Set up your project to use an API Key for EAS Submit**. Sign into Apple during this setup and let EAS store the key. Subsequent CI submissions use that key rather than an interactive Apple login. The production submission profile already contains this app's numeric App Store Connect ID, `6823879190`.
@@ -81,7 +81,7 @@ Release builds take new JavaScript from EAS Update without a reinstall. CI publi
 
 | Channel   | Followed by         | Published by CI's `mobile-eas-update` job                       |
 | --------- | ------------------- | --------------------------------------------------------------- |
-| `latest`  | `production` builds | a release tag `vX.Y.Z`                                          |
+| `latest`  | `production` builds | a release `vX.Y.Z`                                              |
 | `develop` | `preview` builds    | the ready `develop → main` PR, or **Run workflow** on `develop` |
 
 CI publishes only `latest` and `develop`, matching Docker and desktop, and only once the run is approved. Feature pull requests don't publish updates.

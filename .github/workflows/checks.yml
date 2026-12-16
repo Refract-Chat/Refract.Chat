@@ -1,4 +1,4 @@
-# Every check, called by ci.yml (PRs, the merge queue, tags, runs on develop) and branch.yml (pushes).
+# Every check, called by ci.yml (PRs, the merge queue, tags, runs on develop or main) and branch.yml (pushes).
 # Quick runs check what changed; full runs check everything (.github/scripts/plan.sh).
 # The `checks` job at the end is the one status branch protection requires.
 name: checks
@@ -54,9 +54,10 @@ jobs:
           HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
           REPO: ${{ github.repository }}
           DRAFT: ${{ github.event.pull_request.draft }}
+          VERSION: ${{ github.event.inputs.version }}
 
   # A release run's version and channel, decided once for every target (scripts/release.sh meta).
-  # A tag that isn't vX.Y.Z, isn't on main, or isn't newer than every release stops here.
+  # A version that isn't vX.Y.Z, isn't on main, or isn't newer than every release stops here.
   meta:
     needs: plan
     if: needs.plan.outputs.release == 'true'
@@ -71,6 +72,8 @@ jobs:
       - id: meta
         env:
           SOURCE_TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+          # the caller's Run workflow input: the github context is the caller's
+          SOURCE_VERSION: ${{ github.event.inputs.version }}
           SOURCE_BRANCH: ${{ github.head_ref || github.ref_name }}
           SOURCE_COMMIT: ${{ env.CHECKOUT_REF }}
           # above GitLab's last pipeline number, so develop versions keep growing

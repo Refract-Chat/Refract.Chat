@@ -1,4 +1,4 @@
-# Checks for PRs, the merge queue, release tags and runs on develop (website/src/docs/develop/checks.md),
+# Checks for PRs, the merge queue, release tags and Run workflow on develop or main (website/src/docs/develop/checks.md),
 # and for a release run (website/src/docs/develop/releasing.md) the builds, one approval, and publishing.
 # `ci / checks` is the status branch protection requires.
 name: ci
@@ -11,6 +11,11 @@ on:
   push:
     tags: ["v[0-9]+.[0-9]+.[0-9]+"]
   workflow_dispatch:
+    inputs:
+      version:
+        description: "On main: the version to release, like v1.2.0 (github-release tags it). On develop: leave empty for a prerelease."
+        type: string
+        required: false
 
 permissions:
   contents: read
@@ -348,7 +353,7 @@ jobs:
   # check runs before EXPO_TOKEN is present; only eas build gets it.
   mobile-ship-ios:
     needs: [ci, current]
-    if: needs.current.outputs.current == 'true' && github.ref_type == 'tag' && vars.SKIP_IOS_SHIP != 'true'
+    if: needs.current.outputs.current == 'true' && contains(needs.ci.outputs.release-env, 'RELEASE_KIND=stable') && vars.SKIP_IOS_SHIP != 'true'
     continue-on-error: true
     runs-on: ubuntu-24.04
     environment: release
@@ -392,7 +397,7 @@ jobs:
 
   mobile-ship-android:
     needs: [ci, current]
-    if: needs.current.outputs.current == 'true' && github.ref_type == 'tag'
+    if: needs.current.outputs.current == 'true' && contains(needs.ci.outputs.release-env, 'RELEASE_KIND=stable')
     continue-on-error: true
     runs-on: ubuntu-24.04
     environment: release
@@ -428,7 +433,8 @@ jobs:
         run: eas build -p android --profile production --non-interactive --no-wait --message "$RELEASE_VERSION"
 
   # The GitHub release, made as a draft with every file and published last, so nobody sees it half made:
-  # a prerelease for develop (tagged here), the release for a vX.Y.Z tag.
+  # a prerelease for develop, the release for vX.Y.Z. Publishing creates the tag when the run has none
+  # (develop, and Run workflow on main); a tag made by this token starts no run.
   github-release:
     needs: [ci, current, docker-publish, website-publish, sdk-publish, mobile-eas-update]
     runs-on: ubuntu-24.04
@@ -468,15 +474,16 @@ jobs:
           Desktop: the installers below. Mobile: published to the \`latest\` channel; production builds with the same native code pick it up.
 
           SDK: \`npm install @refract-chat/sdk@$RELEASE_VERSION\`"
-            set -- --verify-tag --generate-notes
+            set -- --generate-notes
             if [ -n "$RELEASE_PREVIOUS" ]; then set -- "$@" --notes-start-tag "$RELEASE_PREVIOUS"; fi
             latest=true
           else
             notes="A develop prerelease of \`$RELEASE_COMMIT\`. Server image: \`$IMAGE:develop\` (exactly this build: \`$IMAGE:$RELEASE_VERSION\`). Mobile: published to the \`develop\` channel. SDK: \`npm install @refract-chat/sdk@develop\`"
-            set -- --target "$RELEASE_COMMIT" --prerelease
+            set -- --prerelease
             latest=false
           fi
-          gh release create "$RELEASE_TAG" --draft --title "$RELEASE_VERSION" --notes "$notes" "$@" release-assets/*
+          gh release create "$RELEASE_TAG" --draft --target "$RELEASE_COMMIT" --title "$RELEASE_VERSION" \
+            --notes "$notes" "$@" release-assets/*
           gh release edit "$RELEASE_TAG" --draft=false --latest="$latest"
       # keep the newest 10 develop prereleases; older ones go with their tags
       - if: env.RELEASE_CHANNEL == 'develop'

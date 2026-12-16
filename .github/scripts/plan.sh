@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # What this run checks (.github/workflows/checks.yml), written as step outputs:
 #
-#   full      every check: the merge queue, a ready PR into main, a release tag, a run on develop
-#   release   whether it then builds and publishes: a tag, the ready develop -> main PR, a run on develop
+#   full      every check: the merge queue, a ready PR into main, a release tag, a run on develop or main
+#   release   whether it then builds and publishes: a tag, the ready develop -> main PR, a run on develop,
+#             a run on main with a version
 #   <area>    quick runs only check the areas that changed since the merge base with the target branch
 #             (develop for branch pushes and PRs into develop, main for PRs into main)
 #
 # Inputs are the event's fields, set by the workflow: EVENT, REF_TYPE, REF_NAME, BASE_REF, HEAD_REF,
-# HEAD_REPO, REPO, DRAFT.
+# HEAD_REPO, REPO, DRAFT, VERSION (Run workflow's).
 set -euo pipefail
 
 full=false
@@ -32,8 +33,14 @@ case "$EVENT" in
     full=true
     ;;
   workflow_dispatch)
-    if [ "$REF_NAME" != "develop" ]; then
-      echo "::error::Run this workflow on develop: it publishes a develop prerelease."
+    # main releases the version given; develop, without one, publishes a prerelease
+    if [ "$REF_NAME" = "main" ]; then
+      [ -n "$VERSION" ] || {
+        echo "::error::Give the version to release, like v1.2.0."
+        exit 1
+      }
+    elif [ "$REF_NAME" != "develop" ] || [ -n "$VERSION" ]; then
+      echo "::error::Run this workflow on main with the version to release, or on develop without one for a prerelease."
       exit 1
     fi
     full=true

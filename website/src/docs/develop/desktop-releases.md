@@ -53,13 +53,13 @@ updates; they move to GitHub releases next. Updates are trusted on the feed's SH
 Each run's channel and version come from `scripts/release.sh meta`, the same ones the server image and mobile update
 get ([releasing](../develop/releasing.md)):
 
-| Channel   | Name    | Released by            | Version                         | Installers                                                                    |
-| --------- | ------- | ---------------------- | ------------------------------- | ----------------------------------------------------------------------------- |
-| `latest`  | Stable  | a tag `vX.Y.Z` on main | the tag, `1.9.11`               | `Refract.Chat-1.9.11.AppImage`, `-Setup-1.9.11.exe`, portable                 |
-| `develop` | develop | a develop release run  | `1.9.12-develop.<build number>` | `Refract.Chat-1.9.12-develop.1413.AppImage`, `-Setup-1.9.12-develop.1413.exe` |
-| (none)    |         | a local build          | `1.0.0`, unchanged              | never released                                                                |
+| Channel   | Name    | Released by                | Version                         | Installers                                                                    |
+| --------- | ------- | -------------------------- | ------------------------------- | ----------------------------------------------------------------------------- |
+| `latest`  | Stable  | a `vX.Y.Z` release of main | the version, `1.9.11`           | `Refract.Chat-1.9.11.AppImage`, `-Setup-1.9.11.exe`, portable                 |
+| `develop` | develop | a develop release run      | `1.9.12-develop.<build number>` | `Refract.Chat-1.9.12-develop.1413.AppImage`, `-Setup-1.9.12-develop.1413.exe` |
+| (none)    |         | a local build              | `1.0.0`, unchanged              | never released                                                                |
 
-Only release runs build installers: a ready `develop → main` PR, **Run workflow** on `develop`, or a release tag
+Only release runs build installers: a ready `develop → main` PR, **Run workflow**, or a release tag
 ([releasing](../develop/releasing.md#what-each-run-does)). A develop build is versioned one patch past the highest
 stable tag, with its channel and build number, so each is newer than the last on its channel
 (`scripts/release.sh version`, which leaves `1.0.0` outside CI). Its installers carry the version in their names, so

@@ -97,6 +97,34 @@ for (const [label, tags, tag, commit, message] of [
   });
 }
 
+test("a version released from main is the stable release, tagged by CI, after the newest release", (t) => {
+  const r = repository(t);
+  for (const version of ["v1.10.0", "1.10.0"]) {
+    const { result, values } = r.meta({ SOURCE_VERSION: version, SOURCE_COMMIT: r.main });
+    succeeded(result);
+    assert.equal(values.RELEASE_KIND, "stable");
+    assert.equal(values.RELEASE_VERSION, "1.10.0");
+    assert.equal(values.RELEASE_CHANNEL, "latest");
+    assert.equal(values.RELEASE_TAG, "v1.10.0");
+    assert.equal(values.RELEASE_PREVIOUS, "v1.9.11");
+    assert.equal(values.DOCKER_TAGS, "1.10,latest");
+  }
+});
+
+for (const [label, version, commit, message] of [
+  ["not a release version", "v1.10", "main", /not a release version/],
+  ["not on main", "v1.9.12", "develop", /not on main/],
+  ["older than the newest release", "v1.9.9", "main", /older than release 1\.9\.11/],
+  ["already released", "1.9.11", "main", /already tagged/],
+]) {
+  test(`a version to release that is ${label} is refused`, (t) => {
+    const r = repository(t);
+    const { result } = r.meta({ SOURCE_VERSION: version, SOURCE_COMMIT: r[commit] });
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, message);
+  });
+}
+
 test("a develop build is the next patch's prerelease, numbered by the build, and ignores prerelease tags", (t) => {
   const r = repository(t, ["v1.9.10", "v1.9.11", "v1.9.12-develop.1400"]);
   const { result, values } = r.meta({ SOURCE_BRANCH: "develop", SOURCE_COMMIT: r.develop, BUILD_NUMBER: "1413" });

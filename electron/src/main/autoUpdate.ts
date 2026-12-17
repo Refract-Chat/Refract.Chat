@@ -122,7 +122,6 @@ export function effectiveChannel(choice: ChannelChoice, appVersion: string): str
 export function updaterOptions(appVersion: string, channel: string) {
   const running = versionChannel(appVersion);
   return {
-    // before allowDowngrade, which it would otherwise switch on
     allowPrerelease: channel !== STABLE_CHANNEL,
     allowDowngrade: running !== channel,
     disableDifferentialDownload: running !== STABLE_CHANNEL || channel !== STABLE_CHANNEL,

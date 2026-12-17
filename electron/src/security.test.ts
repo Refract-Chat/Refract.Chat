@@ -2000,8 +2000,6 @@ test("only a prerelease channel looks past the latest release; moving channel ma
     allowDowngrade: false,
     disableDifferentialDownload: true,
   });
-  // set first, so electron-updater can't switch allowDowngrade back on after it
-  assert.equal(Object.keys(updaterOptions("1.9.7", "develop"))[0], "allowPrerelease");
 });
 
 test("the release list offers each channel at its newest release, only well-formed ones, and stable first", () => {

@@ -23,7 +23,6 @@ set_version() {
     echo "No RELEASE_VERSION (not a release run): the version stays as it is."
     return
   fi
-  # electron-builder names the feed after the prerelease's first part: 1.9.12-develop.1413 writes develop.yml
   # npm version rejects anything that isn't semver
   npm version "$RELEASE_VERSION" --no-git-tag-version --allow-same-version
 }
@@ -38,22 +37,24 @@ assets() {
   out="$(cd "$out" && pwd)"
 
   cd release
-  windows_feed="$channel.yml"
-  linux_feed="$channel-linux.yml"
-  [ -f "$windows_feed" ] && [ -f "$linux_feed" ] || fail "No $channel feed was built: did both package jobs run?"
+  # for GitHub, electron-builder writes latest.yml whatever the version; a prerelease is published as <channel>.yml,
+  # the feed electron-updater asks a prerelease for
+  [ -f latest.yml ] && [ -f latest-linux.yml ] || fail "No feed was built: did both package jobs run?"
   # the manifest names downloads by RELEASE_VERSION; both feeds must agree
-  version="$(sed -n 's/^version: *//p' "$linux_feed")"
+  version="$(sed -n 's/^version: *//p' latest-linux.yml)"
   [ -n "$RELEASE_VERSION" ] && [ "$version" = "$RELEASE_VERSION" ] &&
-    [ "$(sed -n 's/^version: *//p' "$windows_feed")" = "$version" ] || fail "Desktop feeds do not match RELEASE_VERSION."
+    [ "$(sed -n 's/^version: *//p' latest.yml)" = "$version" ] || fail "Desktop feeds do not match RELEASE_VERSION."
 
   # signing is enforced by the package jobs; this only catches an AppImage that lost its signature
   for appimage in *.AppImage; do
     [ -f "$appimage.p7s" ] || fail "$appimage has no signature: refusing to release it."
   done
 
-  for file in *.AppImage *.AppImage.p7s *-Setup-*.exe *-Setup-*.exe.blockmap "$windows_feed" "$linux_feed"; do
+  for file in *.AppImage *.AppImage.p7s *-Setup-*.exe *-Setup-*.exe.blockmap; do
     cp "$file" "$out/"
   done
+  cp latest.yml "$out/$channel.yml"
+  cp latest-linux.yml "$out/$channel-linux.yml"
   # only a release has the portable exe, and the Linux installer, which reads the latest release
   if [ "$channel" = "latest" ]; then
     for file in *-Portable-*.exe "$scripts/install-linux.sh"; do

@@ -38,11 +38,11 @@ openssl cms -verify -binary -inform DER -in Refract.Chat-X.AppImage.p7s -content
 
 ## Update feeds
 
-Every build writes the feed next to the installers: `latest.yml` (Windows) and `latest-linux.yml` (Linux), or
-`<channel>.yml` / `<channel>-linux.yml` for a prerelease version like `1.9.12-develop.1413`, whose first prerelease
-part names its channel. `scripts/release.sh assets` checks that both feeds name the run's version and every AppImage
-is signed, and collects the installers, blockmaps, `.p7s` signatures and feeds, and for a release the portable exe
-and `install-linux.sh`. `github-release` attaches them to the release, which is published only once every file is on it.
+Every build writes the feed next to the installers: `latest.yml` (Windows) and `latest-linux.yml` (Linux), whatever
+the version. `scripts/release.sh assets` checks that both feeds name the run's version and every AppImage is signed,
+and collects the installers, blockmaps, `.p7s` signatures and feeds, and for a release the portable exe and
+`install-linux.sh`. A prerelease like `1.9.12-develop.1413` gets its feeds as `<channel>.yml` / `<channel>-linux.yml`,
+named after its first prerelease part, which is the file electron-updater asks a prerelease for. `github-release` attaches them to the release, which is published only once every file is on it.
 
 Installed apps read their feed from this repository's GitHub releases (`publish` in `package.json`): stable from the
 latest release, which GitHub never makes a prerelease, and a prerelease channel from its newest prerelease. Updates

@@ -177,7 +177,8 @@ function desktopRelease(t, channel, version) {
   ]) {
     writeFileSync(join(desktop, "release", name), "artifact");
   }
-  for (const name of [`${channel}.yml`, `${channel}-linux.yml`]) {
+  // electron-builder writes latest.yml for GitHub whatever the version
+  for (const name of ["latest.yml", "latest-linux.yml"]) {
     writeFileSync(join(desktop, "release", name), `version: ${version}\n`);
   }
   const updates = join(root, "eas-update.json");
@@ -213,6 +214,8 @@ for (const [channel, version] of [
       channel === "latest",
     );
     assert.equal(d.files().includes("install-linux.sh"), channel === "latest");
+    assert.ok(d.files().includes(`${channel}.yml`) && d.files().includes(`${channel}-linux.yml`));
+    assert.equal(d.files().includes("latest.yml"), channel === "latest");
     succeeded(d.manifest());
     const entry = JSON.parse(readFileSync(join(d.assets, "release.json"), "utf8"));
     assert.equal(entry.id, channel);

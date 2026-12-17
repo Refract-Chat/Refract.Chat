@@ -4,6 +4,7 @@
   "description": "The EAS CLI the mobile CI jobs run with EXPO_TOKEN: pinned, with its whole dependency tree, by yarn.lock",
   "license": "MIT",
   "dependencies": {
-    "eas-cli": "28.4.1"
+    "eas-cli": "28.4.1",
+    "eas-cli-local-build-plugin": "28.4.1"
   }
 }

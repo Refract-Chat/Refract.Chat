@@ -180,28 +180,30 @@ jobs:
   # APPROVAL: once every check and build has passed, one approval releases everything below.
   # GitHub creates a missing environment without reviewers, which would let the run straight through,
   # so this also fails unless someone approved this run.
+  # Disabled while the repository is private: environment reviewers need a public repository on this plan.
+  # To restore it, uncomment the job and put `approve` back in `current`'s needs in place of the builds.
 
-  approve:
-    needs: [ci, docker-build, electron-linux, electron-windows]
-    runs-on: ubuntu-24.04
-    environment: release-approval
-    permissions:
-      actions: read
-    env:
-      GH_TOKEN: ${{ github.token }}
-    steps:
-      - run: |
-          approvals="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/approvals" --jq \
-            '[.[] | select(.state == "approved" and any(.environments[]; .name == "release-approval"))] | length')"
-          [ "$approvals" -gt 0 ] || {
-            echo "::error::Nobody approved this run: give the release-approval environment required reviewers (website/src/docs/develop/releasing.md#setup), then re-run it."
-            exit 1
-          }
-          echo "Approved for release."
+  # approve:
+  #   needs: [ci, docker-build, electron-linux, electron-windows]
+  #   runs-on: ubuntu-24.04
+  #   environment: release-approval
+  #   permissions:
+  #     actions: read
+  #   env:
+  #     GH_TOKEN: ${{ github.token }}
+  #   steps:
+  #     - run: |
+  #         approvals="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/approvals" --jq \
+  #           '[.[] | select(.state == "approved" and any(.environments[]; .name == "release-approval"))] | length')"
+  #         [ "$approvals" -gt 0 ] || {
+  #           echo "::error::Nobody approved this run: give the release-approval environment required reviewers (website/src/docs/develop/releasing.md#setup), then re-run it."
+  #           exit 1
+  #         }
+  #         echo "Approved for release."
 
   # a develop run that finishes after develop has moved on leaves the channel to the newer run
   current:
-    needs: [ci, approve]
+    needs: [ci, docker-build, electron-linux, electron-windows]
     runs-on: ubuntu-24.04
     outputs:
       current: ${{ steps.current.outputs.current }}

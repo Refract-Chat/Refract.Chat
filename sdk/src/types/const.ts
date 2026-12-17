@@ -672,7 +672,7 @@ export type IClientPreferences = {
   soundboardSort?: "name" | "newest";
   /**
    * Favourite server IDs in display order: the Home page's favourites, which are also the servers
-   * pinned to the top bar, right of the command bar. Retains the legacy key for saved preferences.
+   * pinned to the top bar, right of the command bar.
    */
   pinnedServerIds?: number[];
 

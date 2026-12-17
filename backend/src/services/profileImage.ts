@@ -14,8 +14,7 @@ import { composeTurnedCrop, planTurnedCrop, turnedCropRect } from "./turnedCrop"
 
 /**
  * Picture uploads checked and cleaned here: everything shown on a profile,
- * and a server's own pictures. A server icon used to be stored exactly as it
- * was sent, whatever its bytes were and with a photo's location still in it.
+ * and a server's own pictures.
  */
 export const PROFILE_IMAGE_TYPES: readonly IMediaType[] = [
   MediaType.USER_ICON,
@@ -145,9 +144,7 @@ function encodeStill(image: sharp.Sharp, format: string | undefined): sharp.Shar
  * a GIF or WebP, which applies the EXIF orientation and drops the rest of the
  * metadata - camera details and, from phones, the location a photo was taken
  * - that would otherwise be served to everyone who sees the picture. It also
- * means nothing is stored that has not been decoded in full: an animation
- * that was not cropped used to be kept exactly as it was sent, comments,
- * anything after its last frame and all, and at whatever size it came.
+ * means nothing is stored that has not been decoded in full.
  */
 export default class ProfileImageService {
   static isProfileImageType(mediaType: IMediaType): boolean {

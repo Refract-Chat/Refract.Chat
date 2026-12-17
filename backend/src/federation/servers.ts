@@ -419,7 +419,7 @@ export default class FederationServers {
       const stored = JSON.parse(existing?.config ?? "{}");
       if (stored && typeof stored === "object" && !Array.isArray(stored)) config = stored;
     } catch {
-      // Invalid legacy configuration has no usable settings to keep.
+      // a configuration that isn't JSON has no settings to keep
     }
 
     const changes: ISnapshotChanges = { details: !existing, layout: !existing, permissions: !existing, members: false };

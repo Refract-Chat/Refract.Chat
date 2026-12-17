@@ -99,7 +99,7 @@ test("favourites persist through the preference API and reload", async ({ page }
   await expect(page.locator(".shell-server-card")).toHaveCount(2);
 });
 
-test("legacy saved pins become favourites and search keeps the favourites area first", async ({ page }) => {
+test("saved pins are the favourites, and search keeps the favourites area first", async ({ page }) => {
   await page.addInitScript(() => {
     sessionStorage.setItem("server-favourites-saved", JSON.stringify({ pinnedServerIds: [2] }));
   });

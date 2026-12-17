@@ -285,12 +285,13 @@ jobs:
           .
 
   # @refract-chat/sdk on npm, on the dist-tag named after the channel, through npm's trusted publishing:
-  # npm trusts this workflow by its OIDC token, so there is no npm token, and npm records the provenance.
-  # It ships the SDK build every check ran against, so package scripts are skipped.
+  # npm trusts this workflow in the release environment by its OIDC token, so there is no npm token, and npm
+  # records the provenance. It ships the SDK build every check ran against, so package scripts are skipped.
   sdk-publish:
     needs: [ci, current]
     if: needs.current.outputs.current == 'true'
     runs-on: ubuntu-24.04
+    environment: release
     permissions:
       contents: read
       id-token: write

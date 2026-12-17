@@ -182,7 +182,7 @@ EAS builds, credentials, native builds and over-the-air updates are in [Mobile r
 
 `sdk-publish` publishes `@refract-chat/sdk` to npm at this run's version, on the dist-tag named after its channel: `npm install @refract-chat/sdk` for the newest release, `@refract-chat/sdk@develop` for the newest prerelease, or an exact version to pin one build.
 
-**How it publishes.** Through npm's trusted publishing: npm trusts `ci.yml` in this repository by its OIDC token, so there is no npm token, and npm records the build's provenance. It ships the `sdk-build` artifact every check ran against, with `npm publish --ignore-scripts` (the package's `prepublishOnly` rebuild only guards a publish by hand). The package holds only `dist/`, `src/` (which the source maps point at), `package.json`, `README.md` and `LICENSE`. `sdk/scripts/check-package.mjs` (`yarn --cwd sdk check:package`) refuses anything else, and any name like `.env`, `.npmrc`, a key or a secret; `sdk-build` runs it in every run and `sdk-publish` again before publishing.
+**How it publishes.** Through npm's trusted publishing: npm trusts `ci.yml` in this repository, running in the `release` environment, by its OIDC token, so there is no npm token, and npm records the build's provenance. It ships the `sdk-build` artifact every check ran against, with `npm publish --ignore-scripts` (the package's `prepublishOnly` rebuild only guards a publish by hand). The package holds only `dist/`, `src/` (which the source maps point at), `package.json`, `README.md` and `LICENSE`. `sdk/scripts/check-package.mjs` (`yarn --cwd sdk check:package`) refuses anything else, and any name like `.env`, `.npmrc`, a key or a secret; `sdk-build` runs it in every run and `sdk-publish` again before publishing.
 
 **npm never takes a version twice.** A retried `sdk-publish` whose version is already out succeeds without publishing. A broken version can be deprecated (`npm deprecate`), not replaced: fix it and release again.
 
@@ -229,7 +229,7 @@ After it lands, try the next develop prerelease: set `DOCKER_TAG=develop`, choos
 | `mobile-ship-ios` fails                                                      | It's allowed to fail, so the release goes ahead; re-run it once fixed. Set the `SKIP_IOS_SHIP` variable to `true` to leave it out.                                                             |
 | `current` says develop has moved on                                          | Nothing to do: the newer commit's run publishes the channel.                                                                                                                                   |
 | `sdk-build` or `sdk-publish` refuses to publish a file                       | `check:package` found something outside the published paths, or a name that looks like a secret. Remove it from `sdk/dist` or `sdk/src` (or fix `files` in `sdk/package.json`), then push.     |
-| `sdk-publish` fails with `ENEEDAUTH`, or a 401, 403 or 404 from npm          | npm has no trusted publisher for this workflow, or it doesn't match: check it names this repository and `ci.yml`, with no environment. See [Setup](#setup).                                    |
+| `sdk-publish` fails with `ENEEDAUTH`, or a 401, 403 or 404 from npm          | npm has no trusted publisher for this workflow, or it doesn't match: check it names this repository, `ci.yml` and the `release` environment. See [Setup](#setup).                              |
 | "EXPO_TOKEN is not set", or the desktop build is refused as unsigned         | The secret is missing from its environment (`release` or `signing`). See [Setup](#setup).                                                                                                      |
 | "No `<channel>` feed was built"                                              | Re-run both desktop build jobs, then `github-release`.                                                                                                                                         |
 | `github-release` failed                                                      | Re-run it. If a draft or release is already on the tag, one made by hand included, delete it first: keep a `vX.Y.Z` tag (`gh release delete v1.9.11 --yes`), but delete a develop tag it made. |
@@ -244,9 +244,9 @@ GitHub settings:
 - **Environments:**
   - `release-approval`: required reviewers, the people who may release. No secrets. GitHub creates a missing environment without reviewers, so `approve` also checks that someone approved the run.
   - `signing`: `CS_ENC_KEY`, `CS_KEY_PWD`, for the desktop builds.
-  - `release`: `EXPO_TOKEN`, and `GOOGLE_SERVICES_JSON` (the file's JSON text), for the mobile jobs.
+  - `release`: `EXPO_TOKEN`, and `GOOGLE_SERVICES_JSON` (the file's JSON text), for the mobile jobs. npm trusts only this environment to publish the SDK.
 - **Variables:** `BUILD_NUMBER_OFFSET`, above the last GitLab pipeline number (develop versions must keep growing); `SKIP_IOS_SHIP`, `true` to leave out iOS builds.
-- **npm:** a trusted publisher for `@refract-chat/sdk` on npmjs.com (the package's **Settings → Trusted publishing**): GitHub Actions, owner `Refract-Chat`, repository `Refract.Chat`, workflow `ci.yml`, no environment.
+- **npm:** a trusted publisher for `@refract-chat/sdk` on npmjs.com (the package's **Settings → Trusted publishing**): GitHub Actions, owner `Refract-Chat`, repository `Refract.Chat`, workflow `ci.yml`, environment `release`.
 - **Packages:** make `refract.chat` and `refract.website` public after their first push.
 - **Container cleanup:** the registry has no cleanup policy; old prerelease image tags stay until deleted.
 

@@ -52,8 +52,9 @@
     "npmRebuild": false,
     "publish": [
       {
-        "provider": "generic",
-        "url": "https://install.refract.chat/"
+        "provider": "github",
+        "owner": "Refract-Chat",
+        "repo": "Refract.Chat"
       }
     ],
     "files": [

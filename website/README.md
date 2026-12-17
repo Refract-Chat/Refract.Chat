@@ -20,9 +20,9 @@ The build fails on a dead internal link.
 
 ## Docker
 
-`Dockerfile` builds the site and serves it with nginx on port 8080 (`nginx.conf`). Its build context is the repository root, since the build also reads `../sdk` and `../frontend/public/brand`. Release runs publish it as `ghcr.io/refract-chat/refract.website`, tagged only `latest` (release tags) and `develop` ([releasing](src/docs/develop/releasing.md#channels)).
+`Dockerfile` builds the site and serves it with nginx on port 8080 (`nginx.conf`). Its build context is the repository root, since the build also reads `../sdk` and `../frontend/public/brand`. Release runs publish it as `ghcr.io/refract-chat/refract.website`, tagged like the server image for a release (`latest`, `X.Y`, `X.Y.Z`) and only `develop` for develop ([releasing](src/docs/develop/releasing.md#channels)).
 
-`docker-compose.yaml` is its own stack, separate from the backend and relay. `DOCKER_TAG` in `website/.env` picks the image: `latest` or `develop`, or one build pinned by digest (`latest@sha256:…`, from `docker buildx imagetools inspect`), since there are no version tags.
+`docker-compose.yaml` is its own stack, separate from the backend and relay. `DOCKER_TAG` in `website/.env` picks the image: `latest`, `develop`, or a release such as `1.9.11`.
 
 ```sh
 docker build -f website/Dockerfile -t refract-website .   # from the repository root
@@ -41,9 +41,9 @@ docker compose pull && docker compose up -d
 
 `src/.vitepress/downloads.ts`:
 
-- **Windows and Linux** builds come from the catalog at `https://install.refract.chat/channels.json`, which CI no longer updates: the downloads move to GitHub releases next ([releasing](src/docs/develop/releasing.md)). The bucket's CORS policy allows `https://refract.chat` only, so locally the page shows an error instead. The Linux card leads with the `install-linux.sh` one-liner; the AppImage download is secondary.
-- **Android** is tracked by hand. To publish an APK, upload it to the install bucket (for example `Refract.Chat-v1.12.0.apk`), then replace `latest-android.txt` in the bucket with a single line holding that file name. Upload the APK first so the page never links to a missing file, and give the text file `Cache-Control: no-cache`, like `channels.json`. The page links `https://install.refract.chat/<that name>` and reads the version from the name; a name that isn't a plain `.apk` file name is ignored and the card shows "Unavailable". **iOS** shows "Coming soon" until `IOS_TESTFLIGHT_URL` is set.
-- Anything that loads after the first paint (the catalog, `latest-android.txt`) fills a fixed-height slot, so the page doesn't shift on mobile once it arrives. Keep it that way when adding to the cards.
+- **Windows and Linux** builds come from GitHub's latest release (`/releases/latest` in its API), which is never a prerelease, found by the file names `scripts/release.sh` gives them ([releasing](src/docs/develop/releasing.md)). The Linux card leads with the `install-linux.sh` one-liner, from the same release; the AppImage download is secondary.
+- **Android** is tracked by hand. To publish an APK, upload it to the install bucket (for example `Refract.Chat-v1.12.0.apk`), then replace `latest-android.txt` in the bucket with a single line holding that file name. Upload the APK first so the page never links to a missing file, and give the text file `Cache-Control: no-cache`. The bucket's CORS policy allows `https://refract.chat` only, so locally the card shows "Unavailable". The page links `https://install.refract.chat/<that name>` and reads the version from the name; a name that isn't a plain `.apk` file name is ignored and the card shows "Unavailable". **iOS** shows "Coming soon" until `IOS_TESTFLIGHT_URL` is set.
+- Anything that loads after the first paint (the release, `latest-android.txt`) fills a fixed-height slot, so the page doesn't shift on mobile once it arrives. Keep it that way when adding to the cards.
 
 ## Theme
 

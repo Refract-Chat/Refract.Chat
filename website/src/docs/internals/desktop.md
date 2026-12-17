@@ -43,10 +43,10 @@ Provider sign-in (Google and the other OAuth methods) opens in the system browse
 
 ## Updates
 
-Installed apps update themselves with `electron-updater` from `https://install.refract.chat/` (`build.publish` in `package.json`, `UPDATE_FEED_URL` in `autoUpdate.ts`). They check at start and every four hours, download in the background, and install on quit or from "Restart to update" (title bar, tray, and Settings → Desktop App). The page follows it over the `update:*` IPC channels, wrapped by `frontend/src/hooks/useAppUpdate.ts`.
+Installed apps update themselves with `electron-updater` from this repository's GitHub releases (`build.publish` in `package.json`); stable is the latest release, never a prerelease. They check at start and every four hours, download in the background, and install on quit or from "Restart to update" (title bar, tray, and Settings → Desktop App). The page follows it over the `update:*` IPC channels, wrapped by `frontend/src/hooks/useAppUpdate.ts`.
 
 - Only the NSIS install (Windows) and the AppImage (Linux) update; the portable exe, unpacked builds and dev runs don't. `REFRACT_DISABLE_AUTO_UPDATE=1` turns it off for an install managed some other way.
-- **Settings → Desktop App → Enable Build Selection** switches channel and checks straight away. The choice is kept in `desktop-settings.json` (`buildSelection`, `updateChannel`); until it's made, an install follows its own build's channel. Moving to another channel may install an older version, allowed only until a build of the chosen channel runs (`updaterOptions` in `autoUpdate.ts`).
+- **Settings → Desktop App → Enable Build Selection** switches channel and checks straight away. It offers stable and each channel with a prerelease, from GitHub's list of releases (`RELEASES_URL` in `autoUpdate.ts`). The choice is kept in `desktop-settings.json` (`buildSelection`, `updateChannel`); until it's made, an install follows its own build's channel. Moving to another channel may install an older version, allowed only until a build of the chosen channel runs (`updaterOptions` in `autoUpdate.ts`).
 
 ## Window, tray and startup
 

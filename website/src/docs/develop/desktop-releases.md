@@ -38,15 +38,20 @@ openssl cms -verify -binary -inform DER -in Refract.Chat-X.AppImage.p7s -content
 
 ## Update feeds
 
-Every build writes the feed next to the installers: `latest.yml` (Windows) and `latest-linux.yml` (Linux), or
-`<channel>.yml` / `<channel>-linux.yml` for a prerelease version like `1.9.12-develop.1413`, whose first prerelease
-part names its channel. `scripts/release.sh assets` checks that both feeds name the run's version and every AppImage
-is signed, and collects the installers, blockmaps, `.p7s` signatures and feeds. `github-release` attaches them to the
-release, which is published only once every file is on it.
+Every build writes the feed next to the installers: `latest.yml` (Windows) and `latest-linux.yml` (Linux), whatever
+the version. `scripts/release.sh assets` checks that both feeds name the run's version and every AppImage is signed,
+and collects the installers, blockmaps, `.p7s` signatures and feeds, and for a release the portable exe and
+`install-linux.sh`. A prerelease like `1.9.12-develop.1413` gets its feeds as `<channel>.yml` / `<channel>-linux.yml`,
+named after its first prerelease part, which is the file electron-updater asks a prerelease for. `github-release` attaches them to the release, which is published only once every file is on it.
 
-Installed apps still read their feed from the install bucket (`publish` in `package.json`), which CI no longer
-updates; they move to GitHub releases next. Updates are trusted on the feed's SHA-512 alone:
-`win.verifyUpdateCodeSignature` is off, so Windows doesn't check the installer's publisher either.
+Installed apps read their feed from this repository's GitHub releases (`publish` in `package.json`): stable from the
+latest release, which GitHub never makes a prerelease, and a prerelease channel from its newest prerelease. Updates
+are trusted on the feed's SHA-512 alone: `win.verifyUpdateCodeSignature` is off, so Windows doesn't check the
+installer's publisher either.
+
+Builds from before the move read the old install bucket (`https://install.refract.chat/`), which CI doesn't update.
+They reach GitHub by updating once to a build that reads it: upload that release's installers, blockmaps, `.p7s`
+signatures and feeds to the bucket by hand.
 
 ## Build channels
 
@@ -72,12 +77,12 @@ The release's `release.json` describes its downloads and the mobile runtime vers
 ## Installing on Linux
 
 ```bash
-curl -fsSL https://install.refract.chat/install-linux.sh | sh
+curl -fsSL https://github.com/Refract-Chat/Refract.Chat/releases/latest/download/install-linux.sh | sh
 ```
 
-`scripts/install-linux.sh` (uploaded to the bucket with each release) checks the machine is 64-bit x86 Linux,
-reads `latest-linux.yml`, downloads that AppImage, checks it against the feed's SHA-512, and installs it for the current
-user:
+`scripts/install-linux.sh` (attached to each `vX.Y.Z` release) checks the machine is 64-bit x86 Linux, reads the latest
+release's `latest-linux.yml`, downloads that AppImage, checks it against the feed's SHA-512, and installs it for the
+current user:
 
 - `~/.refract/Refract.Chat.AppImage`, a fixed name with no version in it, so electron-updater replaces that same file on
   update and the launcher keeps working
@@ -85,5 +90,5 @@ user:
 
 Run it again to reinstall; `sh install-linux.sh --uninstall` removes it but keeps settings in `~/.config/@refract-chat/electron`.
 AppImages need FUSE 2 (`libfuse2` / `fuse2` / `fuse-libs`); the script warns when it's missing. It doesn't check the
-`.p7s` signature: it comes from the same bucket as the files, so use the `openssl cms -verify` command above to check a
+`.p7s` signature: it comes from the same release as the files, so use the `openssl cms -verify` command above to check a
 download by hand.

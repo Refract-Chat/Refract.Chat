@@ -1,28 +1,25 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import {
-  CHANNELS,
   IOS_TESTFLIGHT_URL,
   LINUX_INSTALL_COMMAND,
   fetchAndroidRelease,
-  fetchCatalog,
+  fetchLatestRelease,
   type AndroidRelease,
-  type CatalogChannel,
-  type CatalogDownload,
+  type DesktopRelease,
 } from "../../downloads";
 
 type Platform = "windows" | "linux" | "android" | "ios";
 type LoadStatus = "loading" | "ready" | "error";
 
-// Nothing on this page may change height once it has loaded: the catalog and the APK name arrive
+// Nothing on this page may change height once it has loaded: the release and the APK name arrive
 // after the first paint, and anything that grows above the viewer's scroll position pushes the
 // page down. So every part that fills in later has a slot of fixed height (`downloads-primary`,
 // `downloads-secondary`, `downloads-version`) that shows a placeholder until it does.
-const catalogStatus = ref<LoadStatus>("loading");
+const releaseStatus = ref<LoadStatus>("loading");
 const androidStatus = ref<LoadStatus>("loading");
-const channels = ref<CatalogChannel[]>([]);
+const release = ref<DesktopRelease | null>(null);
 const android = ref<AndroidRelease | null>(null);
-const channelId = ref<string>(CHANNELS[0].id);
 const detected = ref<Platform | null>(null);
 const copied = ref(false);
 const controller = new AbortController();
@@ -30,7 +27,7 @@ let copiedTimer: ReturnType<typeof setTimeout> | undefined;
 
 onMounted(() => {
   detected.value = detectPlatform(navigator.userAgent);
-  void loadCatalog();
+  void loadRelease();
   void loadAndroid();
 });
 onBeforeUnmount(() => {
@@ -38,14 +35,12 @@ onBeforeUnmount(() => {
   clearTimeout(copiedTimer);
 });
 
-async function loadCatalog() {
+async function loadRelease() {
   try {
-    channels.value = (await fetchCatalog(controller.signal)).channels;
-    // a release in progress can leave stable missing; show whatever is there
-    if (available.value.length && !channel.value) channelId.value = available.value[0].id;
-    catalogStatus.value = "ready";
+    release.value = await fetchLatestRelease(controller.signal);
+    releaseStatus.value = "ready";
   } catch {
-    if (!controller.signal.aborted) catalogStatus.value = "error";
+    if (!controller.signal.aborted) releaseStatus.value = "error";
   }
 }
 
@@ -66,33 +61,10 @@ function detectPlatform(userAgent: string): Platform | null {
   return null;
 }
 
-/** the channels the catalog actually has, in the page's order */
-const available = computed(() =>
-  CHANNELS.filter((option) => channels.value.some((channel) => channel.id === option.id)),
-);
-const channel = computed(() => channels.value.find((entry) => entry.id === channelId.value));
-
 const published = computed(() => {
-  const at = channel.value?.publishedAt;
+  const at = release.value?.publishedAt;
   return at ? new Date(at).toLocaleDateString(undefined, { dateStyle: "medium" }) : null;
 });
-
-function download(kind: string, downloads?: CatalogDownload[]) {
-  return downloads?.find((entry) => entry.kind === kind);
-}
-
-const installer = computed(() => download("installer", channel.value?.platforms?.windows?.downloads));
-const portable = computed(() => download("portable", channel.value?.platforms?.windows?.downloads));
-const appImage = computed(() => download("appimage", channel.value?.platforms?.linux?.downloads));
-
-/** the channel buttons stay put, and the ones the catalog lacks are disabled once it has loaded */
-function channelDisabled(id: string) {
-  return catalogStatus.value !== "loading" && !available.value.some((option) => option.id === id);
-}
-
-const desktopEmpty = computed(() =>
-  catalogStatus.value === "error" ? "Unavailable" : "Not available on this channel yet",
-);
 
 async function copyCommand() {
   try {
@@ -116,26 +88,12 @@ async function copyCommand() {
     <section class="downloads-group" aria-labelledby="downloads-desktop">
       <div class="downloads-group-head">
         <h2 id="downloads-desktop">Desktop</h2>
-        <div class="downloads-channels" role="radiogroup" aria-label="Release channel">
-          <button
-            v-for="option in CHANNELS"
-            :key="option.id"
-            type="button"
-            role="radio"
-            :aria-checked="channelId === option.id"
-            :class="{ active: channelId === option.id }"
-            :disabled="channelDisabled(option.id)"
-            @click="channelId = option.id">
-            {{ option.label }}
-          </button>
-        </div>
       </div>
       <p class="downloads-version">
-        <template v-if="catalogStatus === 'error'">Couldn't load the latest releases. Try again later.</template>
-        <template v-else-if="channel?.version">
-          Version <strong>{{ channel.version }}</strong>
+        <template v-if="releaseStatus === 'error'">Couldn't load the latest release. Try again later.</template>
+        <template v-else-if="release">
+          Version <strong>{{ release.version }}</strong>
           <template v-if="published"> · published {{ published }}</template>
-          <template v-if="channelId === 'develop'"> · prerelease builds, expect rough edges</template>
         </template>
       </p>
 
@@ -148,12 +106,16 @@ async function copyCommand() {
           <p class="downloads-summary">Desktop app for Windows 10 and 11. The installer keeps itself up to date.</p>
           <div class="downloads-actions">
             <div class="downloads-primary">
-              <a v-if="installer" :href="installer.url" class="downloads-button primary">Download installer</a>
-              <span v-else-if="catalogStatus === 'loading'" class="downloads-skeleton" aria-hidden="true" />
-              <span v-else class="downloads-empty">{{ desktopEmpty }}</span>
+              <a v-if="release?.installer" :href="release.installer" class="downloads-button primary"
+                >Download installer</a
+              >
+              <span v-else-if="releaseStatus === 'loading'" class="downloads-skeleton" aria-hidden="true" />
+              <span v-else class="downloads-empty">Unavailable</span>
             </div>
             <p class="downloads-secondary">
-              <template v-if="portable"> <a :href="portable.url">Portable .exe</a> (no auto-update) </template>
+              <template v-if="release?.portable">
+                <a :href="release.portable">Portable .exe</a> (no auto-update)
+              </template>
             </p>
           </div>
         </article>
@@ -172,13 +134,13 @@ async function copyCommand() {
               <button type="button" aria-live="polite" @click="copyCommand">{{ copied ? "Copied" : "Copy" }}</button>
             </div>
             <p class="downloads-secondary">
-              <template v-if="appImage">
-                <a :href="appImage.url">Download AppImage</a>
-                <template v-if="appImage.signatureUrl">
-                  · <a :href="appImage.signatureUrl">Signature (.p7s)</a>
+              <template v-if="release?.appImage">
+                <a :href="release.appImage">Download AppImage</a>
+                <template v-if="release.appImageSignature">
+                  · <a :href="release.appImageSignature">Signature (.p7s)</a>
                 </template>
               </template>
-              <template v-else-if="catalogStatus === 'loading'">Loading AppImage…</template>
+              <template v-else-if="releaseStatus === 'loading'">Loading AppImage…</template>
             </p>
           </div>
           <p class="downloads-note">
@@ -272,40 +234,6 @@ async function copyCommand() {
   font-size: 1.5rem;
   font-weight: 600;
   line-height: 40px;
-}
-
-.downloads-channels {
-  display: inline-flex;
-  gap: 4px;
-  padding: 4px;
-  border: 1px solid var(--fusion-edge);
-  border-radius: 999px;
-  background: var(--fusion-panel);
-}
-
-.downloads-channels button {
-  padding: 6px 16px;
-  border-radius: 999px;
-  color: var(--vp-c-text-2);
-  font-size: 14px;
-  font-weight: 500;
-  transition:
-    background-color 0.2s,
-    color 0.2s;
-}
-
-.downloads-channels button:hover:not(:disabled) {
-  color: var(--vp-c-text-1);
-}
-
-.downloads-channels button.active {
-  background: var(--vp-c-brand-1);
-  color: var(--button-text);
-}
-
-.downloads-channels button:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
 }
 
 .downloads-version {

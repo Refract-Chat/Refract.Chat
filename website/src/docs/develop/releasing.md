@@ -10,7 +10,7 @@ Refract.Chat ships these, and a release run builds and publishes all of them wit
 
 There are two channels: `develop` for prereleases and `latest` for `vX.Y.Z` releases of `main`. Releases also queue production native mobile builds on EAS: iOS for TestFlight and an Android APK.
 
-Installed desktop apps and the website's downloads still read the old install bucket, which CI no longer updates; they move to GitHub releases next.
+Installed desktop apps, the Linux installer and the website's downloads read the GitHub releases. What they call the latest is GitHub's latest release, which is never a prerelease; only desktop Build Selection reaches the `develop` prereleases.
 
 ## Branch flow
 
@@ -229,7 +229,7 @@ After it lands, try the next develop prerelease: set `DOCKER_TAG=develop`, choos
 | `mobile-ship-ios` fails                                                      | It's allowed to fail, so the release goes ahead; re-run it once fixed. Set the `SKIP_IOS_SHIP` variable to `true` to leave it out.                                                             |
 | `current` says develop has moved on                                          | Nothing to do: the newer commit's run publishes the channel.                                                                                                                                   |
 | `sdk-build` or `sdk-publish` refuses to publish a file                       | `check:package` found something outside the published paths, or a name that looks like a secret. Remove it from `sdk/dist` or `sdk/src` (or fix `files` in `sdk/package.json`), then push.     |
-| `sdk-publish` fails with `ENEEDAUTH`, or a 401, 403 or 404 from npm          | npm has no trusted publisher for this workflow, or it doesn't match: check it names this repository, `ci.yml` and the `release` environment. See [Setup](#setup).                              |
+| `sdk-publish` fails with `ENEEDAUTH`, or a 401, 403 or 404 from npm          | npm has no trusted publisher for this workflow, or it doesn't match: check it names this repository, `ci.yml` and the `release` environment, and allows `npm publish`. See [Setup](#setup).    |
 | "EXPO_TOKEN is not set", or the desktop build is refused as unsigned         | The secret is missing from its environment (`release` or `signing`). See [Setup](#setup).                                                                                                      |
 | "No `<channel>` feed was built"                                              | Re-run both desktop build jobs, then `github-release`.                                                                                                                                         |
 | `github-release` failed                                                      | Re-run it. If a draft or release is already on the tag, one made by hand included, delete it first: keep a `vX.Y.Z` tag (`gh release delete v1.9.11 --yes`), but delete a develop tag it made. |
@@ -246,7 +246,7 @@ GitHub settings:
   - `signing`: `CS_ENC_KEY`, `CS_KEY_PWD`, for the desktop builds.
   - `release`: `EXPO_TOKEN`, and `GOOGLE_SERVICES_JSON` (the file's JSON text), for the mobile jobs. npm trusts only this environment to publish the SDK.
 - **Variables:** `BUILD_NUMBER_OFFSET`, above the last GitLab pipeline number (develop versions must keep growing); `SKIP_IOS_SHIP`, `true` to leave out iOS builds.
-- **npm:** a trusted publisher for `@refract-chat/sdk` on npmjs.com (the package's **Settings → Trusted publishing**): GitHub Actions, owner `Refract-Chat`, repository `Refract.Chat`, workflow `ci.yml`, environment `release`.
+- **npm:** a trusted publisher for `@refract-chat/sdk` on npmjs.com (the package's **Settings → Trusted publishing**): GitHub Actions, owner `Refract-Chat`, repository `Refract.Chat`, workflow `ci.yml`, environment `release`, with **Allow npm publish** ticked.
 - **Packages:** make `refract.chat` and `refract.website` public after their first push.
 - **Container cleanup:** the registry has no cleanup policy; old prerelease image tags stay until deleted.
 

@@ -41,9 +41,9 @@ docker compose pull && docker compose up -d
 
 `src/.vitepress/downloads.ts`:
 
-- **Windows and Linux** builds come from the catalog at `https://install.refract.chat/channels.json`, which CI no longer updates: the downloads move to GitHub releases next ([releasing](src/docs/develop/releasing.md)). The bucket's CORS policy allows `https://refract.chat` only, so locally the page shows an error instead. The Linux card leads with the `install-linux.sh` one-liner; the AppImage download is secondary.
-- **Android** is tracked by hand. To publish an APK, upload it to the install bucket (for example `Refract.Chat-v1.12.0.apk`), then replace `latest-android.txt` in the bucket with a single line holding that file name. Upload the APK first so the page never links to a missing file, and give the text file `Cache-Control: no-cache`, like `channels.json`. The page links `https://install.refract.chat/<that name>` and reads the version from the name; a name that isn't a plain `.apk` file name is ignored and the card shows "Unavailable". **iOS** shows "Coming soon" until `IOS_TESTFLIGHT_URL` is set.
-- Anything that loads after the first paint (the catalog, `latest-android.txt`) fills a fixed-height slot, so the page doesn't shift on mobile once it arrives. Keep it that way when adding to the cards.
+- **Windows and Linux** builds come from GitHub's latest release (`/releases/latest` in its API), which is never a prerelease, found by the file names `scripts/release.sh` gives them ([releasing](src/docs/develop/releasing.md)). The Linux card leads with the `install-linux.sh` one-liner, from the same release; the AppImage download is secondary.
+- **Android** is tracked by hand. To publish an APK, upload it to the install bucket (for example `Refract.Chat-v1.12.0.apk`), then replace `latest-android.txt` in the bucket with a single line holding that file name. Upload the APK first so the page never links to a missing file, and give the text file `Cache-Control: no-cache`. The bucket's CORS policy allows `https://refract.chat` only, so locally the card shows "Unavailable". The page links `https://install.refract.chat/<that name>` and reads the version from the name; a name that isn't a plain `.apk` file name is ignored and the card shows "Unavailable". **iOS** shows "Coming soon" until `IOS_TESTFLIGHT_URL` is set.
+- Anything that loads after the first paint (the release, `latest-android.txt`) fills a fixed-height slot, so the page doesn't shift on mobile once it arrives. Keep it that way when adding to the cards.
 
 ## Theme
 

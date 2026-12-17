@@ -9,7 +9,7 @@ import { InfoHint } from "../ui/info-hint";
 export function BeamSettings() {
   const { preferences, updatePreferences, version } = usePreferences();
   const selected = preferences.beamLocation;
-  const enabled = preferences.beamEnabled ?? preferences.flickEnabled ?? true;
+  const enabled = preferences.beamEnabled ?? true;
   const [countryCode, setCountryCode] = useState(selected?.countryCode ?? "AU");
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<BeamLocation[]>([]);

@@ -49,10 +49,6 @@ latest release, which GitHub never makes a prerelease, and a prerelease channel 
 are trusted on the feed's SHA-512 alone: `win.verifyUpdateCodeSignature` is off, so Windows doesn't check the
 installer's publisher either.
 
-Builds from before the move read the old install bucket (`https://install.refract.chat/`), which CI doesn't update.
-They reach GitHub by updating once to a build that reads it: upload that release's installers, blockmaps, `.p7s`
-signatures and feeds to the bucket by hand.
-
 ## Build channels
 
 Each run's channel and version come from `scripts/release.sh meta`, the same ones the server image and mobile update

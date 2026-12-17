@@ -98,11 +98,6 @@ describe("notification settings", () => {
     assert.equal(isMentionFor(byBoth, ME, server({ suppressEveryone: true, suppressRoles: true })), false);
   });
 
-  it("counts every member of an older message's audience, sent before reasons were kept", () => {
-    const legacy = { mentionUserIds: [ME] };
-    assert.equal(isMentionFor(legacy, ME, server({ suppressEveryone: true, suppressRoles: true })), true);
-  });
-
   it("applies server restrictions before channel preferences", () => {
     assert.equal(effectiveNotificationLevel(undefined, undefined), "all");
     assert.equal(effectiveNotificationLevel(server({ level: "mentions" }), channel()), "mentions");
@@ -134,7 +129,7 @@ describe("notification settings", () => {
   });
 
   it("keeps all mention types quiet under server and channel restrictions", () => {
-    for (const message of [named, byRole, byEveryone, byBoth, { mentionUserIds: [ME] }]) {
+    for (const message of [named, byRole, byEveryone, byBoth]) {
       for (const level of [null, "all", "mentions", "nothing"] as const) {
         assert.equal(
           shouldNotifyForServerMessage(message, ME, server({ muted: true }), channel({ level }), NOW),

@@ -588,7 +588,6 @@ export default class UserController {
         "pushDirectMessages",
         "pushCalls",
         "pushRingAllDevices",
-        "pushDuringDnd",
       ] as const) {
         if (preferences[key] !== undefined && typeof preferences[key] !== "boolean") {
           return sendError(response, "invalid_preferences", "Push notification switches must be true or false.");

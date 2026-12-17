@@ -183,6 +183,7 @@ const rtcRequests: { channelId: number; resolve: (value: any) => void }[] = [];
 const rtcReleaseRequests: number[] = [];
 const message = (id: number, channelId: number, createdBy = 2, mentionUserIds?: number[]) => ({
   mentionUserIds,
+  mentionDirectUserIds: mentionUserIds,
   id,
   channelId,
   createdBy,

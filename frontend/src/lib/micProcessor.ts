@@ -188,7 +188,7 @@ export class MicProcessor implements TrackProcessor<Track.Kind.Audio, AudioProce
     const selected = normalizeVoiceFilter(config.voiceFilter);
     if (selected === "off") this.stopFilter();
     else if (this.filter)
-      this.filter.configure(normalizeVoiceFilterOptions(config.voiceFilterOptions, config.voiceFilter));
+      this.filter.configure(normalizeVoiceFilterOptions(config.voiceFilterOptions));
     else void this.startFilter(this.generation);
   }
 
@@ -308,7 +308,7 @@ export class MicProcessor implements TrackProcessor<Track.Kind.Audio, AudioProce
         this.filter = filter;
         this.referenceDelay = context.createDelay(0.5);
         this.referenceDelay.delayTime.value = filter.latency;
-        filter.configure(normalizeVoiceFilterOptions(this.config.voiceFilterOptions, this.config.voiceFilter));
+        filter.configure(normalizeVoiceFilterOptions(this.config.voiceFilterOptions));
         this.wireFilter();
       } catch (error) {
         if (generation === this.generation && normalizeVoiceFilter(this.config.voiceFilter) !== "off") {

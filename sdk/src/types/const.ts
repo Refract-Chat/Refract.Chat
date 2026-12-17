@@ -638,14 +638,11 @@ export type IClientPreferences = {
   pushEvents?: boolean; // event invitations, and reminders for events accepted; on when absent
   pushRingAllDevices?: boolean; // ring phones even while active on desktop; off when absent
   pushAfterIdleMinutes?: IPushIdleMinutes; // how long every client must be idle first; 5 when absent, 0 always pushes
-  pushDuringDnd?: boolean; // push while Do Not Disturb is set; off when absent
   pushPreview?: IPushPreview; // what a notification shows; "full" when absent
 
   // play GIFs in messages as they arrive. on when absent; off shows a still
   // frame that plays while hovered
   autoplayGifs?: boolean;
-  /** Legacy preference, read when beamEnabled has not been saved yet. */
-  flickEnabled?: boolean;
   /** Show Beam's automatic weather cameos in the member sidebar. */
   beamEnabled?: boolean;
   /** Selected Open-Meteo city; absent means the original Perth default. */

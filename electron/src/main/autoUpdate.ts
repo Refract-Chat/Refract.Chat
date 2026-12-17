@@ -7,15 +7,13 @@ export type AutoUpdateTarget = "nsis" | "appimage";
 
 export const UPDATE_CHECK_INTERVAL_MS = 4 * 60 * 60 * 1000;
 
-/** the update bucket: the `publish` url in package.json, which electron-updater reads from app-update.yml */
-export const UPDATE_FEED_URL = "https://install.refract.chat/";
+/** the releases electron-updater updates from (the `publish` repository in package.json), listed by GitHub's API */
+export const RELEASES_URL = "https://api.github.com/repos/Refract-Chat/Refract.Chat/releases";
 
 /** electron-updater's name for the channel tagged releases are on (latest.yml, latest-linux.yml) */
 export const STABLE_CHANNEL = "latest";
 
 const MAX_ERROR_LENGTH = 300;
-const MAX_CHANNELS = 100;
-const MAX_CHANNEL_NAME_LENGTH = 100;
 // stable ("latest"), or a prerelease channel such as "develop" (scripts/release.sh)
 const CHANNEL_ID = /^[a-z0-9][a-z0-9-]{0,62}$/;
 const VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]{1,48})?$/;
@@ -37,7 +35,7 @@ export interface AppUpdateState {
   status: AppUpdateStatus;
 }
 
-/** a channel the update bucket offers, from its channels.json; mirrored in frontend/src/electron.d.ts */
+/** a channel with a release; mirrored in frontend/src/electron.d.ts */
 export interface UpdateChannel {
   id: string;
   name: string;
@@ -115,41 +113,43 @@ export function effectiveChannel(choice: ChannelChoice, appVersion: string): str
 }
 
 /**
- * How the updater treats a channel. Moving to another channel may mean an
- * older version (develop back to stable), so that is allowed until a build of
- * the chosen channel is running. A branch channel's installers are replaced in
- * place on every build, so the old one's blockmap is gone: those download whole.
+ * How the updater treats a channel. Only a prerelease channel looks past the
+ * latest release. Moving to another channel may mean an older version (develop
+ * back to stable), so that is allowed until a build of the chosen channel is
+ * running. A branch channel's installers are replaced in place on every build,
+ * so the old one's blockmap is gone: those download whole.
  */
 export function updaterOptions(appVersion: string, channel: string) {
   const running = versionChannel(appVersion);
   return {
+    // before allowDowngrade, which it would otherwise switch on
+    allowPrerelease: channel !== STABLE_CHANNEL,
     allowDowngrade: running !== channel,
     disableDifferentialDownload: running !== STABLE_CHANNEL || channel !== STABLE_CHANNEL,
   };
 }
 
 /**
- * The channels in the bucket's channels.json, anything malformed left out;
- * stable is always offered, and first.
+ * The channels in GitHub's list of releases, newest first: each at its newest
+ * release, a prerelease on the channel its version names (1.9.12-develop.1413
+ * is on develop). Anything malformed is left out; stable is always offered, and first.
  */
-export function parseChannelList(value: unknown): UpdateChannel[] {
-  const listed = (value as { channels?: unknown } | null)?.channels;
+export function parseReleaseList(value: unknown): UpdateChannel[] {
   const channels: UpdateChannel[] = [];
-  for (const entry of Array.isArray(listed) ? listed : []) {
-    if (channels.length >= MAX_CHANNELS) break;
-    if (!entry || typeof entry !== "object") continue;
-    const { id, name, version, publishedAt } = entry as Record<string, unknown>;
-    if (!isChannelId(id) || channels.some((channel) => channel.id === id)) continue;
+  for (const release of Array.isArray(value) ? value : []) {
+    if (!release || typeof release !== "object") continue;
+    const { tag_name: tag, prerelease, published_at: publishedAt } = release as Record<string, unknown>;
+    const version = typeof tag === "string" ? tag.replace(/^v/, "") : "";
+    if (!VERSION.test(version)) continue;
+    const id = versionChannel(version);
+    // a release is stable when its version has no prerelease part and GitHub agrees
+    if ((id === STABLE_CHANNEL) === (prerelease === true)) continue;
+    if (channels.some((channel) => channel.id === id)) continue;
     const time = typeof publishedAt === "string" ? Date.parse(publishedAt) : NaN;
     channels.push({
       id,
-      name:
-        typeof name === "string" && name.trim() && name.length <= MAX_CHANNEL_NAME_LENGTH
-          ? name.trim()
-          : id === STABLE_CHANNEL
-            ? "Stable"
-            : id,
-      version: typeof version === "string" && VERSION.test(version) ? version : null,
+      name: id === STABLE_CHANNEL ? "Stable" : id,
+      version,
       publishedAt: Number.isFinite(time) ? time : null,
     });
   }
@@ -211,7 +211,7 @@ const CHANNEL_LIST_TIMEOUT_MS = 10_000;
 export class AutoUpdates {
   private status: AppUpdateStatus = { state: "unsupported" };
   private channel = STABLE_CHANNEL;
-  // the channels last listed by the bucket, which a choice of channel must be one of
+  // the channels last listed, which a choice of channel must be one of
   private listed: UpdateChannel[] | null = null;
 
   constructor(
@@ -264,15 +264,16 @@ export class AutoUpdates {
     electronUpdater.autoUpdater.quitAndInstall(true, true);
   }
 
-  /** the channels the bucket offers, or null when they couldn't be listed */
+  /** the channels with a release, or null when they couldn't be listed */
   async listChannels(): Promise<UpdateChannel[] | null> {
     try {
-      const response = await this.electron.net.fetch(new URL("channels.json", UPDATE_FEED_URL).href, {
+      const response = await this.electron.net.fetch(RELEASES_URL, {
         cache: "no-store",
+        headers: { accept: "application/vnd.github+json" },
         signal: AbortSignal.timeout(CHANNEL_LIST_TIMEOUT_MS),
       });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      this.listed = parseChannelList(await response.json());
+      this.listed = parseReleaseList(await response.json());
     } catch (error) {
       console.warn("[update] could not list the update channels", error);
       return null;
@@ -280,7 +281,7 @@ export class AutoUpdates {
     return this.listed;
   }
 
-  /** whether a channel may be chosen: stable always, others once the bucket has listed them */
+  /** whether a channel may be chosen: stable always, others once they have been listed */
   offers(channel: string) {
     return channel === STABLE_CHANNEL || !!this.listed?.some((listed) => listed.id === channel);
   }

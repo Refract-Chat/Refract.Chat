@@ -119,9 +119,9 @@ import {
   canSwitchChannel,
   effectiveChannel,
   nextUpdateStatus,
-  parseChannelList,
+  parseReleaseList,
+  RELEASES_URL,
   STABLE_CHANNEL,
-  UPDATE_FEED_URL,
   updaterOptions,
   versionChannel,
   type AppUpdateStatus,
@@ -1875,14 +1875,9 @@ test("only an installed NSIS app or a running AppImage updates itself", () => {
   assert.equal(autoUpdateTarget("win32", { REFRACT_DISABLE_AUTO_UPDATE: "1" }, true), null);
 });
 
-test("updates are fetched only over HTTPS", async () => {
+test("updates come from this repository's GitHub releases", async () => {
   const pkg = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
-  const feeds: { provider: string; url: string }[] = pkg.build.publish;
-  assert.ok(feeds.length > 0);
-  for (const feed of feeds) {
-    assert.equal(feed.provider, "generic");
-    assert.equal(new URL(feed.url).protocol, "https:");
-  }
+  assert.deepEqual(pkg.build.publish, [{ provider: "github", owner: "Refract-Chat", repo: "Refract.Chat" }]);
 });
 
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
@@ -1944,17 +1939,18 @@ test("the app's icons have a transparent background", async () => {
   }
 });
 
-test("the Linux installer downloads from the update feed", async () => {
+test("the Linux installer downloads the latest release of the repository the app updates from", async () => {
   const pkg = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
+  const { owner, repo } = pkg.build.publish[0];
   const script = await readFile(new URL("../scripts/install-linux.sh", import.meta.url), "utf8");
   const feedUrl = script.match(/^FEED_URL="\$\{REFRACT_UPDATE_URL:-(.+)\}"$/m)?.[1];
-  assert.equal(feedUrl?.replace(/\/$/, ""), pkg.build.publish[0].url.replace(/\/$/, ""));
+  assert.equal(feedUrl, `https://github.com/${owner}/${repo}/releases/latest/download`);
 });
 
-test("the channel list is read from the update feed the app is built with", async () => {
+test("the channel list is read from the repository the app updates from", async () => {
   const pkg = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
-  assert.equal(UPDATE_FEED_URL, pkg.build.publish[0].url);
-  assert.ok(UPDATE_FEED_URL.endsWith("/"), "channels.json must resolve inside the feed");
+  const { owner, repo } = pkg.build.publish[0];
+  assert.equal(RELEASES_URL, `https://api.github.com/repos/${owner}/${repo}/releases`);
 });
 
 test("a build's channel is its version's prerelease, and stable without one", () => {
@@ -1981,50 +1977,56 @@ test("build selection follows the chosen channel, stable when off, and the build
   assert.equal(effectiveChannel({ buildSelection: true, updateChannel: null }, develop), "develop");
 });
 
-test("moving channel may go back a version, and branch channels download whole", () => {
+test("only a prerelease channel looks past the latest release; moving channel may go back a version", () => {
   assert.deepEqual(updaterOptions("1.9.7", STABLE_CHANNEL), {
+    allowPrerelease: false,
     allowDowngrade: false,
     disableDifferentialDownload: false,
   });
-  assert.deepEqual(updaterOptions("1.9.7", "develop"), { allowDowngrade: true, disableDifferentialDownload: true });
+  assert.deepEqual(updaterOptions("1.9.7", "develop"), {
+    allowPrerelease: true,
+    allowDowngrade: true,
+    disableDifferentialDownload: true,
+  });
   // develop's 1.9.8-develop.412 back to stable's 1.9.7
   assert.deepEqual(updaterOptions("1.9.8-develop.412", STABLE_CHANNEL), {
+    allowPrerelease: false,
     allowDowngrade: true,
     disableDifferentialDownload: true,
   });
   // once a build of the chosen channel runs, it only moves forward
   assert.deepEqual(updaterOptions("1.9.8-develop.412", "develop"), {
+    allowPrerelease: true,
     allowDowngrade: false,
     disableDifferentialDownload: true,
   });
+  // set first, so electron-updater can't switch allowDowngrade back on after it
+  assert.equal(Object.keys(updaterOptions("1.9.7", "develop"))[0], "allowPrerelease");
 });
 
-test("the bucket's channel list keeps only well-formed channels, and always offers stable first", () => {
+test("the release list offers each channel at its newest release, only well-formed ones, and stable first", () => {
   const stable = { id: STABLE_CHANNEL, name: "Stable", version: null, publishedAt: null };
-  for (const value of [null, "channels", [], {}, { channels: "develop" }, { channels: [null, 3, "develop"] }]) {
-    assert.deepEqual(parseChannelList(value), [stable], JSON.stringify(value));
+  for (const value of [null, "releases", {}, [], [null, 3, "v1.9.7"]]) {
+    assert.deepEqual(parseReleaseList(value), [stable], JSON.stringify(value));
   }
   assert.deepEqual(
-    parseChannelList({
-      channels: [
-        { id: "develop", name: "Develop", version: "1.9.8-develop.412", publishedAt: "2026-10-11T02:00:00Z" },
-        { id: STABLE_CHANNEL, name: "Stable", version: "1.9.7", publishedAt: "2026-10-01T00:00:00Z" },
-        { id: "develop", name: "A second develop" },
-        { id: "../latest", name: "Escape" },
-        { id: "Main", name: "Uppercase" },
-        { id: "main", name: "x".repeat(101), version: "1.9.8; rm -rf", publishedAt: "yesterday" },
-        { id: "celbugfix", name: "CelBugFix", version: "1.9.8-celbugfix.3" },
-      ],
-    }),
+    parseReleaseList([
+      { tag_name: "v1.9.8-develop.412", prerelease: true, published_at: "2026-10-11T02:00:00Z" },
+      { tag_name: "v1.9.8-develop.411", prerelease: true, published_at: "2026-10-10T02:00:00Z" },
+      // a version and a prerelease flag that disagree
+      { tag_name: "v1.9.8", prerelease: true },
+      { tag_name: "v1.9.8-main.3", prerelease: false },
+      { tag_name: "v1.9.8; rm -rf", prerelease: false },
+      { tag_name: "v1.9.7", prerelease: false, published_at: "2026-10-01T00:00:00Z" },
+      { tag_name: "v1.9.6", prerelease: false, published_at: "2026-09-01T00:00:00Z" },
+      { tag_name: "1.9.8-celbugfix.3", prerelease: true, published_at: "yesterday" },
+    ]),
     [
       { id: STABLE_CHANNEL, name: "Stable", version: "1.9.7", publishedAt: Date.parse("2026-10-01T00:00:00Z") },
-      { id: "develop", name: "Develop", version: "1.9.8-develop.412", publishedAt: Date.parse("2026-10-11T02:00:00Z") },
-      { id: "main", name: "main", version: null, publishedAt: null },
-      { id: "celbugfix", name: "CelBugFix", version: "1.9.8-celbugfix.3", publishedAt: null },
+      { id: "develop", name: "develop", version: "1.9.8-develop.412", publishedAt: Date.parse("2026-10-11T02:00:00Z") },
+      { id: "celbugfix", name: "celbugfix", version: "1.9.8-celbugfix.3", publishedAt: null },
     ],
   );
-  const many = { channels: Array.from({ length: 150 }, (_, i) => ({ id: `c${i}`, name: `C${i}` })) };
-  assert.equal(parseChannelList(many).length, 101);
 });
 
 test("a channel is switched only at rest, and switching sets aside an update waiting for restart", () => {

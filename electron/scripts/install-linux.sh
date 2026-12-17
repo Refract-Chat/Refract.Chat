@@ -1,7 +1,7 @@
 #!/bin/sh
 # Installs (or updates) the Refract.Chat desktop app for the current user:
 #
-#   curl -fsSL https://install.refract.chat/install-linux.sh | sh
+#   curl -fsSL https://github.com/Refract-Chat/Refract.Chat/releases/latest/download/install-linux.sh | sh
 #
 # The AppImage goes to ~/.refract/Refract.Chat.AppImage and a launcher to
 # ~/.local/share/applications. The name has no version in it on purpose: the
@@ -10,8 +10,8 @@
 # Run again to reinstall; pass --uninstall to remove it.
 set -eu
 
-# must match build.publish in electron/package.json
-FEED_URL="${REFRACT_UPDATE_URL:-https://install.refract.chat}"
+# the latest release of the repository in build.publish in electron/package.json
+FEED_URL="${REFRACT_UPDATE_URL:-https://github.com/Refract-Chat/Refract.Chat/releases/latest/download}"
 INSTALL_DIR="$HOME/.refract"
 APPIMAGE="$INSTALL_DIR/Refract.Chat.AppImage"
 DESKTOP_FILE="${XDG_DATA_HOME:-$HOME/.local/share}/applications/refract-chat.desktop"

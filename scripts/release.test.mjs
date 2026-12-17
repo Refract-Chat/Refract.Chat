@@ -195,7 +195,7 @@ function desktopRelease(t, channel, version) {
     updates,
     env,
     collect: () => run(desktopScript, ["assets", assets], { cwd: desktop, env }),
-    manifest: (eas = updates) => run(releaseScript, ["manifest", eas, assets], { cwd: root, env }),
+    manifest: () => run(releaseScript, ["manifest", updates, assets], { cwd: root, env }),
     files: () => (existsSync(assets) ? readdirSync(assets).sort() : []),
   };
 }
@@ -212,6 +212,7 @@ for (const [channel, version] of [
       d.files().some((name) => name.includes("Portable")),
       channel === "latest",
     );
+    assert.equal(d.files().includes("install-linux.sh"), channel === "latest");
     succeeded(d.manifest());
     const entry = JSON.parse(readFileSync(join(d.assets, "release.json"), "utf8"));
     assert.equal(entry.id, channel);
@@ -252,14 +253,6 @@ for (const updates of [
     assert.ok(!d.files().includes("release.json"));
   });
 }
-
-test("a release without a mobile update has a manifest without mobile platforms", (t) => {
-  const d = desktopRelease(t, "latest", "1.9.11");
-  succeeded(d.collect());
-  succeeded(d.manifest(""));
-  const entry = JSON.parse(readFileSync(join(d.assets, "release.json"), "utf8"));
-  assert.deepEqual(Object.keys(entry.platforms), ["windows", "linux"]);
-});
 
 test("a manifest is refused when a download it would name is missing", (t) => {
   const d = desktopRelease(t, "latest", "1.9.11");

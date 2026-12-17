@@ -33,6 +33,7 @@ assets() {
   [ -n "$out" ] || fail "Usage: $0 assets <dir>"
   channel="$RELEASE_CHANNEL"
   [ -n "$channel" ] || fail "No RELEASE_CHANNEL: only release runs publish."
+  scripts="$(cd "$(dirname "$0")" && pwd)"
   mkdir -p "$out"
   out="$(cd "$out" && pwd)"
 
@@ -53,9 +54,9 @@ assets() {
   for file in *.AppImage *.AppImage.p7s *-Setup-*.exe *-Setup-*.exe.blockmap "$windows_feed" "$linux_feed"; do
     cp "$file" "$out/"
   done
-  # only a release has the portable exe
+  # only a release has the portable exe, and the Linux installer, which reads the latest release
   if [ "$channel" = "latest" ]; then
-    for file in *-Portable-*.exe; do
+    for file in *-Portable-*.exe "$scripts/install-linux.sh"; do
       cp "$file" "$out/"
     done
   fi

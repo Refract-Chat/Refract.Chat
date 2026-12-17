@@ -20,9 +20,9 @@ The build fails on a dead internal link.
 
 ## Docker
 
-`Dockerfile` builds the site and serves it with nginx on port 8080 (`nginx.conf`). Its build context is the repository root, since the build also reads `../sdk` and `../frontend/public/brand`. Release runs publish it as `ghcr.io/refract-chat/refract.website`, tagged only `latest` (release tags) and `develop` ([releasing](src/docs/develop/releasing.md#channels)).
+`Dockerfile` builds the site and serves it with nginx on port 8080 (`nginx.conf`). Its build context is the repository root, since the build also reads `../sdk` and `../frontend/public/brand`. Release runs publish it as `ghcr.io/refract-chat/refract.website`, tagged like the server image for a release (`latest`, `X.Y`, `X.Y.Z`) and only `develop` for develop ([releasing](src/docs/develop/releasing.md#channels)).
 
-`docker-compose.yaml` is its own stack, separate from the backend and relay. `DOCKER_TAG` in `website/.env` picks the image: `latest` or `develop`, or one build pinned by digest (`latest@sha256:…`, from `docker buildx imagetools inspect`), since there are no version tags.
+`docker-compose.yaml` is its own stack, separate from the backend and relay. `DOCKER_TAG` in `website/.env` picks the image: `latest`, `develop`, or a release such as `1.9.11`.
 
 ```sh
 docker build -f website/Dockerfile -t refract-website .   # from the repository root

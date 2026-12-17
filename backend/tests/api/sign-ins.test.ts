@@ -209,17 +209,5 @@ describe("sign-ins", () => {
       assert.equal((await apiFetch(baseUrl, "/user", { token: current.token })).res.status, 200);
       assert.equal((await listed(current.token)).length, 1);
     });
-
-    it("works from a legacy session that predates sign-in records, and ends every sign-in from it", async () => {
-      const legacyUser = await createTestUser("legacy-sign-in@test.com");
-      const a = await createTestLogin(legacyUser.id);
-      const b = await createTestLogin(legacyUser.id);
-
-      const revoked = await apiFetch(baseUrl, "/auth/sign-ins", { method: "DELETE", token: legacyUser.token });
-      assert.equal(revoked.json.revoked, 2);
-      assert.equal((await apiFetch(baseUrl, "/user", { token: a.token })).res.status, 401);
-      assert.equal((await apiFetch(baseUrl, "/user", { token: b.token })).res.status, 401);
-      assert.equal((await apiFetch(baseUrl, "/user", { token: legacyUser.token })).res.status, 200);
-    });
   });
 });

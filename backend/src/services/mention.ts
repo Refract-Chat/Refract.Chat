@@ -125,7 +125,6 @@ export default class MentionService {
     }
     return {
       mentionUserIds: audience.userIds,
-      // [] rather than null, so these read as recorded rather than as an older message
       mentionDirectUserIds: audience.directUserIds,
       mentionRoleUserIds: audience.roleUserIds,
       mentionEveryone: audience.everyone,
@@ -161,15 +160,14 @@ export default class MentionService {
    */
   static mentionBucketAttributes(userId: number): [ReturnType<typeof literal>, keyof IMentionBuckets][] {
     const inAudience = this.jsonIncludes("`Message`.`mentionUserIds`", userId);
-    const legacy = this.isJsonNull("`Message`.`mentionDirectUserIds`");
     const direct = this.jsonIncludes("`Message`.`mentionDirectUserIds`", userId);
     const role = this.jsonIncludes("`Message`.`mentionRoleUserIds`", userId);
     const everyone = "(COALESCE(`Message`.`mentionEveryone`, 0) = 1)";
-    const indirect = `${inAudience} AND NOT ${legacy} AND NOT ${direct}`;
+    const indirect = `${inAudience} AND NOT ${direct}`;
 
     const sum = (condition: string) => literal(`SUM(CASE WHEN ${condition} THEN 1 ELSE 0 END)`);
     return [
-      [sum(`${inAudience} AND (${legacy} OR ${direct})`), "direct"],
+      [sum(`${inAudience} AND ${direct}`), "direct"],
       [sum(`${indirect} AND ${role} AND NOT ${everyone}`), "roleOnly"],
       [sum(`${indirect} AND NOT ${role} AND ${everyone}`), "everyoneOnly"],
       [sum(`${indirect} AND ${role} AND ${everyone}`), "roleAndEveryone"],

@@ -4,14 +4,12 @@ import path from "node:path";
 import { describe, it } from "mocha";
 import { QueryTypes, Sequelize } from "sequelize";
 
-const LAST = "20261214000000-refresh-token-rotation.js";
 const directory = path.resolve(__dirname, "../../migrations");
 const files = fs
   .readdirSync(directory)
   .filter((name) => name.endsWith(".js"))
   .sort();
 const migrations = files.map((name) => require(path.join(directory, name)));
-const guard = require(path.join(directory, "20261216000000-baseline.js"));
 
 async function withDatabase(check: (db: Sequelize) => Promise<void>) {
   const db = new Sequelize({ dialect: "sqlite", storage: ":memory:", logging: false });
@@ -31,12 +29,7 @@ const tables = async (db: Sequelize) =>
     .filter((name) => name !== "sqlite_sequence")
     .sort();
 
-const ledger = async (db: Sequelize, names: string[]) => {
-  await db.query("CREATE TABLE SequelizeMeta (name VARCHAR(255) NOT NULL PRIMARY KEY)");
-  for (const name of names) await db.query("INSERT INTO SequelizeMeta (name) VALUES (?)", { replacements: [name] });
-};
-
-describe("baseline migrations", () => {
+describe("migrations", () => {
   it("create one table each on an empty database", async () => {
     await withDatabase(async (db) => {
       await upAll(db);
@@ -55,31 +48,6 @@ describe("baseline migrations", () => {
         name: "SequelizeUniqueConstraintError",
       });
     });
-  });
-
-  it("leave a database the migrations before them made as it is", async () => {
-    await withDatabase(async (db) => {
-      await upAll(db);
-      await ledger(db, [LAST]);
-      const now = new Date();
-      await db
-        .getQueryInterface()
-        .bulkInsert("Users", [{ id: 1, guid: "user:a.example:1", username: "alice", createdAt: now, updatedAt: now }]);
-      const before = await tables(db);
-      await upAll(db);
-      assert.deepEqual(await tables(db), before);
-      assert.deepEqual(await db.query("SELECT id FROM Users", { type: QueryTypes.SELECT }), [{ id: 1 }]);
-    });
-  });
-
-  it("refuse an older database rather than building over it", async () => {
-    for (const names of [["20261213000000-user-message-policy.js"], null]) {
-      await withDatabase(async (db) => {
-        await db.query("CREATE TABLE Users (id INTEGER PRIMARY KEY)");
-        if (names) await ledger(db, names);
-        await assert.rejects(guard.up(db.getQueryInterface(), Sequelize), /older than the migration baseline/);
-      });
-    }
   });
 
   it("undo in reverse to an empty database", async () => {

@@ -1137,7 +1137,9 @@ describe("unread store", () => {
   it("counts a new message in a channel not opened yet, and its mention, but not from someone muted", async () => {
     await peersLoaded([{ peerId: 3, isMuted: true }]);
     events[SocketEventType.CHANNEL_MESSAGE_ADDED]({ message: message(1, 10) });
-    events[SocketEventType.CHANNEL_MESSAGE_ADDED]({ message: message(2, 10, { mentionUserIds: [1], mentionDirectUserIds: [1] }) });
+    events[SocketEventType.CHANNEL_MESSAGE_ADDED]({
+      message: message(2, 10, { mentionUserIds: [1], mentionDirectUserIds: [1] }),
+    });
     events[SocketEventType.CHANNEL_MESSAGE_ADDED]({ message: message(3, 10, { createdBy: 3 }) });
     // the open channel's badge is the read position's to keep
     selectionStore.setChannel(11);

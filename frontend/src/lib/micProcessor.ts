@@ -187,8 +187,7 @@ export class MicProcessor implements TrackProcessor<Track.Kind.Audio, AudioProce
     else if (!config.denoise && this.denoiser) this.stopDenoiser();
     const selected = normalizeVoiceFilter(config.voiceFilter);
     if (selected === "off") this.stopFilter();
-    else if (this.filter)
-      this.filter.configure(normalizeVoiceFilterOptions(config.voiceFilterOptions));
+    else if (this.filter) this.filter.configure(normalizeVoiceFilterOptions(config.voiceFilterOptions));
     else void this.startFilter(this.generation);
   }
 

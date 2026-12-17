@@ -1,15 +1,10 @@
-# Production native builds of main on EAS, without submitting them (website/src/docs/develop/mobile-releases.md).
-# Releases queue their own (ci.yml); this is for a native change on main between releases.
+# A production iOS build of main on EAS, without submitting it (website/src/docs/develop/mobile-releases.md).
+# Releases queue their own (ci.yml); this is for a native change on main between releases. Android APKs come
+# with every release and develop prerelease.
 name: mobile native
 
 on:
   workflow_dispatch:
-    inputs:
-      platform:
-        description: Which apps to build
-        type: choice
-        options: [both, android, ios]
-        default: both
 
 permissions:
   contents: read
@@ -34,35 +29,9 @@ jobs:
           path: sdk/dist/
           retention-days: 1
 
-  android:
-    needs: sdk-build
-    if: inputs.platform != 'ios'
-    runs-on: ubuntu-24.04
-    environment: release
-    concurrency:
-      group: mobile-native-android
-      cancel-in-progress: false
-    env:
-      APP_VARIANT: production
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: ./.github/actions/setup
-        with:
-          packages: mobile
-      - uses: ./.github/actions/eas
-        with:
-          google-services: ${{ secrets.GOOGLE_SERVICES_JSON }}
-      - working-directory: mobile
-        run: node scripts/check-fingerprint.mjs android production
-      # EXPO_TOKEN only for eas itself, never while dependencies install
-      - working-directory: mobile
-        env:
-          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-        run: eas build -p android --profile production --non-interactive --no-wait --message "main ${GITHUB_SHA::8}"
-
   ios:
     needs: sdk-build
-    if: inputs.platform != 'android' && vars.SKIP_IOS_SHIP != 'true'
+    if: vars.SKIP_IOS_SHIP != 'true'
     runs-on: ubuntu-24.04
     environment: release
     concurrency:

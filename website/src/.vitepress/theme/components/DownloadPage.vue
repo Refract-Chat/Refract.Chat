@@ -1,25 +1,16 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
-import {
-  IOS_TESTFLIGHT_URL,
-  LINUX_INSTALL_COMMAND,
-  fetchAndroidRelease,
-  fetchLatestRelease,
-  type AndroidRelease,
-  type DesktopRelease,
-} from "../../downloads";
+import { IOS_TESTFLIGHT_URL, LINUX_INSTALL_COMMAND, fetchLatestRelease, type Release } from "../../downloads";
 
 type Platform = "windows" | "linux" | "android" | "ios";
 type LoadStatus = "loading" | "ready" | "error";
 
-// Nothing on this page may change height once it has loaded: the release and the APK name arrive
-// after the first paint, and anything that grows above the viewer's scroll position pushes the
-// page down. So every part that fills in later has a slot of fixed height (`downloads-primary`,
-// `downloads-secondary`, `downloads-version`) that shows a placeholder until it does.
+// Nothing on this page may change height once it has loaded: the release arrives after the first
+// paint, and anything that grows above the viewer's scroll position pushes the page down. So every
+// part that fills in later has a slot of fixed height (`downloads-primary`, `downloads-secondary`,
+// `downloads-version`) that shows a placeholder until it does.
 const releaseStatus = ref<LoadStatus>("loading");
-const androidStatus = ref<LoadStatus>("loading");
-const release = ref<DesktopRelease | null>(null);
-const android = ref<AndroidRelease | null>(null);
+const release = ref<Release | null>(null);
 const detected = ref<Platform | null>(null);
 const copied = ref(false);
 const controller = new AbortController();
@@ -28,7 +19,6 @@ let copiedTimer: ReturnType<typeof setTimeout> | undefined;
 onMounted(() => {
   detected.value = detectPlatform(navigator.userAgent);
   void loadRelease();
-  void loadAndroid();
 });
 onBeforeUnmount(() => {
   controller.abort();
@@ -41,15 +31,6 @@ async function loadRelease() {
     releaseStatus.value = "ready";
   } catch {
     if (!controller.signal.aborted) releaseStatus.value = "error";
-  }
-}
-
-async function loadAndroid() {
-  try {
-    android.value = await fetchAndroidRelease(controller.signal);
-    androidStatus.value = "ready";
-  } catch {
-    if (!controller.signal.aborted) androidStatus.value = "error";
   }
 }
 
@@ -164,12 +145,12 @@ async function copyCommand() {
           <p class="downloads-summary">The mobile app for Android, as an APK.</p>
           <div class="downloads-actions">
             <div class="downloads-primary">
-              <a v-if="android" :href="android.url" class="downloads-button primary">Download APK</a>
-              <span v-else-if="androidStatus === 'loading'" class="downloads-skeleton" aria-hidden="true" />
+              <a v-if="release?.apk" :href="release.apk" class="downloads-button primary">Download APK</a>
+              <span v-else-if="releaseStatus === 'loading'" class="downloads-skeleton" aria-hidden="true" />
               <span v-else class="downloads-empty">Unavailable</span>
             </div>
             <p class="downloads-secondary">
-              <template v-if="android?.version">Version {{ android.version }}</template>
+              <template v-if="release?.apk">Version {{ release.version }}</template>
             </p>
           </div>
           <p class="downloads-note">Your browser may ask to allow installing apps from this source.</p>

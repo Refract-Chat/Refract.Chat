@@ -99,7 +99,7 @@ Nothing outside CI runs it, so a local `yarn build:*` or `docker build` stays `1
 | `latest`  | Stable    | a `vX.Y.Z` release of `main`              | `latest`, `1.9`, `1.9.11` | `latest.yml`  | `latest`             | `latest`           | the release  |
 | `develop` | develop   | the ready release PR, or **Run workflow** | `develop`                 | `develop.yml` | `develop`            | `develop`          | a prerelease |
 
-Every server image also keeps its exact version as a tag (`1.9.12-develop.1413`), for pinning one build. The website image (`ghcr.io/refract-chat/refract.website`, deployed from `website/docker-compose.yaml`) has only `latest` and `develop`: `website-publish` builds it straight to its channel once the run is approved.
+Every server image also keeps its exact version as a tag (`1.9.12-develop.1413`), for pinning one build. The website image (`ghcr.io/refract-chat/refract.website`, deployed from `website/docker-compose.yaml`) is built by `website-publish` once the run is approved: a release gets the server image's tags (`latest`, `1.9`, `1.9.11`), and develop only `develop`.
 
 Develop prereleases are tagged `v1.9.12-develop.1413` by `github-release`, which also tags a release from **Run workflow**; only the newest 10 prereleases are kept, and older ones are deleted with their tags. Release tags stay.
 

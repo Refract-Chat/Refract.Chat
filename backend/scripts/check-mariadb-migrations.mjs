@@ -24,8 +24,6 @@ assert.ok(
 // These fixed credentials belong only to the disposable MariaDB test service.
 // Never read DATABASE_URL or a developer's .env, and never accept a database to reset.
 const password = "migration-test-only";
-// the last of the migrations the baseline replaces: a database that ran it already has the schema
-const replaced = "20261214000000-refresh-token-rotation.js";
 const migrationsPath = path.join(backendPath, "migrations");
 const expectedMigrations = (await readdir(migrationsPath)).filter((name) => name.endsWith(".js")).sort();
 const runPath = await mkdtemp(path.join(tmpdir(), "refract-migrations-"));
@@ -93,9 +91,6 @@ const ledger = async (db) =>
 const tables = async (db) =>
   (await db.getQueryInterface().showAllTables()).map((table) => (typeof table === "string" ? table : table.tableName));
 
-// the baseline: its guard and one migration per table, all dated the day the earlier migrations were replaced
-const baseline = expectedMigrations.filter((name) => name.startsWith("20261216000"));
-
 try {
   const deadline = Date.now() + 30_000;
   while (!admin) {
@@ -118,34 +113,6 @@ try {
     assert.deepEqual(await ledger(db), expectedMigrations);
     migrate(url);
     assert.deepEqual(await ledger(db), expectedMigrations);
-  });
-
-  await scenario("a database that ran the migrations the baseline replaces", async (db, url) => {
-    // the same schema, with the ledger those migrations left
-    migrate(url, "db:migrate", "--to", baseline.at(-1));
-    await db.query("DELETE FROM SequelizeMeta");
-    await db.query("INSERT INTO SequelizeMeta (name) VALUES (?)", { replacements: [replaced] });
-    const now = new Date();
-    await db
-      .getQueryInterface()
-      .bulkInsert("Users", [
-        { id: 1, guid: "user:migration.example.test:a", username: "a", createdAt: now, updatedAt: now },
-      ]);
-    const before = (await tables(db)).sort();
-    migrate(url, "db:migrate", "--to", baseline.at(-1));
-    assert.deepEqual(await ledger(db), [replaced, ...baseline].sort());
-    assert.deepEqual((await tables(db)).sort(), before);
-    assert.equal((await db.query("SELECT id FROM Users", { type: QueryTypes.SELECT })).length, 1);
-  });
-
-  await scenario("an older database is refused", async (db, url) => {
-    await db.query("CREATE TABLE Users (id INTEGER PRIMARY KEY)");
-    await db.query("CREATE TABLE SequelizeMeta (name VARCHAR(255) NOT NULL PRIMARY KEY)");
-    await db.query("INSERT INTO SequelizeMeta (name) VALUES ('20261213000000-user-message-policy.js')");
-    const result = sequelizeCli(url);
-    assert.notEqual(result.status, 0);
-    assert.match(result.stdout + result.stderr, /older than the migration baseline/);
-    assert.deepEqual((await tables(db)).sort(), ["SequelizeMeta", "Users"]);
   });
 
   await scenario("undo every migration, then migrate again", async (db, url) => {

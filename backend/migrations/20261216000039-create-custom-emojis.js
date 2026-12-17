@@ -3,10 +3,6 @@
 /** @type {import('sequelize-cli').Migration} */
 module.exports = {
   async up(queryInterface, Sequelize) {
-    const tables = (await queryInterface.showAllTables()).map((table) =>
-      typeof table === "string" ? table : table.tableName,
-    );
-    if (tables.includes("CustomEmojis")) return; // made by the migrations before the baseline
     await queryInterface.createTable("CustomEmojis", {
       id: { type: Sequelize.INTEGER, primaryKey: true, autoIncrement: true, allowNull: false },
       guid: { type: Sequelize.STRING(320), allowNull: false, unique: true },

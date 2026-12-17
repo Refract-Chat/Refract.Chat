@@ -115,8 +115,8 @@ export function useFloatingWindow({
   const resize = useRef<{ pointerId: number; x: number; width: number; left: number; top: number } | null>(null);
   const [width, setWidth] = useState(352);
 
-  // docked, it sits on top of its anchor and follows it; without one (the
-  // classic layout) it floats wherever it was left
+  // docked, it sits on top of its anchor and follows it; without one it floats
+  // wherever it was left
   const [docked, setDocked] = useState(() => !!callBarAnchor.get().rect || readStoredDocked(dockedKey));
   const dockBox = docked && anchor ? dockedPlayerBox(anchor, viewport()) : null;
   const undock = () => {

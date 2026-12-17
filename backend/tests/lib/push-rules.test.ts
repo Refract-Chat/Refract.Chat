@@ -38,12 +38,8 @@ describe("push rules", () => {
     assert.equal(messagePushKind(direct, recipient(), NOW), "message");
     assert.equal(messagePushKind(direct, recipient({ lastActiveAt: NOW }), NOW), null);
     assert.equal(messagePushKind(direct, recipient({ status: "dnd" }), NOW), null);
-    assert.equal(messagePushKind(direct, recipient({ status: "dnd" }, { duringDnd: true }), NOW), null);
     assert.equal(messagePushKind(direct, recipient({ status: "busy" }), NOW), "message");
-    assert.equal(
-      messagePushKind(mentioningMe, recipient({ status: "dnd" }, { duringDnd: true, serverMessages: "all" }), NOW),
-      null,
-    );
+    assert.equal(messagePushKind(mentioningMe, recipient({ status: "dnd" }, { serverMessages: "all" }), NOW), null);
     assert.equal(messagePushKind(direct, recipient({}, { directMessages: false }), NOW), null);
     assert.equal(messagePushKind(direct, recipient({}, { enabled: false }), NOW), null);
   });
@@ -98,7 +94,6 @@ describe("push rules", () => {
     assert.equal(callPushAllowed(recipient(), NOW), true);
     assert.equal(callPushAllowed(recipient({ lastActiveAt: NOW }), NOW), false);
     assert.equal(callPushAllowed(recipient({ status: "dnd" }), NOW), false);
-    assert.equal(callPushAllowed(recipient({ status: "dnd" }, { duringDnd: true }), NOW), false);
     assert.equal(callPushAllowed(recipient({ status: "busy" }), NOW), true);
     assert.equal(callPushAllowed(recipient({}, { calls: false }), NOW), false);
   });

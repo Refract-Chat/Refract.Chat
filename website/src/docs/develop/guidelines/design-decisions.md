@@ -25,7 +25,7 @@ A request goes `routes/api/*.ts` → middleware → `controllers/*.ts` → `serv
 - **Redis holds live state**: presence, read state, voice grants, OAuth state and more (`src/redis/`).
 - **A route someone from another instance may use**, because their roles in a server here allow it, has its handlers wrapped in `managed("name", ...)` and an entry in `MANAGED_ROUTES` (`src/federation/manage.ts`) naming which params, body fields and answer fields are IDs. Their home instance passes the request to the owner, which runs the same handlers. A new such endpoint needs both, or a copy refuses it. See "Managing a server elsewhere" in [Federation protocol](../../internals/federation-protocol.md).
 - **Socket.IO handlers** are in `src/routes/socket/socket.ts`; event names and payloads are `SocketEventType` in the SDK.
-- **Models and migrations** are plain JavaScript (`models/`, `migrations/`, `seeders/`; connections in `config/config.json`): SQLite for development, tests and E2E, MariaDB through `DATABASE_URL` in production. The schema starts with `20261216000000-baseline.js` and one `create-<table>` migration per table after it. Change the schema with a new migration, never by editing these.
+- **Models and migrations** are plain JavaScript (`models/`, `migrations/`, `seeders/`; connections in `config/config.json`): SQLite for development, tests and E2E, MariaDB through `DATABASE_URL` in production. The schema starts with one `create-<table>` migration per table. Change the schema with a new migration, never by editing these.
 - **Media** is stored on disk or in S3 (`services/media.ts`).
 
 ### Configuration

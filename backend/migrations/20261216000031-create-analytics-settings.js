@@ -3,10 +3,6 @@
 /** @type {import('sequelize-cli').Migration} */
 module.exports = {
   async up(queryInterface, Sequelize) {
-    const tables = (await queryInterface.showAllTables()).map((table) =>
-      typeof table === "string" ? table : table.tableName,
-    );
-    if (tables.includes("AnalyticsSettings")) return; // made by the migrations before the baseline
     await queryInterface.createTable("AnalyticsSettings", {
       id: { type: Sequelize.INTEGER, primaryKey: true, allowNull: false },
       enabled: { type: Sequelize.BOOLEAN, allowNull: false, defaultValue: true },

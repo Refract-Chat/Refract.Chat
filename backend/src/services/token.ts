@@ -348,15 +348,14 @@ export default class TokenService {
   }
 
   /**
-   * End every sign-in on the account except `keep`, plus any legacy session that
-   * predates sign-in records. The kept sign-in keeps its sessions, so the device
-   * making the request is not signed out and gets no revocation notice.
-   * Returns how many sign-ins were ended.
+   * End every sign-in on the account except `keep`, the one making the request.
+   * Its sessions keep working, so that device is not signed out and gets no
+   * revocation notice. Returns how many sign-ins were ended.
    */
-  static async revokeOtherLogins(userId: number, keep: { login?: string; session: string }): Promise<number> {
+  static async revokeOtherLogins(userId: number, keep?: string): Promise<number> {
     const now = new Date();
     const logins = await UserToken.findAll({
-      where: { userId, tokenType: "REFRESH", ...(keep.login ? { guid: { [Op.ne]: keep.login } } : {}) },
+      where: { userId, tokenType: "REFRESH", ...(keep ? { guid: { [Op.ne]: keep } } : {}) },
       attributes: ["guid", "expiresAt"],
     });
     let ended = 0;
@@ -365,21 +364,6 @@ export default class TokenService {
       const wasActive = new Date(login.expiresAt) > now;
       const revoked = await this.revokeLogin(login.guid, userId);
       if (revoked && wasActive) ended += 1;
-    }
-
-    const legacy = await UserToken.findAll({
-      where: { userId, tokenType: "SESSION", parentGuid: null, guid: { [Op.ne]: keep.session } },
-      attributes: ["id", "guid"],
-    });
-    if (legacy.length) {
-      await UserToken.destroy({ where: { id: legacy.map((session) => session.id) } });
-      for (const session of legacy) {
-        try {
-          await this.endLiveSessions(userId, session.guid);
-        } catch {
-          appLogger.error("A legacy session's voice disconnection is still pending", { userId });
-        }
-      }
     }
     return ended;
   }

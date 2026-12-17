@@ -153,7 +153,7 @@ export default class ModerationService {
       try {
         pendingRooms.add(JSON.parse(token.deviceInfo || "{}").channelGuid);
       } catch {
-        /* invalid legacy metadata */
+        /* not JSON: no room recorded */
       }
     }
     let failure: unknown;

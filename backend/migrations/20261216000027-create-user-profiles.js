@@ -3,10 +3,6 @@
 /** @type {import('sequelize-cli').Migration} */
 module.exports = {
   async up(queryInterface, Sequelize) {
-    const tables = (await queryInterface.showAllTables()).map((table) =>
-      typeof table === "string" ? table : table.tableName,
-    );
-    if (tables.includes("UserProfiles")) return; // made by the migrations before the baseline
     await queryInterface.createTable("UserProfiles", {
       userId: { type: Sequelize.INTEGER, primaryKey: true, allowNull: false },
       pronouns: { type: Sequelize.STRING(40) },

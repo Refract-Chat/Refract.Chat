@@ -17,8 +17,6 @@ export interface IPushPreferences {
   events: boolean;
   ringAllDevices: boolean;
   afterIdleMinutes: IPushIdleMinutes;
-  /** Legacy preference, retained for older servers. DND always suppresses notifications. */
-  duringDnd: boolean;
   preview: IPushPreview;
 }
 
@@ -35,7 +33,6 @@ export const DEFAULT_PUSH_PREFERENCES: Readonly<IPushPreferences> = {
   events: true,
   ringAllDevices: false,
   afterIdleMinutes: 5,
-  duringDnd: false,
   preview: "full",
 };
 
@@ -56,7 +53,6 @@ export function resolvePushPreferences(preferences?: Partial<IClientPreferences>
     events: flag(saved.pushEvents, defaults.events),
     ringAllDevices: flag(saved.pushRingAllDevices, defaults.ringAllDevices),
     afterIdleMinutes: oneOf(PUSH_IDLE_MINUTE_CHOICES, saved.pushAfterIdleMinutes, defaults.afterIdleMinutes),
-    duringDnd: flag(saved.pushDuringDnd, defaults.duringDnd),
     preview: oneOf(PUSH_PREVIEW_CHOICES, saved.pushPreview, defaults.preview),
   };
 }

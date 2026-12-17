@@ -99,7 +99,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
   installUpdate: () => ipcRenderer.send(DESKTOP_IPC.installUpdate),
   onUpdateStatus: (callback) => subscribe(DESKTOP_IPC.updateStatus, (state) => state, callback),
 
-  // build selection: the channels the update bucket offers and the one this
+  // build selection: the channels GitHub's releases offer and the one this
   // computer follows (null where this build doesn't update itself), and
   // choosing one, which checks it straight away; resolves the choice as it stands
   getUpdateChannels: () => ipcRenderer.invoke(DESKTOP_IPC.getUpdateChannels),

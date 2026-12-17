@@ -76,7 +76,7 @@ export default class SignInService {
   }
 
   /** Ends every sign-in except the one making the request. Returns how many were ended. */
-  static async revokeOthers(userId: number, current: { sid?: string; guid: string }): Promise<number> {
-    return TokenService.revokeOtherLogins(userId, { login: current.sid, session: current.guid });
+  static async revokeOthers(userId: number, current: { sid?: string }): Promise<number> {
+    return TokenService.revokeOtherLogins(userId, current.sid);
   }
 }

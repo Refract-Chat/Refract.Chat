@@ -29,27 +29,11 @@ export const DEFAULT_VOICE_FILTER_OPTIONS: VoiceFilterOptions = {
   quaver: 0,
 };
 
-// Old character preferences become editable controls; the characters are no
-// longer exposed or used as runtime presets.
-const LEGACY_OPTIONS: Record<string, Partial<VoiceFilterOptions>> = {
-  granny: { pitch: 2, warmth: -3, breathiness: 43, quaver: 50 },
-  oldMan: { warmth: -5, breathiness: 67, quaver: 70 },
-  alien: { pitch: 3, resonance: 1.25, warmth: -1.5, robot: 100 },
-  kid: { pitch: 4, warmth: -1.5 },
-  robot: { pitch: -6, resonance: -1.5, warmth: -2, robot: 33 },
-};
+export const normalizeVoiceFilter = (value: unknown): VoiceFilter => (value === "custom" ? "custom" : "off");
 
-const isLegacy = (value: unknown): value is string => typeof value === "string" && Object.hasOwn(LEGACY_OPTIONS, value);
-
-export const normalizeVoiceFilter = (value: unknown): VoiceFilter =>
-  value === "custom" || isLegacy(value) ? "custom" : "off";
-
-export function normalizeVoiceFilterOptions(value: unknown, previousFilter?: unknown): VoiceFilterOptions {
-  const source = isLegacy(previousFilter)
-    ? LEGACY_OPTIONS[previousFilter]
-    : value !== null && typeof value === "object" && !Array.isArray(value)
-      ? (value as Partial<VoiceFilterOptions>)
-      : {};
+export function normalizeVoiceFilterOptions(value: unknown): VoiceFilterOptions {
+  const source =
+    value !== null && typeof value === "object" && !Array.isArray(value) ? (value as Partial<VoiceFilterOptions>) : {};
   const options = { ...DEFAULT_VOICE_FILTER_OPTIONS };
   for (const control of VOICE_FILTER_CONTROLS) {
     const amount = source[control.key];

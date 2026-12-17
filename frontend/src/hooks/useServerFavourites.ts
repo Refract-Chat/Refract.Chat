@@ -2,7 +2,7 @@ import { usePreferences } from "../contexts/PreferencesContext";
 
 /**
  * The favourite servers in display order: the Home page's Favourites, which are also the servers
- * on the top bar. Kept under their legacy `pinnedServerIds` preference key.
+ * on the top bar. Saved as `pinnedServerIds`.
  */
 export function useServerFavourites() {
   const { preferences, updatePreferences } = usePreferences();

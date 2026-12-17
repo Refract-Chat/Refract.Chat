@@ -237,8 +237,8 @@ function StartupSection() {
 
 /**
  * Build selection: which channel of builds this computer installs. Off, it
- * follows stable releases; on, it lists what the update bucket offers (a build of
- * main, develop or any other branch too), and choosing one checks that channel
+ * follows stable releases; on, it lists what GitHub's releases offer (develop
+ * prereleases too), and choosing one checks that channel
  * straight away, so the update above downloads and offers a restart as usual.
  */
 function BuildChannels({ update }: { update: AppUpdateState }) {

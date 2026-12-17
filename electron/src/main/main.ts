@@ -841,7 +841,7 @@ async function updateChannelState() {
 
 ipcMain.handle(DESKTOP_IPC.getUpdateChannels, (event) => (trustedSender(event) ? updateChannelState() : null));
 
-// a channel the bucket listed, or build selection off (back to stable); answers the choice as it then stands
+// a channel the releases listed, or build selection off (back to stable); answers the choice as it then stands
 ipcMain.handle(DESKTOP_IPC.setUpdateChannel, async (event, value: unknown) => {
   if (!trustedSender(event) || !updates.supported) return null;
   const { buildSelection, channel } = (value ?? {}) as { buildSelection?: unknown; channel?: unknown };

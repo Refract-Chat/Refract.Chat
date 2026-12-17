@@ -10,7 +10,7 @@ Refract.Chat ships these, and a release run builds and publishes all of them wit
 
 There are two channels: `develop` for prereleases and `latest` for `vX.Y.Z` releases of `main`. Releases also queue production native mobile builds on EAS: iOS for TestFlight and an Android APK.
 
-Installed desktop apps and the website's downloads still read the old install bucket, which CI no longer updates; they move to GitHub releases next.
+Installed desktop apps, the Linux installer and the website's downloads read the GitHub releases. What they call the latest is GitHub's latest release, which is never a prerelease; only desktop Build Selection reaches the `develop` prereleases.
 
 ## Branch flow
 

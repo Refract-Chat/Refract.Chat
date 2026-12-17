@@ -173,12 +173,81 @@ jobs:
             !electron/release/builder-*.yml
           retention-days: 1
 
+  # The Android APK, built on this runner by eas build --local and signed with the keystore EAS holds, which every
+  # installed copy has. A release builds the production profile, whose versionCode EAS increments; develop the
+  # preview profile: the same app, on the develop update channel, with the latest versionCode.
+  mobile-android:
+    needs: ci
+    if: needs.ci.outputs.release == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    environment: release
+    env:
+      APP_VARIANT: production
+      PROFILE: ${{ contains(needs.ci.outputs.release-env, 'RELEASE_KIND=stable') && 'production' || 'preview' }}
+    steps:
+      # a React Native release build needs more disk than the runner has free
+      - run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          sudo docker image prune --all --force >/dev/null
+          df -h /
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.CHECKOUT_REF }}
+      - run: |
+          echo "$RELEASE_ENV" >>"$GITHUB_ENV"
+          echo "JAVA_HOME=$JAVA_HOME_17_X64" >>"$GITHUB_ENV"
+        env:
+          RELEASE_ENV: ${{ needs.ci.outputs.release-env }}
+      - run: |
+          [ -n "$EXPO_TOKEN" ] || { echo "::error::EXPO_TOKEN is not set."; exit 1; }
+          [ -n "$GOOGLE_SERVICES" ] || { echo "::error::GOOGLE_SERVICES_JSON is not set."; exit 1; }
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          GOOGLE_SERVICES: ${{ secrets.GOOGLE_SERVICES_JSON }}
+      - uses: ./.github/actions/setup
+        with:
+          packages: mobile
+      - uses: ./.github/actions/eas
+        with:
+          google-services: ${{ secrets.GOOGLE_SERVICES_JSON }}
+      - working-directory: mobile
+        run: node scripts/check-fingerprint.mjs android "$PROFILE"
+      - working-directory: mobile
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: >-
+          eas build -p android --profile "$PROFILE" --local --non-interactive
+          --output "$GITHUB_WORKSPACE/apk/Refract.Chat-$RELEASE_VERSION.apk"
+      # never release an APK that can't install over the last one: another app, or another signing key
+      - env:
+          APK_CERT_SHA256: ${{ vars.APK_CERT_SHA256 }}
+        run: |
+          apk="apk/Refract.Chat-$RELEASE_VERSION.apk"
+          tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          package="$("$tools/aapt2" dump packagename "$apk")"
+          [ "$package" = chat.refract.app ] || { echo "::error::The APK is $package, not chat.refract.app."; exit 1; }
+          cert="$("$tools/apksigner" verify --print-certs "$apk" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')"
+          expected="$(printf '%s' "$APK_CERT_SHA256" | tr -d ': ' | tr 'A-F' 'a-f')"
+          if [ -z "$expected" ]; then
+            echo "::warning::Set the APK_CERT_SHA256 variable to $cert, so a release fails if the signing key ever changes."
+          elif [ "$cert" != "$expected" ]; then
+            echo "::error::The APK is signed by $cert, not $expected: installed copies couldn't update to it."
+            exit 1
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-apk
+          path: apk/
+          if-no-files-found: error
+          retention-days: 1
+
   # APPROVAL: once every check and build has passed, one approval releases everything below.
   # GitHub creates a missing environment without reviewers, which would let the run straight through,
   # so this also fails unless someone approved this run.
 
   approve:
-    needs: [ci, docker-build, electron-linux, electron-windows]
+    needs: [ci, docker-build, electron-linux, electron-windows, mobile-android]
     runs-on: ubuntu-24.04
     environment: release-approval
     permissions:
@@ -367,9 +436,9 @@ jobs:
           path: mobile/eas-update.json
           retention-days: 7
 
-  # A release also queues production native builds on EAS: iOS submitted to TestFlight, Android as an APK.
-  # The jobs pass once EAS accepts the build; a failure doesn't hold back the release. The fingerprint
-  # check runs before EXPO_TOKEN is present; only eas build gets it.
+  # A release also queues a production iOS build on EAS, submitted to TestFlight (Android is built by
+  # mobile-android). The job passes once EAS accepts the build; a failure doesn't hold back the release.
+  # The fingerprint check runs before EXPO_TOKEN is present; only eas build gets it.
   mobile-ship-ios:
     needs: [ci, current]
     if: needs.current.outputs.current == 'true' && contains(needs.ci.outputs.release-env, 'RELEASE_KIND=stable') && vars.SKIP_IOS_SHIP != 'true'
@@ -414,43 +483,6 @@ jobs:
           node --require ../scripts/eas-apple-auth.cjs "$(command -v eas)" build -p ios --profile production
           --auto-submit --non-interactive --no-wait --message "$RELEASE_VERSION"
 
-  mobile-ship-android:
-    needs: [ci, current]
-    if: needs.current.outputs.current == 'true' && contains(needs.ci.outputs.release-env, 'RELEASE_KIND=stable')
-    continue-on-error: true
-    runs-on: ubuntu-24.04
-    environment: release
-    concurrency:
-      group: mobile-native-android
-      cancel-in-progress: false
-    env:
-      APP_VARIANT: production
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ env.CHECKOUT_REF }}
-      - run: echo "$RELEASE_ENV" >>"$GITHUB_ENV"
-        env:
-          RELEASE_ENV: ${{ needs.ci.outputs.release-env }}
-      - run: |
-          [ -n "$EXPO_TOKEN" ] || { echo "::error::EXPO_TOKEN is not set."; exit 1; }
-          [ -n "$GOOGLE_SERVICES" ] || { echo "::error::GOOGLE_SERVICES_JSON is not set."; exit 1; }
-        env:
-          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-          GOOGLE_SERVICES: ${{ secrets.GOOGLE_SERVICES_JSON }}
-      - uses: ./.github/actions/setup
-        with:
-          packages: mobile
-      - uses: ./.github/actions/eas
-        with:
-          google-services: ${{ secrets.GOOGLE_SERVICES_JSON }}
-      - working-directory: mobile
-        run: node scripts/check-fingerprint.mjs android production
-      - working-directory: mobile
-        env:
-          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-        run: eas build -p android --profile production --non-interactive --no-wait --message "$RELEASE_VERSION"
-
   # The GitHub release, made as a draft with every file and published last, so nobody sees it half made:
   # a prerelease for develop, the release for vX.Y.Z. Publishing creates the tag when the run has none
   # (develop, and Run workflow on main); a tag made by this token starts no run.
@@ -482,6 +514,10 @@ jobs:
         with:
           name: eas-update
           path: mobile
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: android-apk
+          path: release-assets
       - run: |
           (cd electron && sh scripts/release.sh assets ../release-assets)
           RELEASE_DOWNLOAD_URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$RELEASE_TAG" \
@@ -490,14 +526,14 @@ jobs:
           if [ "$RELEASE_CHANNEL" = "latest" ]; then
             notes="Server image: \`$IMAGE:$RELEASE_VERSION\` (also \`latest\`). Set \`DOCKER_TAG\` in \`docker/.env\` to pull it.
 
-          Desktop: the installers below. Mobile: published to the \`latest\` channel; production builds with the same native code pick it up.
+          Desktop and Android: the installers below. Mobile update: published to the \`latest\` channel; builds with the same native code pick it up.
 
           SDK: \`npm install @refract-chat/sdk@$RELEASE_VERSION\`"
             set -- --generate-notes
             if [ -n "$RELEASE_PREVIOUS" ]; then set -- "$@" --notes-start-tag "$RELEASE_PREVIOUS"; fi
             latest=true
           else
-            notes="A develop prerelease of \`$RELEASE_COMMIT\`. Server image: \`$IMAGE:develop\` (exactly this build: \`$IMAGE:$RELEASE_VERSION\`). Mobile: published to the \`develop\` channel. SDK: \`npm install @refract-chat/sdk@develop\`"
+            notes="A develop prerelease of \`$RELEASE_COMMIT\`. Server image: \`$IMAGE:develop\` (exactly this build: \`$IMAGE:$RELEASE_VERSION\`). Desktop and Android: the installers below. Mobile update: published to the \`develop\` channel. SDK: \`npm install @refract-chat/sdk@develop\`"
             set -- --prerelease
             latest=false
           fi

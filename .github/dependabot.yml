@@ -8,8 +8,12 @@ updates:
     schedule:
       interval: weekly
 
-  # eas-cli, which the mobile jobs run with EXPO_TOKEN, pinned with its whole tree by yarn.lock
+  # eas-cli, which the mobile jobs run with EXPO_TOKEN, pinned with its whole tree by yarn.lock, and its local
+  # build plugin, which must be the same version
   - package-ecosystem: npm
     directory: /.github/actions/eas
     schedule:
       interval: weekly
+    groups:
+      eas:
+        patterns: ["eas-cli", "eas-cli-local-build-plugin"]

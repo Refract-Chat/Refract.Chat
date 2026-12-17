@@ -143,7 +143,8 @@ manifest() {
 
   # every download it names must be one of the release's files
   for file in "Refract.Chat-Setup-$RELEASE_VERSION.exe" "Refract.Chat-$RELEASE_VERSION.AppImage" \
-    "Refract.Chat-$RELEASE_VERSION.AppImage.p7s" "$RELEASE_CHANNEL.yml" "$RELEASE_CHANNEL-linux.yml"; do
+    "Refract.Chat-$RELEASE_VERSION.AppImage.p7s" "$RELEASE_CHANNEL.yml" "$RELEASE_CHANNEL-linux.yml" \
+    "Refract.Chat-$RELEASE_VERSION.apk"; do
     [ -f "$assets/$file" ] || fail "$file is not among the release's files."
   done
   if [ "$RELEASE_CHANNEL" = "latest" ]; then
@@ -180,7 +181,11 @@ manifest() {
             signatureUrl: ($base + "/Refract.Chat-" + $version + ".AppImage.p7s")
           }]
         },
-        android: { updateMethod: "expo", runtimeVersion: $runtimes.android },
+        android: {
+          updateMethod: "expo",
+          runtimeVersion: $runtimes.android,
+          downloads: [{ kind: "apk", url: ($base + "/Refract.Chat-" + $version + ".apk") }]
+        },
         ios: { updateMethod: "expo", runtimeVersion: $runtimes.ios }
       }
     }

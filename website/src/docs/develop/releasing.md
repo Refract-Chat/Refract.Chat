@@ -4,13 +4,14 @@ Refract.Chat ships these, and a release run builds and publishes all of them wit
 
 - **Server image** (Docker): the backend with the web app built in, `ghcr.io/refract-chat/refract.chat`.
 - **Desktop app** (Electron): installers and update feeds, attached to the GitHub release.
+- **Android app**: a signed APK, attached to the GitHub release.
 - **Mobile JavaScript** (Expo EAS Update): an over-the-air update that installed mobile builds download.
 - **SDK** (npm): [`@refract-chat/sdk`](https://www.npmjs.com/package/@refract-chat/sdk), for bots and integrations.
-- **GitHub release**: the desktop files, and `release.json`, the release's manifest.
+- **GitHub release**: the desktop and Android files, and `release.json`, the release's manifest.
 
-There are two channels: `develop` for prereleases and `latest` for `vX.Y.Z` releases of `main`. Releases also queue production native mobile builds on EAS: iOS for TestFlight and an Android APK.
+There are two channels: `develop` for prereleases and `latest` for `vX.Y.Z` releases of `main`. Releases also queue a production iOS build on EAS, for TestFlight.
 
-Installed desktop apps, the Linux installer and the website's downloads read the GitHub releases. What they call the latest is GitHub's latest release, which is never a prerelease; only desktop Build Selection reaches the `develop` prereleases.
+Installed desktop apps, the Linux installer and the website's downloads (desktop and Android) read the GitHub releases. What they call the latest is GitHub's latest release, which is never a prerelease; only desktop Build Selection reaches the `develop` prereleases.
 
 ## Branch flow
 
@@ -40,20 +41,20 @@ The workflow is `.github/workflows/ci.yml`: the checks (`checks.yml`), then, for
 | **Run workflow** on `develop`               | all                           | yes                              | `develop`, a GitHub prerelease |
 | a ready PR into `main` from another branch  | all                           | none: release it after the merge |                                |
 | a push or merge to `develop` or `main`      | none                          | none                             |                                |
-| **Run workflow** on `main`, with a version  | all                           | yes, and native mobile builds    | `latest`, the GitHub release   |
-| a tag `vX.Y.Z` on `main`                    | all                           | yes, and native mobile builds    | `latest`, the GitHub release   |
+| **Run workflow** on `main`, with a version  | all                           | yes, and the iOS build           | `latest`, the GitHub release   |
+| a tag `vX.Y.Z` on `main`                    | all                           | yes, and the iOS build           | `latest`, the GitHub release   |
 
 **Run workflow** (Actions → ci → Run workflow) on `develop`, with no version, publishes a prerelease on demand, for instance while the release PR is still a draft; on `main`, it releases the version given. Only a ready `develop → main` PR from this repository releases; one from a fork only runs the checks. A newer push to a PR cancels its older run, unless the run may release: that one finishes, and if `develop` has moved on by the time it's approved, it publishes nothing.
 
 A release run goes in this order:
 
-| Step    | Jobs                                                                                                                                  | Makes                                                                                                   |
-| ------- | ------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| checks  | `ci / meta`, `ci / sdk-build`, every check                                                                                            | the version and channel; `sdk/dist`                                                                     |
-| build   | `docker-build`, `electron-linux`, `electron-windows`                                                                                  | the image at its version, the signed installers                                                         |
-| approve | `approve` (the `release-approval` environment), which fails unless a reviewer approved the run                                        | nothing: the run waits for a reviewer                                                                   |
-| publish | `current`, then `docker-publish`, `website-publish`, `sdk-publish`, `mobile-eas-update`; releases also `mobile-ship-ios` / `-android` | the channels pointed at the builds; the SDK; the website image; the mobile update; native builds queued |
-| release | `github-release`                                                                                                                      | the GitHub release, published once every file is on it                                                  |
+| Step    | Jobs                                                                                                                     | Makes                                                                                                   |
+| ------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
+| checks  | `ci / meta`, `ci / sdk-build`, every check                                                                               | the version and channel; `sdk/dist`                                                                     |
+| build   | `docker-build`, `electron-linux`, `electron-windows`, `mobile-android`                                                   | the image at its version, the signed installers and APK                                                 |
+| approve | `approve` (the `release-approval` environment), which fails unless a reviewer approved the run                           | nothing: the run waits for a reviewer                                                                   |
+| publish | `current`, then `docker-publish`, `website-publish`, `sdk-publish`, `mobile-eas-update`; releases also `mobile-ship-ios` | the channels pointed at the builds; the SDK; the website image; the mobile update; the iOS build queued |
+| release | `github-release`                                                                                                         | the GitHub release, published once every file is on it                                                  |
 
 **Builds never change once made; releasing points channels at them.**
 
@@ -140,13 +141,22 @@ Each GitHub release carries **`release.json`**, its own description: the channel
         }
       ]
     },
-    "android": { "updateMethod": "expo", "runtimeVersion": "android-native-fingerprint" },
+    "android": {
+      "updateMethod": "expo",
+      "runtimeVersion": "android-native-fingerprint",
+      "downloads": [
+        {
+          "kind": "apk",
+          "url": "https://github.com/Refract-Chat/Refract.Chat/releases/download/v1.9.11/Refract.Chat-1.9.11.apk"
+        }
+      ]
+    },
     "ios": { "updateMethod": "expo", "runtimeVersion": "ios-native-fingerprint" }
   }
 }
 ```
 
-`develop` has the same fields, with its prerelease feeds (`develop.yml`, `develop-linux.yml`) and no portable download. Mobile entries describe over-the-air updates, not installers. macOS isn't built. `scripts/release.sh manifest` refuses to write one that names a file the release doesn't have, or that lacks either mobile platform.
+`develop` has the same fields, with its prerelease feeds (`develop.yml`, `develop-linux.yml`) and no portable download. A mobile entry's runtime version is its over-the-air update's; Android also names the release's APK. macOS isn't built. `scripts/release.sh manifest` refuses to write one that names a file the release doesn't have, or that lacks either mobile platform.
 
 ### Server
 
@@ -175,7 +185,8 @@ Set `DOCKER_TAG` in `docker/.env` ([Run with Docker](../install/docker.md#choosi
 EAS builds, credentials, native builds and over-the-air updates are in [Mobile releases](mobile-releases.md); this is how they fit the run.
 
 - **Channels.** Each build follows the channel its profile names in `mobile/eas.json`: `production` follows `latest`, and `preview` follows `develop`. Every release run publishes an over-the-air update on its channel (`mobile-eas-update`).
-- **Native builds.** A release queues production builds on EAS: iOS submitted to TestFlight, and an Android APK (`mobile-ship-ios`, `mobile-ship-android`). Between releases, **Run workflow** on the `mobile native` workflow, on `main`, queues the same builds without submitting. The jobs pass once EAS accepts the request; the EAS links in their logs show the result.
+- **Android.** Every release run builds the APK on its own runner (`mobile-android`, `eas build --local`), before the approval, and attaches it to the GitHub release as `Refract.Chat-<version>.apk`: the `production` profile for a release, `preview` for develop.
+- **iOS.** A release queues a production build on EAS, submitted to TestFlight (`mobile-ship-ios`). Between releases, **Run workflow** on the `mobile native` workflow, on `main`, queues one without submitting. The jobs pass once EAS accepts the request; the EAS links in their logs show the result.
 - **Runtime versions.** An update reaches only builds with the same runtime version, a fingerprint of the native code. `release.json` lists each platform's, so a channel switcher can offer only those a build can run.
 
 ### SDK
@@ -196,11 +207,11 @@ Develop versions sort above the last release (`1.9.12-develop.1413` is newer tha
 
 1. Mark the `develop → main` PR ready and wait for its run: every check and build, then approve it to publish the prerelease. Merge it into `main`; the merge runs nothing.
 2. **Actions → ci → Run workflow**, choose `main`, and enter a version newer than every release so far, like `v1.9.11`. Pushing that tag to main's commit does the same (`git tag v1.9.11 origin/main && git push origin v1.9.11`). Don't make the release on the Releases page: publishing one there creates the tag and a public release at once, before anything is built, and `github-release` then fails because the release exists.
-3. The run checks everything and builds the image and both installers. Approve it, and it publishes them together:
+3. The run checks everything and builds the image, both desktop installers and the APK. Approve it, and it publishes them together:
    - the image (`1.9.11`, `1.9`, `latest`)
    - the mobile update (`latest`)
    - the SDK on npm (`latest`)
-   - new native mobile builds queued on EAS: iOS for TestFlight and an Android APK
+   - a new iOS build queued on EAS, for TestFlight
 4. Last, `github-release` makes the release: the installers, `release.json`, and notes listing every PR since the release before. For **Run workflow**, publishing it creates the tag.
 
 `meta` stops the run before anything is built when the version:
@@ -215,7 +226,7 @@ A refused **Run workflow** leaves nothing behind: run it again. Delete a refused
 
 Every push runs the quick checks for what it changed; open a pull request into `develop`, and the merge queue runs everything before it lands. Run the integration and browser suites locally when a change needs them.
 
-After it lands, try the next develop prerelease: set `DOCKER_TAG=develop`, choose **develop** in desktop Build Selection, or use a mobile preview build. If the release PR is a draft, **Run workflow** on `develop` publishes one.
+After it lands, try the next develop prerelease: set `DOCKER_TAG=develop`, choose **develop** in desktop Build Selection, or install the prerelease's APK. If the release PR is a draft, **Run workflow** on `develop` publishes one.
 
 ## Failure and recovery
 
@@ -231,7 +242,8 @@ After it lands, try the next develop prerelease: set `DOCKER_TAG=develop`, choos
 | `sdk-build` or `sdk-publish` refuses to publish a file                       | `check:package` found something outside the published paths, or a name that looks like a secret. Remove it from `sdk/dist` or `sdk/src` (or fix `files` in `sdk/package.json`), then push.     |
 | `sdk-publish` fails with `ENEEDAUTH`, or a 401, 403 or 404 from npm          | npm has no trusted publisher for this workflow, or it doesn't match: check it names this repository, `ci.yml` and the `release` environment, and allows `npm publish`. See [Setup](#setup).    |
 | "EXPO_TOKEN is not set", or the desktop build is refused as unsigned         | The secret is missing from its environment (`release` or `signing`). See [Setup](#setup).                                                                                                      |
-| "No `<channel>` feed was built"                                              | Re-run both desktop build jobs, then `github-release`.                                                                                                                                         |
+| "No feed was built"                                                          | Re-run both desktop build jobs, then `github-release`.                                                                                                                                         |
+| `mobile-android` refuses the APK                                             | It's another app, or not signed with the key in `APK_CERT_SHA256`, so installed copies couldn't update to it. Check the keystore in `eas credentials --platform android`.                      |
 | `github-release` failed                                                      | Re-run it. If a draft or release is already on the tag, one made by hand included, delete it first: keep a `vX.Y.Z` tag (`gh release delete v1.9.11 --yes`), but delete a develop tag it made. |
 | An app didn't get an update                                                  | **Mobile:** the build's runtime version differs, because the native code changed since it was built, so make a new build.                                                                      |
 | A version or tag was refused                                                 | See [Cutting a release](#cutting-a-release).                                                                                                                                                   |
@@ -245,14 +257,14 @@ GitHub settings:
   - `release-approval`: required reviewers, the people who may release. No secrets. GitHub creates a missing environment without reviewers, so `approve` also checks that someone approved the run.
   - `signing`: `CS_ENC_KEY`, `CS_KEY_PWD`, for the desktop builds.
   - `release`: `EXPO_TOKEN`, and `GOOGLE_SERVICES_JSON` (the file's JSON text), for the mobile jobs. npm trusts only this environment to publish the SDK.
-- **Variables:** `BUILD_NUMBER_OFFSET`, above the last GitLab pipeline number (develop versions must keep growing); `SKIP_IOS_SHIP`, `true` to leave out iOS builds.
+- **Variables:** `BUILD_NUMBER_OFFSET`, above the last GitLab pipeline number (develop versions must keep growing); `SKIP_IOS_SHIP`, `true` to leave out iOS builds; `APK_CERT_SHA256`, the APK signing certificate's SHA-256, which `mobile-android` prints until it is set.
 - **npm:** a trusted publisher for `@refract-chat/sdk` on npmjs.com (the package's **Settings → Trusted publishing**): GitHub Actions, owner `Refract-Chat`, repository `Refract.Chat`, workflow `ci.yml`, environment `release`, with **Allow npm publish** ticked.
 - **Packages:** make `refract.chat` and `refract.website` public after their first push.
 - **Container cleanup:** the registry has no cleanup policy; old prerelease image tags stay until deleted.
 
 Native iOS submission uses the App Store Connect API key assigned to this app in EAS, plus the public `ascAppId` in `mobile/eas.json`. Routine builds reuse EAS's remote signing credentials, so they don't need an Apple login. Complete [the one-time mobile credential setup](mobile-releases.md#native-builds-from-ci) before the next release. `GOOGLE_SERVICES_JSON` must also exist as a File variable in EAS's production environment with identical contents.
 
-Each secret is set only on the steps that use it, never while dependencies install or build; checks never see them, and runs from forks get none. What runs beside them is pinned: the actions by commit (Dependabot proposes updates), eas-cli with its whole dependency tree by `.github/actions/eas/yarn.lock`, and the Electron builder images by digest in `ci.yml`, bumped by hand.
+Each secret is set only on the steps that use it, never while dependencies install or build; checks never see them, and runs from forks get none. What runs beside them is pinned: the actions by commit (Dependabot proposes updates), eas-cli and the plugin `eas build --local` runs, with their whole dependency trees, by `.github/actions/eas/yarn.lock`, and the Electron builder images by digest in `ci.yml`, bumped by hand.
 
 ## Files
 
@@ -260,7 +272,7 @@ Each secret is set only on the steps that use it, never while dependencies insta
 | ------------------------------------- | ----------------------------------------------------------------------------------------------------- |
 | `.github/workflows/ci.yml`            | the release run: builds, approval, publishing and the GitHub release                                  |
 | `.github/workflows/checks.yml`        | the checks, and `meta`                                                                                |
-| `.github/workflows/mobile-native.yml` | native builds of `main` between releases                                                              |
+| `.github/workflows/mobile-native.yml` | an iOS build of `main` between releases                                                               |
 | `scripts/release.sh`                  | `meta` decides the version and channel; `current` the develop check; `manifest` writes `release.json` |
 | `scripts/release.test.mjs`            | tests those against a real git repository, and the desktop files and manifest                         |
 | `electron/scripts/release.sh`         | versions the desktop app, and collects its release files                                              |

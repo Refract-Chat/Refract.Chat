@@ -181,6 +181,9 @@ function desktopRelease(t, channel, version) {
   for (const name of ["latest.yml", "latest-linux.yml"]) {
     writeFileSync(join(desktop, "release", name), `version: ${version}\n`);
   }
+  // the APK is downloaded into the release's files before the desktop's are collected
+  mkdirSync(assets);
+  writeFileSync(join(assets, `Refract.Chat-${version}.apk`), "artifact");
   const updates = join(root, "eas-update.json");
   writeFileSync(updates, JSON.stringify(mobileUpdates));
   const env = {
@@ -236,9 +239,12 @@ for (const [channel, version] of [
       entry.platforms.windows.downloads.map((item) => item.kind),
       channel === "latest" ? ["installer", "portable"] : ["installer"],
     );
-    for (const platform of ["android", "ios"]) {
-      assert.deepEqual(entry.platforms[platform], { updateMethod: "expo", runtimeVersion: `${platform}-fingerprint` });
-    }
+    assert.deepEqual(entry.platforms.android, {
+      updateMethod: "expo",
+      runtimeVersion: "android-fingerprint",
+      downloads: [{ kind: "apk", url: `${d.env.RELEASE_DOWNLOAD_URL}/Refract.Chat-${version}.apk` }],
+    });
+    assert.deepEqual(entry.platforms.ios, { updateMethod: "expo", runtimeVersion: "ios-fingerprint" });
   });
 }
 
@@ -257,24 +263,26 @@ for (const updates of [
   });
 }
 
-test("a manifest is refused when a download it would name is missing", (t) => {
-  const d = desktopRelease(t, "latest", "1.9.11");
-  succeeded(d.collect());
-  rmSync(join(d.assets, "Refract.Chat-Portable-1.9.11.exe"));
-  assert.notEqual(d.manifest().status, 0);
-  assert.ok(!d.files().includes("release.json"));
-});
+for (const missing of ["Refract.Chat-Portable-1.9.11.exe", "Refract.Chat-1.9.11.apk"]) {
+  test(`a manifest is refused without ${missing}`, (t) => {
+    const d = desktopRelease(t, "latest", "1.9.11");
+    succeeded(d.collect());
+    rmSync(join(d.assets, missing));
+    assert.notEqual(d.manifest().status, 0);
+    assert.ok(!d.files().includes("release.json"));
+  });
+}
 
 test("mismatched desktop versions are refused before collecting anything", (t) => {
   const d = desktopRelease(t, "latest", "1.9.11");
   writeFileSync(join(d.desktop, "release/latest.yml"), "version: 1.9.10\n");
   assert.notEqual(d.collect().status, 0);
-  assert.deepEqual(d.files(), []);
+  assert.deepEqual(d.files(), ["Refract.Chat-1.9.11.apk"]);
 });
 
 test("an unsigned AppImage is refused", (t) => {
   const d = desktopRelease(t, "latest", "1.9.11");
   rmSync(join(d.desktop, "release/Refract.Chat-1.9.11.AppImage.p7s"));
   assert.notEqual(d.collect().status, 0);
-  assert.deepEqual(d.files(), []);
+  assert.deepEqual(d.files(), ["Refract.Chat-1.9.11.apk"]);
 });

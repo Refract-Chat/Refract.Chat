@@ -1,6 +1,6 @@
 # Mobile releases
 
-Mobile builds are made by EAS, Expo's build service, and its JavaScript reaches installed apps as over-the-air updates. Every release run publishes an update alongside the server image and the desktop app ([Releasing](releasing.md)); these are the mobile app's own parts. The build commands are listed in the [mobile README](https://github.com/Refract-Chat/Refract.Chat/blob/main/mobile/README.md#development-builds). Files named here are in `mobile/` unless the path says otherwise.
+Mobile builds are made with EAS, Expo's build tooling (iOS on its build service, the Android APK on CI's own runner), and their JavaScript reaches installed apps as over-the-air updates. Every release run publishes an update alongside the server image and the desktop app ([Releasing](releasing.md)); these are the mobile app's own parts. The build commands are listed in the [mobile README](https://github.com/Refract-Chat/Refract.Chat/blob/main/mobile/README.md#development-builds). Files named here are in `mobile/` unless the path says otherwise.
 
 ## Building with EAS
 
@@ -52,22 +52,23 @@ Develop builds use `chat.refract.app.dev` and `chat.refract.app.dev.Notification
 
 ## Native builds from CI
 
-A release run, once approved, runs `mobile-ship-ios` and `mobile-ship-android` ([releasing](releasing.md)); `meta` refuses a release outside `main` before anything is built. iOS queues a production build with automatic TestFlight submission; Android queues a signed production APK for download from its EAS build page. Native builds don't run for develop prereleases, branch pushes or pull requests. Between releases, **Run workflow** on the `mobile native` workflow, on `main`, queues the same builds without submitting (`.github/workflows/mobile-native.yml`).
+Every release run, develop included, builds the Android APK before the approval (`mobile-android`, [releasing](releasing.md)): `eas build --local` on the CI runner, with the keystore and version code EAS holds. A release builds the `production` profile, which increments the `versionCode`; develop builds `preview`, which keeps the current one, so each installs over the one before. The job refuses an APK that isn't `chat.refract.app` or isn't signed with the certificate in the `APK_CERT_SHA256` variable, and `github-release` attaches it as `Refract.Chat-<version>.apk`. The plugin `eas build --local` runs is pinned in `.github/actions/eas`, and runs without `EXPO_TOKEN`.
 
-The jobs use `--non-interactive --no-wait`, so a successful job means EAS accepted the build request. Follow the EAS links in the job log for the final build and TestFlight submission results. Retrying a native job creates another build and increments its build number or Android version code. The native app's user-facing version remains the value in `app.json`; the EAS build message identifies the release version.
+A release run, once approved, also runs `mobile-ship-ios`, which queues a production iOS build with automatic TestFlight submission; `meta` refuses a release outside `main` before anything is built. It doesn't run for develop prereleases. Between releases, **Run workflow** on the `mobile native` workflow, on `main`, queues one without submitting (`.github/workflows/mobile-native.yml`). Both use `--non-interactive --no-wait`, so a successful job means EAS accepted the build request. Follow the EAS links in the job log for the final build and TestFlight submission results. Retrying creates another build and increments its build number. The native app's user-facing version remains the value in `app.json`; the EAS build message identifies the release version.
 
 Configure authentication once before the first release:
 
 1. Complete a production build for each platform locally so EAS has the Android keystore and the iOS distribution certificate and provisioning profiles, including the notification service extension. The production profile already selects remote credentials.
 2. Run `eas credentials --platform ios`, select `production`, then **App Store Connect: Manage your API Key > Set up your project to use an API Key for EAS Submit**. Sign into Apple during this setup and let EAS store the key. Subsequent CI submissions use that key rather than an interactive Apple login. The production submission profile already contains this app's numeric App Store Connect ID, `6823879190`.
 3. Set `EXPO_TOKEN`, a secret of the `release` environment, to an Expo access token authorized for this project; the OTA publisher uses the same secret.
-4. Set `GOOGLE_SERVICES_JSON`, a secret of the `release` environment, to the Firebase file's JSON text, for the jobs' fingerprint checks. Keep it byte-for-byte identical to the EAS **production File** variable of the same name, which the cloud builder uses. Both native jobs need the secret; a file stored only in EAS isn't available to the check.
+4. Set `GOOGLE_SERVICES_JSON`, a secret of the `release` environment, to the Firebase file's JSON text, for the jobs' fingerprint checks. Keep it byte-for-byte identical to the EAS **production File** variable of the same name, which the cloud builder uses. `mobile-android` and `mobile-ship-ios` need the secret; a file stored only in EAS isn't available to the check, and the APK build reads the secret's copy.
+5. After the first `mobile-android` run, set the `APK_CERT_SHA256` variable to the signing certificate's SHA-256 that it prints.
 
 Valid stored signing credentials allow routine builds without Apple login. If Apple revokes or expires credentials, repair them through `eas credentials` before retrying. For automated iOS signing repairs, Expo also supports `EXPO_ASC_API_KEY_PATH` (a path to the `.p8` key), `EXPO_ASC_KEY_ID`, `EXPO_ASC_ISSUER_ID`, `EXPO_APPLE_TEAM_ID` and `EXPO_APPLE_TEAM_TYPE`. Add them to the `release` environment and the iOS jobs when needed; EAS Submit's remotely assigned API key remains a separate requirement. Keep Apple passwords, tokens and private keys out of source control and job output.
 
 An Apple `401` does not necessarily mean the stored key is invalid. EAS CLI can request tokens lasting exactly Apple's 20-minute limit, leaving no allowance for clock differences. The iOS CI job loads `scripts/eas-apple-auth.cjs` to cap tokens and their refresh cache at 15 minutes for that EAS process. This addresses the [upstream token-lifetime issue](https://github.com/expo/eas-cli/issues/4462) without changing signing credentials. Fingerprint checks still run before the build is queued. Retrying a job from an older release uses that release's original CI configuration; it cannot pick up this fix from a later commit.
 
-See [Expo's CI build guide](https://docs.expo.dev/build/building-on-ci/) and [non-interactive iOS submission setup](https://docs.expo.dev/submit/ios/#use-other-cicd-services). The native jobs don't host the APK download; see [the release guide](../develop/releasing.md#mobile).
+See [Expo's CI build guide](https://docs.expo.dev/build/building-on-ci/) and [non-interactive iOS submission setup](https://docs.expo.dev/submit/ios/#use-other-cicd-services).
 
 ## Build numbers
 
@@ -86,7 +87,7 @@ Release builds take new JavaScript from EAS Update without a reinstall. CI publi
 
 CI publishes only `latest` and `develop`, matching Docker and desktop, and only once the run is approved. Feature pull requests don't publish updates.
 
-Every update is built as production (`APP_VARIANT=production`, the `production` EAS environment), so any build made from the same native code can run any channel's. Each GitHub release's `release.json` lists the update's runtimes at `platforms.android.runtimeVersion` and `platforms.ios.runtimeVersion` ([format](../develop/releasing.md#the-release-manifest)). These describe OTA updates, not native installation downloads. For a build switcher, `Updates.setUpdateRequestHeadersOverride({ "expo-channel-name": id })` moves an app to another channel, then `fetchUpdateAsync()` and `reloadAsync()` load it. There's no switcher in the app yet.
+Every update is built as production (`APP_VARIANT=production`, the `production` EAS environment), so any build made from the same native code can run any channel's. Each GitHub release's `release.json` lists the update's runtimes at `platforms.android.runtimeVersion` and `platforms.ios.runtimeVersion` ([format](../develop/releasing.md#the-release-manifest)). `platforms.android.downloads` also names the release's APK. For a build switcher, `Updates.setUpdateRequestHeadersOverride({ "expo-channel-name": id })` moves an app to another channel, then `fetchUpdateAsync()` and `reloadAsync()` load it. There's no switcher in the app yet.
 
 A preview and a production APK share the app id `chat.refract.app`, so check Settings › Updates for which channel the installed one follows.
 

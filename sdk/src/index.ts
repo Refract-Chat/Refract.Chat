@@ -22,10 +22,12 @@ import { BadgeEndpoint } from "./endpoints/badge.js";
 import { SoundboardEndpoint } from "./endpoints/soundboard.js";
 import { ActivityEndpoint } from "./endpoints/activity.js";
 import { BotEndpoint } from "./endpoints/bot.js";
+import { VaultEndpoint } from "./endpoints/vault.js";
 import { CalendarEndpoint } from "./endpoints/calendar.js";
 
 // combined api service that groups all endpoints
 export class ApiService extends RESTClient {
+  public vault: VaultEndpoint;
   public instance: InstanceEndpoint;
   public auth: AuthEndpoint;
   public server: ServerEndpoint;
@@ -75,6 +77,7 @@ export class ApiService extends RESTClient {
     this.soundboard = new SoundboardEndpoint(this);
     this.activity = new ActivityEndpoint(this);
     this.bots = new BotEndpoint(this);
+    this.vault = new VaultEndpoint(this);
     this.calendar = new CalendarEndpoint(this);
   }
 }
@@ -100,6 +103,7 @@ export * from "./pushRelay.js";
 
 // push notifications: sealing them for one phone, and what each account wants pushed
 export * from "./pushCrypto.js";
+export * from "./vaultCrypto.js";
 export * from "./pushPreferences.js";
 
 // a message as one line of preview text, spoilers hidden

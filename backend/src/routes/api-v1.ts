@@ -32,6 +32,7 @@ import { badgeRouter } from "./api/badge";
 import { soundboardRouter } from "./api/soundboard";
 import { activityRouter } from "./api/activity";
 import { botRouter } from "./api/bot";
+import { vaultRouter } from "./api/vault";
 import { calendarRouter } from "./api/calendar";
 
 export const apiRouter = express.Router();
@@ -66,6 +67,7 @@ apiRouter.use("/auth/methods", methodsRouter);
 apiRouter.use("/auth", sessionRouter);
 
 apiRouter.use("/user", userRouter);
+apiRouter.use("/vault", vaultRouter);
 
 // badges shown on profiles: a server's own, and the instance's
 apiRouter.use("/badges", badgeRouter);

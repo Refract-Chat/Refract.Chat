@@ -50,6 +50,7 @@ export type IErrorCode =
   | "sign_in_not_found"
 
   // Conflict/State errors
+  | "vault_conflict"
   | "last_channel_member"
   | "already_member"
   | "not_a_member"
@@ -232,6 +233,7 @@ export function toApiErrorResponse(
 
 /** Safe defaults shared by HTTP responses and every SDK consumer. */
 export const API_ERROR_MESSAGES: Record<IErrorCode, string> = {
+  vault_conflict: "Your vault already exists or changed on another device. Reload before saving.",
   content_required: "Enter a message before sending.",
   username_required: "Enter a username.",
   name_required: "Enter a name.",

@@ -28,6 +28,7 @@ import { QuickReactionSettings } from "./settings/QuickReactionSettings";
 import { HotkeySettings } from "./settings/HotkeySettings";
 import { PushNotificationSettings } from "./settings/PushNotificationSettings";
 import { AboutSettings } from "./settings/AboutSettings";
+import { VaultSettings } from "./settings/VaultSettings";
 
 interface SettingsDialogProps {
   open: boolean;
@@ -47,9 +48,16 @@ const TABS = [
 ] as const;
 
 // Keep existing entry points working after their panels move into a parent section.
-export type SettingsTab = (typeof TABS)[number]["id"] | "video" | "sessions" | "blocked" | "mobile" | "hotkeys";
+export type SettingsTab =
+  | (typeof TABS)[number]["id"]
+  | "video"
+  | "sessions"
+  | "vault"
+  | "blocked"
+  | "mobile"
+  | "hotkeys";
 const sectionForTab = (tab: SettingsTab) =>
-  tab === "sessions" || tab === "blocked"
+  tab === "sessions" || tab === "vault" || tab === "blocked"
     ? "account"
     : tab === "mobile"
       ? "notifications"
@@ -64,6 +72,7 @@ type SubTab = { id: SettingsTab; label: string };
 const ACCOUNT_TABS: readonly SubTab[] = [
   { id: "account", label: "Overview" },
   { id: "sessions", label: "Sessions" },
+  { id: "vault", label: "Vault" },
   { id: "blocked", label: "Blocked Users" },
 ];
 
@@ -267,6 +276,7 @@ export function SettingsDialog({ open, onOpenChange }: SettingsDialogProps) {
               {activeTab === "mobile" && (
                 <PushNotificationSettings devices={phones} onChanged={() => void reloadPhones()} />
               )}
+              {activeTab === "vault" && <VaultSettings />}
               {activeTab === "blocked" && <BlockedUsersSettings />}
               {activeTab === "accessibility" && <AccessibilitySettings />}
               {activeTab === "desktop" && tabAvailable("desktop") && <DesktopAppSettings />}

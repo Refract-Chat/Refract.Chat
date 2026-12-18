@@ -16,7 +16,7 @@ Refract server ◀── signed webhooks ──┘   │
 
 - **People's apps** connect to the Refract server for everything except media, and to LiveKit directly for the call itself.
 - **The Refract server** issues join tokens, receives LiveKit's webhooks on a separate internal port (`8779`), and calls LiveKit's server API to grant or take away permissions and to remove people.
-- **LiveKit** has its own Redis, separate from Refract's.
+- **LiveKit** has its own Redis, separate from Refract's. It keeps nothing across restarts, so LiveKit never starts on rooms held by a LiveKit that's gone.
 
 Each call is a LiveKit room, named after its channel.
 

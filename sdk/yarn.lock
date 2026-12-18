@@ -999,17 +999,25 @@
   resolved "https://registry.yarnpkg.com/@esbuild/win32-x64/-/win32-x64-0.28.2.tgz#b21affb804cc167c133d95f45b3a1dc1323b9a87"
   integrity sha512-5ebpxr3nWMzrL/rnUI755Jkuee0bHL/Gq0WTF9lvcpv73wAp5eu8MfBUgWK9bhWvZjj7yX8etf/8tI8Ney695g==
 
-"@hpke/common@^1.10.0":
-  version "1.10.1"
-  resolved "https://registry.yarnpkg.com/@hpke/common/-/common-1.10.1.tgz#11f205e5ba24d558c1bd4ac671580d95d488af18"
-  integrity sha512-moJwhmtLtuxiUzzNp1jpfBfx8yefKoO9D/RCR9dmwrnc7qjJqId1rEtQz+lSlU5cabX8daToMSx/7HayXOiaFw==
+"@hpke/common@^1.13.0":
+  version "1.13.0"
+  resolved "https://registry.yarnpkg.com/@hpke/common/-/common-1.13.0.tgz#1dd7b376d987751e339b08217aa44843d1cd3ba4"
+  integrity sha512-PqaJR89RWJQmt/WOGuBLrcrtXtEMbWu91XIbxDjKDTDgKvqvhlxOzQ9BAf9a0Q+yqqbTtQ0pK6KUyVi2WMehbA==
 
-"@hpke/core@1.9.0":
-  version "1.9.0"
-  resolved "https://registry.yarnpkg.com/@hpke/core/-/core-1.9.0.tgz#4eced0597787f51fdb53ad515c3d47a3abc9fe3a"
-  integrity sha512-pFxWl1nNJeQCSUFs7+GAblHvXBCjn9EPN65vdKlYQil2aURaRxfGMO6vBKGqm1YHTKwiAxJQNEI70PbSowMP9Q==
+"@hpke/core@1.10.1":
+  version "1.10.1"
+  resolved "https://registry.yarnpkg.com/@hpke/core/-/core-1.10.1.tgz#b208a7d014d9f12edf8eb6caa728ea0db18d3a11"
+  integrity sha512-VZOk0rHC4vPsbW/fIRz7Q2IviSl0+9dRhP9yi/PmkKVKjj4vZDs1ufkN47twBFLZmiw37YFtTqBrxKAI7dlOrg==
   dependencies:
-    "@hpke/common" "^1.10.0"
+    "@hpke/common" "^1.13.0"
+
+"@hpke/hybridkem-x-wing@0.7.1":
+  version "0.7.1"
+  resolved "https://registry.yarnpkg.com/@hpke/hybridkem-x-wing/-/hybridkem-x-wing-0.7.1.tgz#6a26de27abb11995086fed36bc74879ef16ac21f"
+  integrity sha512-8BdZnfIagg8MFuShruSbVuj7/ujg63eNaRx/EE8dJzMg1keh2Vm8BPAigEu5Zzskgu9zv001yHYdV7PK8K0+aA==
+  dependencies:
+    "@hpke/common" "^1.13.0"
+    mlkem "^2.7.0"
 
 "@jridgewell/gen-mapping@0.4.0-beta.0":
   version "0.4.0-beta.0"
@@ -1047,23 +1055,32 @@
   resolved "https://registry.yarnpkg.com/@noble/ciphers/-/ciphers-2.4.0.tgz#04cf9e0f1cd3d521e8e5ca92dc0c02238180f676"
   integrity sha512-AnjFn0Jv92laAkvMrghlFZq4qQCIN/4DxFV/eooqtC2YTjB7kBeLMS2T9KJX4Dn+ZVXLOwK0lSgqDtx9gvxtiw==
 
-"@noble/hashes@2.2.0":
-  version "2.2.0"
-  resolved "https://registry.yarnpkg.com/@noble/hashes/-/hashes-2.2.0.tgz#22da1d16a469954fce877055d559900a6c73b63b"
-  integrity sha512-IYqDGiTXab6FniAgnSdZwgWbomxpy9FtYvLKs7wCUs2a8RkITG+DFGO1DM9cr+E3/RgADRpFjrKVaJ1z6sjtEg==
-
-"@scure/base@2.2.0":
-  version "2.2.0"
-  resolved "https://registry.yarnpkg.com/@scure/base/-/base-2.2.0.tgz#1311378ed247df6d58f8eb8941921965e97e5747"
-  integrity sha512-b8XEupJibegiXV+tDUseI8oLQc8ei3d/4Jkb2RpbHh3MfE054ov3uIz2dhFkB3FI8iwYkEh0gGCApkrYggkPNg==
-
-"@scure/bip39@2.2.0":
-  version "2.2.0"
-  resolved "https://registry.yarnpkg.com/@scure/bip39/-/bip39-2.2.0.tgz#7a3da0564aa2af919280a12b892d4b57e1bf30be"
-  integrity sha512-T/Bj/YvYMNkIPq6EENO6/rcs2e7qTNuyoUXf0KBFDmp0ZDu0H2X4Lq6yC3i0c8PcWkov5EbW+yQZZbdMmk154A==
+"@noble/curves@2.5.0":
+  version "2.5.0"
+  resolved "https://registry.yarnpkg.com/@noble/curves/-/curves-2.5.0.tgz#ce6cc6fb66e846f7093632fac8428e692004c33f"
+  integrity sha512-5PmvPl+TYtKIANX9oGbLxmwjRI2LDwO4jtu5KdHZxm+jVKpRcs8BGlBj3kZjIPkYnVMyEzEzdSXHtsuhcMuidQ==
   dependencies:
-    "@noble/hashes" "2.2.0"
-    "@scure/base" "2.2.0"
+    "@noble/hashes" "2.5.0"
+
+"@noble/hashes@2.5.0":
+  version "2.5.0"
+  resolved "https://registry.yarnpkg.com/@noble/hashes/-/hashes-2.5.0.tgz#c427384e9fd0a766ae8861c7576efeb565dc75a2"
+  integrity sha512-SJV8dKyHXdSX3YveupF9LGoP5fzCZVsB0uC9m30zc0b3/K6yElQq4VKAaCnw06yr2/sznoE7FrBBFRVtiUi7nA==
+
+"@noble/post-quantum@0.8.0":
+  version "0.8.0"
+  resolved "https://registry.yarnpkg.com/@noble/post-quantum/-/post-quantum-0.8.0.tgz#531187af573dc2f6e6429bbb7a7c2513d97e7146"
+  integrity sha512-9ce7fJde2iItyW7zUS4GH3d3xhOshmLs9+a7Lv1nKyNELuLs0ylq9+wT6ASuERGjac0wH0MqaNlMcCAJRDYAtw==
+  dependencies:
+    "@noble/curves" "2.5.0"
+    "@noble/hashes" "2.5.0"
+
+"@scure/bip39@2.5.0":
+  version "2.5.0"
+  resolved "https://registry.yarnpkg.com/@scure/bip39/-/bip39-2.5.0.tgz#1a57e3b3b3927efbac6e779478562bb2a0df467a"
+  integrity sha512-xkr8ksnPEvrofXL/xO/hPejbGKQgWY7+trEyCOdV7ZcY+mZFbTHCgZEcEaRg73gU8UXXl1NxAlNRKwalsksLnA==
+  dependencies:
+    "@noble/hashes" "2.5.0"
 
 "@socket.io/component-emitter@~3.1.0":
   version "3.1.2"
@@ -1623,6 +1640,11 @@ minipass@^7.1.2, minipass@^7.1.3:
   version "7.1.3"
   resolved "https://registry.yarnpkg.com/minipass/-/minipass-7.1.3.tgz#79389b4eb1bb2d003a9bba87d492f2bd37bdc65b"
   integrity sha512-tEBHqDnIoM/1rXME1zgka9g6Q2lcoCkxHLuc7ODJ5BxbP5d4c2Z5cGgtXAku59200Cx7diuHTOYfSBD8n6mm8A==
+
+mlkem@^2.7.0:
+  version "2.7.2"
+  resolved "https://registry.yarnpkg.com/mlkem/-/mlkem-2.7.2.tgz#c1b77415ead42f65e49768dccd6e22d65111c408"
+  integrity sha512-oXYAlmmosZ2bfe75Hb8zr3Egr3KDH5i0dq3Tlx8bqGwvh4BpGxN1GUFc3zmpl/X+vk4QOh89xmpHbhFrQ+nI3g==
 
 mocha@^12.0.3:
   version "12.0.3"

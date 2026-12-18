@@ -14,10 +14,9 @@ module.exports = {
       },
       version: { type: Sequelize.INTEGER, allowNull: false },
       revision: { type: Sequelize.INTEGER, allowNull: false },
-      encryptedVault: { type: Sequelize.JSON, allowNull: false },
-      recoveryVault: { type: Sequelize.JSON, allowNull: false },
-      recoveryPublicKey: { type: Sequelize.STRING(43), allowNull: false },
-      signature: { type: Sequelize.STRING(86), allowNull: false },
+      slots: { type: Sequelize.JSON, allowNull: false },
+      contents: { type: Sequelize.JSON, allowNull: false },
+      signature: { type: Sequelize.JSON, allowNull: false },
       createdAt: { type: Sequelize.DATE(3), allowNull: false },
       updatedAt: { type: Sequelize.DATE(3), allowNull: false },
     });

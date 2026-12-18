@@ -6,7 +6,9 @@ import {
   toApiErrorResponse,
   VAULT_PASSWORD_MIN_LENGTH,
   VAULT_PASSWORD_MAX_LENGTH,
+  vaultFingerprint,
   type IUserVault,
+  type IVaultPublicKeys,
   type IVaultWrite,
 } from "@refract-chat/sdk";
 import { useAuth } from "../../contexts/AuthContext";
@@ -256,12 +258,12 @@ function VaultPanel({ userGuid }: { userGuid: string }) {
               <details className="text-sm">
                 <summary className="cursor-pointer">Public keys</summary>
                 <dl className="space-y-2 mt-3">
-                  <dt>Encryption (X25519)</dt>
-                  <dd className="font-mono break-all select-text">{vault.publicKeys.encryptionKey}</dd>
-                  <dt>Verification (Ed25519)</dt>
-                  <dd className="font-mono break-all select-text">{vault.publicKeys.signingKey}</dd>
-                  <dt>Recovery (X25519)</dt>
-                  <dd className="font-mono break-all select-text">{vault.recoveryPublicKey}</dd>
+                  <dt>Fingerprint</dt>
+                  <KeyFingerprint publicKeys={vault.publicKeys} />
+                  <dt>Algorithms</dt>
+                  <dd className="text-muted-foreground">
+                    Encryption: X-Wing (ML-KEM-768 + X25519). Signing: Ed25519 + ML-DSA-65.
+                  </dd>
                 </dl>
               </details>
             </div>
@@ -383,4 +385,19 @@ function VaultPanel({ userGuid }: { userGuid: string }) {
       )}
     </section>
   );
+}
+
+/** The keys are several KB, so they're shown by their fingerprint, the same one others compare. */
+function KeyFingerprint({ publicKeys }: { publicKeys: IVaultPublicKeys }) {
+  const [fingerprint, setFingerprint] = useState("");
+  useEffect(() => {
+    let active = true;
+    void vaultFingerprint(publicKeys).then((value) => {
+      if (active) setFingerprint(value);
+    });
+    return () => {
+      active = false;
+    };
+  }, [publicKeys]);
+  return <dd className="font-mono break-all select-text">{fingerprint || "…"}</dd>;
 }

@@ -6,23 +6,36 @@ import {
   type IUserVault,
   type IVaultPublicKeys,
 } from "@refract-chat/sdk";
+import type { Transaction } from "sequelize";
 import { ApplicationError } from "../lib/applicationError";
 import { runTransaction } from "../lib/transaction";
 
-const publicFields = ["version", "userGuid", "encryptionKey", "signingKey"];
-const writeFields = [
-  "version",
-  "revision",
-  "publicKeys",
-  "recoveryPublicKey",
-  "encryptedVault",
-  "recoveryVault",
-  "signature",
+const writeFields = ["version", "revision", "publicKeys", "slots", "contents", "signature"];
+// JSON columns come back as text on some dialects
+const fromJson = (value: any) => (typeof value === "string" ? JSON.parse(value) : value);
+const keyTuple = (keys: IVaultPublicKeys) => [
+  keys.version,
+  keys.userGuid,
+  keys.encryptionKey,
+  keys.signingKey,
+  keys.pqSigningKey,
+  keys.signature.ed25519,
+  keys.signature.mlDsa65,
 ];
 
 export default class VaultService {
-  static async getPublicKeys(userId: number): Promise<IVaultPublicKeys | null> {
-    return database.UserPublicKey.findByPk(userId, { attributes: publicFields, raw: true });
+  static async getPublicKeys(userId: number, transaction?: Transaction): Promise<IVaultPublicKeys | null> {
+    const row = await database.UserPublicKey.findByPk(userId, { transaction });
+    return row
+      ? {
+          version: row.version,
+          userGuid: row.userGuid,
+          encryptionKey: row.encryptionKey,
+          signingKey: row.signingKey,
+          pqSigningKey: row.pqSigningKey,
+          signature: fromJson(row.signature),
+        }
+      : null;
   }
 
   static async get(userId: number): Promise<IUserVault | null> {
@@ -38,10 +51,9 @@ export default class VaultService {
       version: vault.version,
       revision: vault.revision,
       publicKeys,
-      encryptedVault: vault.encryptedVault,
-      recoveryVault: vault.recoveryVault,
-      recoveryPublicKey: vault.recoveryPublicKey,
-      signature: vault.signature,
+      slots: fromJson(vault.slots),
+      contents: fromJson(vault.contents),
+      signature: fromJson(vault.signature),
       createdAt: vault.createdAt.toISOString(),
       updatedAt: vault.updatedAt.toISOString(),
     };
@@ -74,21 +86,17 @@ export default class VaultService {
         );
       }
       if (row) {
-        const keys = await database.UserPublicKey.findByPk(userId, { transaction });
+        const keys = await this.getPublicKeys(userId, transaction);
         // Version 1 permits rewrapping only. Rotation requires a future explicit protocol.
-        if (
-          !keys ||
-          publicFields.some((field) => keys[field] !== snapshot.publicKeys[field]) ||
-          row.recoveryPublicKey !== snapshot.recoveryPublicKey
-        ) {
+        if (!keys || keyTuple(keys).join() !== keyTuple(snapshot.publicKeys).join()) {
           throw new ApplicationError("invalid_parameters", "Vault identity keys cannot be replaced.");
         }
         // Verifying against the unchanged identity above prevents a session token alone overwriting a vault.
         await row.update(
           {
             revision: snapshot.revision,
-            encryptedVault: snapshot.encryptedVault,
-            recoveryVault: snapshot.recoveryVault,
+            slots: snapshot.slots,
+            contents: snapshot.contents,
             signature: snapshot.signature,
           },
           { transaction },
@@ -100,9 +108,8 @@ export default class VaultService {
             userId,
             version: snapshot.version,
             revision: snapshot.revision,
-            recoveryPublicKey: snapshot.recoveryPublicKey,
-            encryptedVault: snapshot.encryptedVault,
-            recoveryVault: snapshot.recoveryVault,
+            slots: snapshot.slots,
+            contents: snapshot.contents,
             signature: snapshot.signature,
           },
           { transaction },

@@ -52,7 +52,9 @@ test("creates a vault only after the phrase is saved, changes its password, and 
   const writes = await page.evaluate(() => (window as any).vaultHarness.writes);
   expect(writes.map((write: any) => write.revision)).toEqual([1, 2, 3]);
   expect(writes[2].publicKeys).toEqual(writes[0].publicKeys);
-  expect(writes[2].recoveryPublicKey).toEqual(writes[0].recoveryPublicKey);
+  const recoverySlot = (write: any) => write.slots.find((slot: any) => slot.type === "recovery");
+  expect(recoverySlot(writes[2])).toEqual(recoverySlot(writes[0]));
+  expect(writes[2].contents).toEqual(writes[0].contents);
   expect(JSON.stringify(writes)).not.toContain(phrase);
   expect(JSON.stringify(writes)).not.toContain(password);
   const storage = await page.evaluate(() => JSON.stringify([localStorage, sessionStorage]));

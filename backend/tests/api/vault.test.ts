@@ -1,7 +1,7 @@
 import { describe, it, before, after, beforeEach } from "mocha";
 import assert from "node:assert/strict";
 import type http from "node:http";
-import { createVault, changeVaultPassword, unlockVault } from "@refract-chat/sdk";
+import { createVault, changeVaultPassword, unlockVault, verifyVaultPublicKeys } from "@refract-chat/sdk";
 import { createTestServer, createTestUser, apiFetch } from "../helpers";
 import database from "../../models";
 
@@ -34,13 +34,14 @@ describe("user vault API", () => {
     assert.equal((await write(vault)).res.status, 201);
     const own = await read();
     assert.equal(own.res.headers.get("cache-control"), "no-store");
-    assert.deepEqual(own.json.vault.encryptedVault, vault.encryptedVault);
+    assert.deepEqual([own.json.vault.slots, own.json.vault.contents], [vault.slots, vault.contents]);
     assert.equal((await read("/vault", peer.token)).json.vault, null);
     const published = await read(`/vault/keys/${encodeURIComponent(guid)}`, peer.token);
     assert.deepEqual(published.json, { success: true, publicKeys: vault.publicKeys });
+    assert.equal(await verifyVaultPublicKeys(published.json.publicKeys), true);
     const profile = await read(`/user/${encodeURIComponent(guid)}/profile`, peer.token);
     assert.equal(profile.res.status, 200);
-    assert.equal(JSON.stringify(profile.json).includes(vault.encryptedVault.ciphertext), false);
+    assert.equal(JSON.stringify(profile.json).includes(vault.contents.ciphertext), false);
     assert.equal((await write(vault)).res.status, 409);
     assert.equal(await database.UserVault.count(), 1);
     assert.equal(await database.UserPublicKey.count(), 1);
@@ -68,7 +69,10 @@ describe("user vault API", () => {
     const { vault } = await createVault(guid, password);
     assert.equal((await write(vault, "POST", peer.token)).res.status, 400);
     assert.equal((await write({ ...vault, password })).res.status, 400);
-    assert.equal((await write({ ...vault, encryptedVault: { ...vault.encryptedVault, kdf: "none" } })).res.status, 400);
+    assert.equal(
+      (await write({ ...vault, slots: [{ ...vault.slots[0], kdf: "none" }, vault.slots[1]] })).res.status,
+      400,
+    );
     assert.equal(await database.UserVault.count(), 0);
     assert.equal(await database.UserPublicKey.count(), 0);
     await write(vault);
@@ -76,7 +80,7 @@ describe("user vault API", () => {
     const replacement = await createVault(guid, password);
     const signedReplacement = await changeVaultPassword(replacement.vault, guid, password, "replacement password");
     assert.equal((await write(signedReplacement, "PUT")).res.status, 400);
-    assert.deepEqual((await read()).json.vault.encryptedVault, vault.encryptedVault);
+    assert.deepEqual((await read()).json.vault.contents, vault.contents);
   });
 
   it("removes both records when the vault or its owner is deleted", async () => {

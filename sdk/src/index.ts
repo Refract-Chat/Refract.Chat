@@ -103,8 +103,11 @@ export * from "./pushRelay.js";
 
 // push notifications: sealing them for one phone, and what each account wants pushed
 export * from "./pushCrypto.js";
-export * from "./vaultCrypto.js";
 export * from "./pushPreferences.js";
+
+// the person's vault, and conversations encrypted with its keys (website/src/docs/internals/e2ee.md)
+export * from "./vaultCrypto.js";
+export * from "./conversationCrypto.js";
 
 // a message as one line of preview text, spoilers hidden
 export * from "./messagePreview.js";

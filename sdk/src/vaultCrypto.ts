@@ -1,17 +1,32 @@
 import { generateMnemonic, mnemonicToEntropy } from "@scure/bip39";
 import { wordlist } from "@scure/bip39/wordlists/english.js";
-import { CipherSuite, HkdfSha256, Aes256Gcm } from "@hpke/core";
-import { XWing } from "@hpke/hybridkem-x-wing";
-import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
-import { bytesToBase64Url, base64UrlToBytes } from "./pushCrypto.js";
 import { isGuidOfType } from "./guid.js";
+import {
+  ML_DSA_KEY,
+  WRAPPED_KEY,
+  XWING_ENC,
+  XWING_KEY,
+  bytes,
+  encode,
+  encodedLength,
+  exactFields,
+  identityKeys,
+  isSignature,
+  json,
+  object,
+  random,
+  sign,
+  suite,
+  utf8,
+  verify,
+} from "./identityCrypto.js";
 import type {
   IUnlockedVault,
   IVaultContents,
   IVaultPasswordSlot,
   IVaultPublicKeys,
+  IVaultIdentity,
   IVaultRecoverySlot,
-  IVaultSignature,
   IVaultSlot,
   IVaultWrite,
 } from "./types/vault.js";
@@ -21,44 +36,10 @@ export const VAULT_PASSWORD_MAX_LENGTH = 1024;
 export const VAULT_PBKDF2_ITERATIONS = 600_000;
 const MAX_SLOTS = 8;
 const MAX_CONTENTS_BYTES = 48 * 1024;
-// X-Wing (ML-KEM-768 + X25519) public key and encapsulation; ML-DSA-65 public key and signature
-const XWING_KEY = 1216;
-const XWING_ENC = 1120;
-const ML_DSA_KEY = 1952;
-const ML_DSA_SIGNATURE = 3309;
-// an Ed25519 PKCS#8 private key, and a 32-byte vault key with its 16-byte tag
+// an Ed25519 PKCS#8 private key
 const ED25519_PKCS8 = 48;
-const WRAPPED_KEY = 48;
 
-const utf8 = new TextEncoder();
-// X-Wing HPKE base mode; Web Crypto is loaded only when it is first used
-const suite = new CipherSuite({ kem: new XWing(), kdf: new HkdfSha256(), aead: new Aes256Gcm() });
 const recoveryInfo = utf8.encode("refract-vault-recovery-v1");
-const mlDsaContext = { context: utf8.encode("refract-vault-v1") };
-const encode = bytesToBase64Url;
-const random = (size: number) => crypto.getRandomValues(new Uint8Array(size));
-const json = (value: unknown) => utf8.encode(JSON.stringify(value));
-const bytes = (value: string): Uint8Array<ArrayBuffer> => {
-  const decoded = base64UrlToBytes(value);
-  if (!decoded) throw new Error("Invalid vault encoding.");
-  return new Uint8Array(decoded);
-};
-
-const object = (value: unknown): value is Record<string, unknown> =>
-  !!value && typeof value === "object" && !Array.isArray(value);
-const exactFields = (value: Record<string, unknown>, fields: string[]) =>
-  Object.keys(value).length === fields.length && fields.every((field) => Object.hasOwn(value, field));
-const encodedLength = (value: unknown, min: number, max = min) => {
-  if (typeof value !== "string" || value.length > Math.ceil((max * 4) / 3)) return false;
-  const decoded = base64UrlToBytes(value);
-  return !!decoded && decoded.length >= min && decoded.length <= max;
-};
-
-const isSignature = (value: unknown): value is IVaultSignature =>
-  object(value) &&
-  exactFields(value, ["ed25519", "mlDsa65"]) &&
-  encodedLength(value.ed25519, 64) &&
-  encodedLength(value.mlDsa65, ML_DSA_SIGNATURE);
 
 export function isVaultPublicKeys(value: unknown): value is IVaultPublicKeys {
   return (
@@ -163,48 +144,6 @@ const writeStatement = (vault: Omit<IVaultWrite, "signature">) =>
 const slotAad = (type: IVaultSlot["type"], keys: IVaultPublicKeys) =>
   json(["refract-vault-slot-v1", type, keyTuple(keys)]);
 const contentsAad = (keys: IVaultPublicKeys) => json(["refract-vault-contents-v1", keyTuple(keys)]);
-
-/** The private keys, imported from the decrypted contents, with the public halves they derive. */
-async function identityKeys(unlocked: IUnlockedVault) {
-  const signing = await crypto.subtle.importKey("pkcs8", bytes(unlocked.signingKey), "Ed25519", true, ["sign"]);
-  const seed = bytes(unlocked.pqSigningSeed);
-  const encryptionSeed = bytes(unlocked.encryptionSeed);
-  try {
-    const pq = ml_dsa65.keygen(seed);
-    const encryption = await suite.kem.deriveKeyPair(encryptionSeed);
-    const publicKeys: Omit<IVaultPublicKeys, "signature"> = {
-      version: 1,
-      userGuid: unlocked.userGuid,
-      encryptionKey: encode(new Uint8Array(await suite.kem.serializePublicKey(encryption.publicKey))),
-      signingKey: (await crypto.subtle.exportKey("jwk", signing)).x!,
-      pqSigningKey: encode(pq.publicKey),
-    };
-    return { signing, pqSecretKey: pq.secretKey, publicKeys };
-  } finally {
-    seed.fill(0);
-    encryptionSeed.fill(0);
-  }
-}
-type IdentityKeys = Awaited<ReturnType<typeof identityKeys>>;
-
-async function sign(message: Uint8Array<ArrayBuffer>, keys: IdentityKeys): Promise<IVaultSignature> {
-  return {
-    ed25519: encode(new Uint8Array(await crypto.subtle.sign("Ed25519", keys.signing, message))),
-    mlDsa65: encode(ml_dsa65.sign(message, keys.pqSecretKey, mlDsaContext)),
-  };
-}
-
-async function verify(message: Uint8Array<ArrayBuffer>, signature: IVaultSignature, keys: IVaultPublicKeys) {
-  try {
-    const key = await crypto.subtle.importKey("raw", bytes(keys.signingKey), "Ed25519", false, ["verify"]);
-    return (
-      (await crypto.subtle.verify("Ed25519", key, bytes(signature.ed25519), message)) &&
-      ml_dsa65.verify(bytes(signature.mlDsa65), message, bytes(keys.pqSigningKey), mlDsaContext)
-    );
-  } catch {
-    return false;
-  }
-}
 
 /** Whether someone's published keys are well formed and signed by themselves. Check this before trusting them. */
 export async function verifyVaultPublicKeys(keys: unknown): Promise<boolean> {
@@ -357,8 +296,8 @@ async function sealContents(
   }
 }
 
-async function signWrite(vault: Omit<IVaultWrite, "signature">, keys: IdentityKeys): Promise<IVaultWrite> {
-  return { ...vault, signature: await sign(writeStatement(vault), keys) };
+async function signWrite(vault: Omit<IVaultWrite, "signature">, identity: IVaultIdentity): Promise<IVaultWrite> {
+  return { ...vault, signature: await sign(writeStatement(vault), identity) };
 }
 
 /** Generates independent identity keys and a fresh 256-bit, 24-word BIP39 recovery phrase locally. */
@@ -378,11 +317,8 @@ export async function createVault(
     pqSigningSeed: encode(random(32)),
     contacts: [],
   };
-  const keys = await identityKeys(unlocked);
-  const publicKeys: IVaultPublicKeys = {
-    ...keys.publicKeys,
-    signature: await sign(keysStatement(keys.publicKeys), keys),
-  };
+  const { identity, publicKeys: unsigned } = await identityKeys(unlocked);
+  const publicKeys: IVaultPublicKeys = { ...unsigned, signature: await sign(keysStatement(unsigned), identity) };
   const recoveryPhrase = generateMnemonic(wordlist, 256);
   const recovery = await recoveryKeyPair(recoveryPhrase);
   const recoveryKey = encode(new Uint8Array(await suite.kem.serializePublicKey(recovery.publicKey)));
@@ -393,10 +329,13 @@ export async function createVault(
       await recoverySlot(vaultKey, publicKeys, recoveryKey),
     ];
     const contents = await sealContents(vaultKey, unlocked, publicKeys);
-    return { vault: await signWrite({ version: 1, revision: 1, publicKeys, slots, contents }, keys), recoveryPhrase };
+    return {
+      vault: await signWrite({ version: 1, revision: 1, publicKeys, slots, contents }, identity),
+      recoveryPhrase,
+    };
   } finally {
     vaultKey.fill(0);
-    keys.pqSecretKey.fill(0);
+    identity.pqSigningKey.fill(0);
   }
 }
 
@@ -417,9 +356,9 @@ async function open(vault: IVaultWrite, userGuid: string, secret: string, recove
     );
     const unlocked: unknown = JSON.parse(new TextDecoder().decode(plaintext));
     if (!isUnlockedVault(unlocked) || unlocked.userGuid !== userGuid) throw new Error();
-    const keys = await identityKeys(unlocked);
-    keys.pqSecretKey.fill(0);
-    if (keyTuple(keys.publicKeys).join() !== keyTuple(vault.publicKeys).join()) throw new Error();
+    const { identity, publicKeys } = await identityKeys(unlocked);
+    identity.pqSigningKey.fill(0);
+    if (keyTuple(publicKeys).join() !== keyTuple(vault.publicKeys).join()) throw new Error();
     return { vaultKey, unlocked };
   } catch {
     throw new Error(
@@ -454,7 +393,7 @@ export async function changeVaultPassword(
 ): Promise<IVaultWrite> {
   checkPassword(password);
   const { vaultKey, unlocked } = await open(vault, userGuid, secret, recovery);
-  const keys = await identityKeys(unlocked);
+  const { identity } = await identityKeys(unlocked);
   try {
     const slots = [
       ...vault.slots.filter((slot) => slot.type !== "password"),
@@ -462,10 +401,15 @@ export async function changeVaultPassword(
     ];
     return await signWrite(
       { version: 1, revision: vault.revision + 1, publicKeys: vault.publicKeys, slots, contents: vault.contents },
-      keys,
+      identity,
     );
   } finally {
     vaultKey.fill(0);
-    keys.pqSecretKey.fill(0);
+    identity.pqSigningKey.fill(0);
   }
+}
+
+/** The unlocked vault's keys, imported once for signing and for opening key shares. Client memory only. */
+export async function importVaultIdentity(unlocked: IUnlockedVault): Promise<IVaultIdentity> {
+  return (await identityKeys(unlocked)).identity;
 }

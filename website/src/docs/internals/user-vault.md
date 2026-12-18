@@ -92,12 +92,8 @@ follows, `keyTuple` is `[1, userGuid, encryptionKey, signingKey, pqSigningKey]`.
 
 ## Limits and trade-offs
 
-- **Conversations:** the vault doesn't encrypt them yet. It holds the identity they
-  will use.
-- **Messages will be signed classically:** when they're encrypted, individual messages
-  will be signed with the Ed25519 half only. An ML-DSA-65 signature is about 3.3 KB,
-  and forging a classical one needs an attacker active at the time. Signal's PQXDH and
-  iMessage's PQ3 make the same call.
+- **Conversations** are encrypted with this identity: see
+  [Encrypted conversations](e2ee.md).
 - **Trusting keys:** a published key alone doesn't prove whose it is when the server
   is malicious. Clients pin keys in the vault's `contacts`.
 - **Rollback:** revisions stop concurrent stale writes to an honest server, but

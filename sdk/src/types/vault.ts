@@ -76,6 +76,14 @@ export interface IUnlockedVault {
   contacts: IVaultContact[];
 }
 
+/** The unlocked identity's keys, imported for signing and for opening key shares. Client memory only. */
+export interface IVaultIdentity {
+  userGuid: string;
+  signingKey: CryptoKey; // Ed25519, not extractable
+  pqSigningKey: Uint8Array; // ML-DSA-65 secret key
+  encryptionKey: CryptoKey; // X-Wing private key
+}
+
 export interface IVaultResponse extends IApiResponse {
   vault: IUserVault | null;
 }

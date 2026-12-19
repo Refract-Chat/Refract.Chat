@@ -500,6 +500,7 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: write
+      pull-requests: write
     concurrency:
       group: github-release
       cancel-in-progress: false
@@ -555,3 +556,17 @@ jobs:
           gh release list --limit 200 --json tagName,createdAt --jq \
             '[.[] | select(.tagName | test("-develop\\."))] | sort_by(.createdAt) | reverse | .[10:] | .[].tagName' |
             while read -r tag; do gh release delete "$tag" --cleanup-tag --yes; done
+      # the open develop → main PR keeps one comment by this workflow, edited to link the newest prerelease
+      - if: env.RELEASE_CHANNEL == 'develop'
+        run: |
+          pr="$(gh pr list --base main --head develop --state open --json number --jq '.[0].number // empty')"
+          [ -n "$pr" ] || exit 0
+          releases="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases"
+          files="$releases/download/$RELEASE_TAG"
+          gh pr comment "$pr" --edit-last --create-if-none --body "Newest develop prerelease: [$RELEASE_VERSION]($releases/tag/$RELEASE_TAG), of $RELEASE_COMMIT.
+
+          - Windows: [Refract.Chat-Setup-$RELEASE_VERSION.exe]($files/Refract.Chat-Setup-$RELEASE_VERSION.exe)
+          - Linux: [Refract.Chat-$RELEASE_VERSION.AppImage]($files/Refract.Chat-$RELEASE_VERSION.AppImage)
+          - Android: [Refract.Chat-$RELEASE_VERSION.apk]($files/Refract.Chat-$RELEASE_VERSION.apk)
+          - Server image: \`$IMAGE:$RELEASE_VERSION\`
+          - SDK: \`npm install @refract-chat/sdk@$RELEASE_VERSION\`"

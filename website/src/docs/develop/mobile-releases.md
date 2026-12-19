@@ -52,7 +52,7 @@ Develop builds use `chat.refract.app.dev` and `chat.refract.app.dev.Notification
 
 ## Native builds from CI
 
-Every release run, develop included, builds the Android APK before the approval (`mobile-android`, [releasing](releasing.md)): `eas build --local` on the CI runner, with the keystore and version code EAS holds. A release builds the `production` profile, which increments the `versionCode`; develop builds `preview`, which keeps the current one, so each installs over the one before. The job refuses an APK that isn't `chat.refract.app` or isn't signed with the certificate in the `APK_CERT_SHA256` variable, and `github-release` attaches it as `Refract.Chat-<version>.apk`. The plugin `eas build --local` runs is pinned in `.github/actions/eas`, and runs without `EXPO_TOKEN`.
+Every release run, develop included, builds the Android APK before anything is published (`mobile-android`, [releasing](releasing.md)): `eas build --local` on the CI runner, with the keystore and version code EAS holds. A release builds the `production` profile, which increments the `versionCode`; develop builds `preview`, which keeps the current one, so each installs over the one before. The job refuses an APK that isn't `chat.refract.app` or isn't signed with the certificate in the `APK_CERT_SHA256` variable, and `github-release` attaches it as `Refract.Chat-<version>.apk`. The plugin `eas build --local` runs is pinned in `.github/actions/eas`, and runs without `EXPO_TOKEN`.
 
 A release run, once approved, also runs `mobile-ship-ios`, which queues a production iOS build with automatic TestFlight submission; `meta` refuses a release outside `main` before anything is built. It doesn't run for develop prereleases. Between releases, **Run workflow** on the `mobile native` workflow, on `main`, queues one without submitting (`.github/workflows/mobile-native.yml`). Both use `--non-interactive --no-wait`, so a successful job means EAS accepted the build request. Follow the EAS links in the job log for the final build and TestFlight submission results. Retrying creates another build and increments its build number.
 
@@ -82,12 +82,12 @@ Production iOS builds automatically increment the build number stored on EAS (`c
 
 Release builds take new JavaScript from EAS Update without a reinstall. CI publishes an update on the run's channel, the same channel the server image and desktop app get ([releasing](../develop/releasing.md)), and each build follows the channel its profile in `eas.json` names:
 
-| Channel   | Followed by         | Published by CI's `mobile-eas-update` job                       |
-| --------- | ------------------- | --------------------------------------------------------------- |
-| `latest`  | `production` builds | a release `vX.Y.Z`                                              |
-| `develop` | `preview` builds    | the ready `develop → main` PR, or **Run workflow** on `develop` |
+| Channel   | Followed by         | Published by CI's `mobile-eas-update` job              |
+| --------- | ------------------- | ------------------------------------------------------ |
+| `latest`  | `production` builds | a release `vX.Y.Z`                                     |
+| `develop` | `preview` builds    | a merge to `develop`, or **Run workflow** on `develop` |
 
-CI publishes only `latest` and `develop`, matching Docker and desktop, and only once the run is approved. Feature pull requests don't publish updates.
+CI publishes only `latest` and `develop`, matching Docker and desktop, and only once every check and build has passed. Feature pull requests don't publish updates.
 
 Every update is built as production (`APP_VARIANT=production`, the `production` EAS environment), so any build made from the same native code can run any channel's. Each GitHub release's `release.json` lists the update's runtimes at `platforms.android.runtimeVersion` and `platforms.ios.runtimeVersion` ([format](../develop/releasing.md#the-release-manifest)). `platforms.android.downloads` also names the release's APK. For a build switcher, `Updates.setUpdateRequestHeadersOverride({ "expo-channel-name": id })` moves an app to another channel, then `fetchUpdateAsync()` and `reloadAsync()` load it. There's no switcher in the app yet.
 

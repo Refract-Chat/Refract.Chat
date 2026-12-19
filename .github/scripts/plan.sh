@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
 # What this run checks (.github/workflows/checks.yml), written as step outputs:
 #
-#   full      every check: the merge queue, a ready PR into main, a release tag, a run on develop or main
-#   release   whether it then builds and publishes: a tag, the ready develop -> main PR, a run on develop,
-#             a run on main with a version
+#   full      every check: the merge queue, a ready PR into main, a merge to develop, a release tag, a run on
+#             develop or main
+#   release   whether it then builds and publishes: a merge to develop, a tag, a run on develop, a run on main
+#             with a version
 #   <area>    quick runs only check the areas that changed since the merge base with the target branch
 #             (develop for branch pushes and PRs into develop, main for PRs into main)
 #
-# Inputs are the event's fields, set by the workflow: EVENT, REF_TYPE, REF_NAME, BASE_REF, HEAD_REF,
-# HEAD_REPO, REPO, DRAFT, VERSION (Run workflow's).
+# Inputs are the event's fields, set by the workflow: EVENT, REF_TYPE, REF_NAME, BASE_REF, DRAFT, VERSION
+# (Run workflow's).
 set -euo pipefail
 
 full=false
@@ -17,17 +18,15 @@ base=develop
 
 case "$EVENT" in
   push)
-    if [ "$REF_TYPE" = "tag" ]; then
+    # ci.yml's tags and merges to develop; branch.yml's pushes to other branches get the quick checks
+    if [ "$REF_TYPE" = "tag" ] || [ "$REF_NAME" = "develop" ]; then
       full=true
       release=true
     fi
     ;;
   pull_request)
     base="$BASE_REF"
-    if [ "$base" = "main" ] && [ "$DRAFT" != "true" ]; then
-      full=true
-      if [ "$HEAD_REF" = "develop" ] && [ "$HEAD_REPO" = "$REPO" ]; then release=true; fi
-    fi
+    if [ "$base" = "main" ] && [ "$DRAFT" != "true" ]; then full=true; fi
     ;;
   merge_group)
     full=true

@@ -343,7 +343,7 @@ function BuildChannels({ update }: { update: AppUpdateState }) {
 
 /** the desktop app's version and its update */
 function UpdatesSection() {
-  const { state, check, install } = useAppUpdate();
+  const { state, check, install } = useAppUpdate({ shown: true });
   if (!state) return null;
   const { status } = state;
   const busy = status.state === "checking" || status.state === "downloading";

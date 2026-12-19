@@ -30,9 +30,7 @@ concurrency:
   cancel-in-progress: ${{ !(github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
 
 jobs:
-  # the develop → main PR's commits are develop's, which develop's own run checks
   ci:
-    if: github.event_name != 'pull_request' || github.head_ref != 'develop'
     concurrency:
       group: ci-${{ github.ref }}-checks
       cancel-in-progress: ${{ github.event_name == 'push' && github.ref == 'refs/heads/develop' }}
@@ -278,7 +276,8 @@ jobs:
           echo "Approved for release."
 
   # a develop run that finishes after develop has moved on leaves the channel to the newer run. approve is
-  # skipped for develop, so this runs when nothing before it (checks, builds, approval) failed.
+  # skipped for develop, so this runs when nothing before it (checks, builds, approval) failed; so does every
+  # publishing job, as GitHub skips a job when any job before it, not only its needs, was skipped.
   current:
     needs: [ci, approve]
     if: ${{ !failure() && !cancelled() && needs.ci.outputs.release == 'true' }}
@@ -300,7 +299,7 @@ jobs:
 
   docker-publish:
     needs: [ci, current]
-    if: needs.current.outputs.current == 'true'
+    if: ${{ !failure() && !cancelled() && needs.current.outputs.current == 'true' }}
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -330,7 +329,7 @@ jobs:
   # (X.Y.Z, X.Y, latest), develop only develop.
   website-publish:
     needs: [ci, current]
-    if: needs.current.outputs.current == 'true'
+    if: ${{ !failure() && !cancelled() && needs.current.outputs.current == 'true' }}
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -368,7 +367,7 @@ jobs:
   # records the provenance. It ships the SDK build every check ran against, so package scripts are skipped.
   sdk-publish:
     needs: [ci, current]
-    if: needs.current.outputs.current == 'true'
+    if: ${{ !failure() && !cancelled() && needs.current.outputs.current == 'true' }}
     runs-on: ubuntu-24.04
     environment: release
     permissions:
@@ -408,7 +407,7 @@ jobs:
   # EXPO_TOKEN is only on the steps that run eas, never while dependencies install.
   mobile-eas-update:
     needs: [ci, current]
-    if: needs.current.outputs.current == 'true'
+    if: ${{ !failure() && !cancelled() && needs.current.outputs.current == 'true' }}
     runs-on: ubuntu-24.04
     environment: release
     concurrency:
@@ -451,7 +450,7 @@ jobs:
   # The fingerprint check runs before EXPO_TOKEN is present; only eas build gets it.
   mobile-ship-ios:
     needs: [ci, current]
-    if: needs.current.outputs.current == 'true' && contains(needs.ci.outputs.release-env, 'RELEASE_KIND=stable') && vars.SKIP_IOS_SHIP != 'true'
+    if: ${{ !failure() && !cancelled() && needs.current.outputs.current == 'true' && contains(needs.ci.outputs.release-env, 'RELEASE_KIND=stable') && vars.SKIP_IOS_SHIP != 'true' }}
     continue-on-error: true
     runs-on: ubuntu-24.04
     environment: release
@@ -507,6 +506,7 @@ jobs:
         sdk-publish,
         mobile-eas-update,
       ]
+    if: ${{ !failure() && !cancelled() && needs.current.outputs.current == 'true' }}
     runs-on: ubuntu-24.04
     permissions:
       contents: write

@@ -23,13 +23,19 @@ permissions:
   contents: read
 
 # A newer push to the same PR replaces a run still checking. A run that may release (a push or Run workflow)
-# is never cancelled, so nothing stops halfway through publishing; one left behind by develop skips publishing.
+# is never cancelled as a whole, so nothing stops halfway through publishing. A push to develop cancels the
+# checks and builds of an older develop run (each job's concurrency), which then publishes nothing.
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ !(github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
 
 jobs:
+  # the develop → main PR's commits are develop's, which develop's own run checks
   ci:
+    if: github.event_name != 'pull_request' || github.head_ref != 'develop'
+    concurrency:
+      group: ci-${{ github.ref }}-checks
+      cancel-in-progress: ${{ github.event_name == 'push' && github.ref == 'refs/heads/develop' }}
     uses: ./.github/workflows/checks.yml
 
   # BUILD: things that never change once made, named by the version. Nothing here is a channel yet.
@@ -37,6 +43,9 @@ jobs:
   docker-build:
     needs: ci
     if: needs.ci.outputs.release == 'true'
+    concurrency:
+      group: ci-${{ github.ref }}-docker-build
+      cancel-in-progress: ${{ github.event_name == 'push' && github.ref == 'refs/heads/develop' }}
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -70,6 +79,9 @@ jobs:
   electron-linux:
     needs: ci
     if: needs.ci.outputs.release == 'true'
+    concurrency:
+      group: ci-${{ github.ref }}-electron-linux
+      cancel-in-progress: ${{ github.event_name == 'push' && github.ref == 'refs/heads/develop' }}
     runs-on: ubuntu-24.04
     container: electronuserland/builder:24-10.26@sha256:22c93521ff6ea682e7ef153bb4846d90b769aa3b3f3f3be9ec9090aabc3e877c
     environment: signing
@@ -118,6 +130,9 @@ jobs:
   electron-windows:
     needs: ci
     if: needs.ci.outputs.release == 'true'
+    concurrency:
+      group: ci-${{ github.ref }}-electron-windows
+      cancel-in-progress: ${{ github.event_name == 'push' && github.ref == 'refs/heads/develop' }}
     runs-on: ubuntu-24.04
     container:
       image: electronuserland/builder:24-wine-10.26@sha256:f3a8d451994c881d0972e7b1846ee4d4fdc15eb41fc6b1f350b38cbf99ca90fe
@@ -172,6 +187,9 @@ jobs:
   mobile-android:
     needs: ci
     if: needs.ci.outputs.release == 'true'
+    concurrency:
+      group: ci-${{ github.ref }}-mobile-android
+      cancel-in-progress: ${{ github.event_name == 'push' && github.ref == 'refs/heads/develop' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     environment: release
@@ -480,7 +498,15 @@ jobs:
   # a prerelease for develop, the release for vX.Y.Z. Publishing creates the tag when the run has none
   # (develop, and Run workflow on main); a tag made by this token starts no run.
   github-release:
-    needs: [ci, current, docker-publish, website-publish, sdk-publish, mobile-eas-update]
+    needs:
+      [
+        ci,
+        current,
+        docker-publish,
+        website-publish,
+        sdk-publish,
+        mobile-eas-update,
+      ]
     runs-on: ubuntu-24.04
     permissions:
       contents: write

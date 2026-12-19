@@ -48,13 +48,13 @@ The workflow is `.github/workflows/ci.yml`: the checks (`checks.yml`), then, for
 
 A release run goes in this order:
 
-| Step    | Jobs                                                                                                                     | Makes                                                                                                   |
-| ------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
-| checks  | `ci / meta`, `ci / sdk-build`, every check                                                                               | the version and channel; `sdk/dist`                                                                     |
-| build   | `docker-build`, `electron-linux`, `electron-windows`, `mobile-android`                                                   | the image at its version, the signed installers and APK                                                 |
-| approve | `approve` (the `release-approval` environment), a `vX.Y.Z` release only, which fails unless a reviewer approved the run  | nothing: the run waits for a reviewer                                                                   |
-| publish | `current`, then `docker-publish`, `website-publish`, `sdk-publish`, `mobile-eas-update`; releases also `mobile-ship-ios` | the channels pointed at the builds; the SDK; the website image; the mobile update; the iOS build queued |
-| release | `github-release`                                                                                                         | the GitHub release, published once every file is on it                                                  |
+| Step    | Jobs                                                                                                                     | Makes                                                                                                    |
+| ------- | ------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| checks  | `ci / meta`, `ci / sdk-build`, every check                                                                               | the version and channel; `sdk/dist`                                                                      |
+| build   | `docker-build`, `electron-linux`, `electron-windows`, `mobile-android`                                                   | the image at its version, the signed installers and APK                                                  |
+| approve | `approve` (the `release-approval` environment), a `vX.Y.Z` release only, which fails unless a reviewer approved the run  | nothing: the run waits for a reviewer                                                                    |
+| publish | `current`, then `docker-publish`, `website-publish`, `sdk-publish`, `mobile-eas-update`; releases also `mobile-ship-ios` | the channels pointed at the builds; the SDK; the website image; the mobile update; the iOS build queued  |
+| release | `github-release`                                                                                                         | the GitHub release, published once every file is on it; for develop, the release PR's comment linking it |
 
 **Builds never change once made; releasing points channels at them.**
 
@@ -226,7 +226,7 @@ A refused **Run workflow** leaves nothing behind: run it again. Delete a refused
 
 Every push runs the quick checks for what it changed; open a pull request into `develop`, and the merge queue runs everything before it lands. Run the integration and browser suites locally when a change needs them.
 
-Once it lands, its merge publishes a develop prerelease: set `DOCKER_TAG=develop`, choose **develop** in desktop Build Selection, or install the prerelease's APK.
+Once it lands, its merge publishes a develop prerelease: set `DOCKER_TAG=develop`, choose **develop** in desktop Build Selection, or install the prerelease's APK. The open release PR has one comment, kept up to date, with the newest prerelease's downloads.
 
 ## Failure and recovery
 

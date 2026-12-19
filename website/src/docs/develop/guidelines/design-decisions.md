@@ -78,6 +78,6 @@ The mobile app uses the SDK directly. Its native modules (LiveKit, `modules/call
 - **The SDK is built once** (`sdk-build`), and every job that needs it installs that build (`.github/actions/setup`), so a job installs only its own package. Don't add per-job SDK builds.
 - **The server image** (`Dockerfile`) builds the SDK and the frontend, and serves the frontend's `dist/` from the backend image (`scripts/server-wrapper.sh`, pm2).
 - **Versions and channels are decided in one place,** `scripts/release.sh meta`, and handed to every release job by the `meta` job: `latest` for a `vX.Y.Z` release, `develop` for a prerelease. Don't compute them anywhere else. Local builds stay `1.0.0`.
-- **Nothing publishes before approval:** release jobs need the builds and the `approve` job, which waits for every check and build, then for a reviewer.
+- **Nothing publishes before every check and build passes:** release jobs need the `approve` job, which waits for them, and for a `vX.Y.Z` release also for a reviewer.
 - Branches go `feature → PR → merge queue → develop → PR → main → tag vX.Y.Z`. Read [Releasing](../releasing.md) before touching release jobs.
 - **A new CI check** is added to that package's `ready` and to the table in [Checks & tests](../checks.md#ci-jobs-and-where-each-runs-locally).

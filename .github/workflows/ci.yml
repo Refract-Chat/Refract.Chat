@@ -211,6 +211,9 @@ jobs:
       - uses: ./.github/actions/eas
         with:
           google-services: ${{ secrets.GOOGLE_SERVICES_JSON }}
+      # the app's version is the release's (app.config.js reads package.json)
+      - working-directory: mobile
+        run: npm version "$RELEASE_VERSION" --no-git-tag-version --allow-same-version
       - working-directory: mobile
         run: node scripts/check-fingerprint.mjs android "$PROFILE"
       - working-directory: mobile
@@ -421,6 +424,9 @@ jobs:
         with:
           packages: mobile
       - uses: ./.github/actions/eas
+      # the update carries the release's version, which the app shows while running it
+      - working-directory: mobile
+        run: npm version "$RELEASE_VERSION" --no-git-tag-version --allow-same-version
       # latest and develop each have an EAS channel and a branch of the same name
       - working-directory: mobile
         env:
@@ -472,6 +478,9 @@ jobs:
       - uses: ./.github/actions/eas
         with:
           google-services: ${{ secrets.GOOGLE_SERVICES_JSON }}
+      # EAS uploads the working tree, so the cloud build gets this version
+      - working-directory: mobile
+        run: npm version "$RELEASE_VERSION" --no-git-tag-version --allow-same-version
       - working-directory: mobile
         run: yarn check:fingerprint:ios
       # EAS asks Apple for its longest token lifetime, which can produce 401s with valid keys:

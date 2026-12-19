@@ -75,7 +75,7 @@ A release run goes in this order:
 
 **Why the build number is there.** It keeps builds apart and in order. electron-updater only installs a newer version on its channel, so two develop builds both called `1.9.12-develop` would never update to each other. `1.9.12-develop.1413` sorts below `1.9.12`, so the next release overtakes every develop build before it. The offset keeps the numbers above those GitLab gave earlier builds.
 
-**Where the version shows up:** the Version line in Settings (web and desktop), the image tag and its `org.opencontainers.image.version` label, the installer names, the SDK's npm version, the EAS update's message, and the GitHub release and its `release.json`. The commit is shown beside it in Settings, as `commit` in `release.json`, and in the image's `org.opencontainers.image.revision` label.
+**Where the version shows up:** the Version line in Settings (web and desktop) and in the mobile app's About screen, the APK's and iOS build's version, the image tag and its `org.opencontainers.image.version` label, the installer names, the SDK's npm version, the EAS update's message, and the GitHub release and its `release.json`. The commit is shown beside it in Settings, as `commit` in `release.json`, and in the image's `org.opencontainers.image.revision` label.
 
 **Where the version is decided.** `scripts/release.sh meta` (the `ci / meta` job) is the only place that decides versions and channels. Every later job reads its output:
 
@@ -91,7 +91,7 @@ A release run goes in this order:
 | `DOCKER_TAGS`                                                 | `develop`, or `1.9,latest`           |
 | `REFRACT_VERSION`, `REFRACT_GIT_BRANCH`, `REFRACT_GIT_COMMIT` | what the web app shows as this build |
 
-Nothing outside CI runs it, so a local `yarn build:*` or `docker build` stays `1.0.0`. `electron/package.json`, `sdk/package.json`, `frontend/vite.config.js` and the Dockerfile all fall back to that.
+Nothing outside CI runs it, so a local `yarn build:*` or `docker build` stays `1.0.0`. `electron/package.json`, `sdk/package.json`, `mobile/package.json`, `frontend/vite.config.js` and the Dockerfile all fall back to that.
 
 ## Channels
 

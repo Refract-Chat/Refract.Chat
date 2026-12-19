@@ -551,7 +551,13 @@ jobs:
             if [ -n "$RELEASE_PREVIOUS" ]; then set -- "$@" --notes-start-tag "$RELEASE_PREVIOUS"; fi
             latest=true
           else
-            notes="A develop prerelease of \`$RELEASE_COMMIT\`. Server image: \`$IMAGE:develop\` (exactly this build: \`$IMAGE:$RELEASE_VERSION\`). Desktop and Android: the installers below. Mobile update: published to the \`develop\` channel. SDK: \`npm install @refract-chat/sdk@develop\`"
+            notes="A develop prerelease of \`$RELEASE_COMMIT\`.
+
+          Server image: \`$IMAGE:$RELEASE_VERSION\` (also \`develop\`). Set \`DOCKER_TAG\` in \`docker/.env\` to pull it.
+
+          Desktop and Android: the installers below. Mobile update: published to the \`develop\` channel; builds with the same native code pick it up.
+
+          SDK: \`npm install @refract-chat/sdk@$RELEASE_VERSION\` (or \`@develop\` for the newest)"
             set -- --prerelease
             latest=false
           fi

@@ -58,10 +58,11 @@ services:
     networks:
       refract-net:
 
-  # livekit-side redis instance
+  # LiveKit's rooms and nodes: kept in memory only, so LiveKit never starts on rooms held by one that's gone
   livekit_redis:
     image: redis:8.6
     restart: unless-stopped
+    command: ["redis-server", "--save", ""]
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s

@@ -54,7 +54,9 @@ Develop builds use `chat.refract.app.dev` and `chat.refract.app.dev.Notification
 
 Every release run, develop included, builds the Android APK before the approval (`mobile-android`, [releasing](releasing.md)): `eas build --local` on the CI runner, with the keystore and version code EAS holds. A release builds the `production` profile, which increments the `versionCode`; develop builds `preview`, which keeps the current one, so each installs over the one before. The job refuses an APK that isn't `chat.refract.app` or isn't signed with the certificate in the `APK_CERT_SHA256` variable, and `github-release` attaches it as `Refract.Chat-<version>.apk`. The plugin `eas build --local` runs is pinned in `.github/actions/eas`, and runs without `EXPO_TOKEN`.
 
-A release run, once approved, also runs `mobile-ship-ios`, which queues a production iOS build with automatic TestFlight submission; `meta` refuses a release outside `main` before anything is built. It doesn't run for develop prereleases. Between releases, **Run workflow** on the `mobile native` workflow, on `main`, queues one without submitting (`.github/workflows/mobile-native.yml`). Both use `--non-interactive --no-wait`, so a successful job means EAS accepted the build request. Follow the EAS links in the job log for the final build and TestFlight submission results. Retrying creates another build and increments its build number. The native app's user-facing version remains the value in `app.json`; the EAS build message identifies the release version.
+A release run, once approved, also runs `mobile-ship-ios`, which queues a production iOS build with automatic TestFlight submission; `meta` refuses a release outside `main` before anything is built. It doesn't run for develop prereleases. Between releases, **Run workflow** on the `mobile native` workflow, on `main`, queues one without submitting (`.github/workflows/mobile-native.yml`). Both use `--non-interactive --no-wait`, so a successful job means EAS accepted the build request. Follow the EAS links in the job log for the final build and TestFlight submission results. Retrying creates another build and increments its build number.
+
+The APK, the iOS build and the over-the-air update carry the run's version: each job sets `package.json` to it with `npm version`, and `app.config.js` reads it from there. The About screen shows the version of the JavaScript running, an update's or the build's own. A build outside a release run, such as `mobile native` or a local `ship:*`, is `1.0.0`.
 
 Configure authentication once before the first release:
 
@@ -74,7 +76,7 @@ See [Expo's CI build guide](https://docs.expo.dev/build/building-on-ci/) and [no
 
 Production Android builds likewise increment the `versionCode` stored on EAS. For an app already distributed, initialise the counter once with `eas build:version:set -p android --profile production` to the last released `versionCode`.
 
-Production iOS builds automatically increment the build number stored on EAS (`cli.appVersionSource: remote`). The user-facing version in `app.json` is managed separately. If App Store Connect rejects an already-used build number, create a new production build before submitting again; resubmitting the same IPA keeps its old number. For an app previously uploaded outside EAS, use `eas build:version:set -p ios --profile production` to initialize the remote counter to the last uploaded build number.
+Production iOS builds automatically increment the build number stored on EAS (`cli.appVersionSource: remote`). The user-facing version is the release's ([Native builds from CI](#native-builds-from-ci)). If App Store Connect rejects an already-used build number, create a new production build before submitting again; resubmitting the same IPA keeps its old number. For an app previously uploaded outside EAS, use `eas build:version:set -p ios --profile production` to initialize the remote counter to the last uploaded build number.
 
 ## Over-the-air updates
 
@@ -93,7 +95,7 @@ A preview and a production APK share the app id `chat.refract.app`, so check Set
 
 An update only reaches builds with the same runtime version, which is a fingerprint of the native code (`app.config.js`). JavaScript-only changes keep it. It changes with a native dependency or config plugin, `modules/`, `app.json` / `app.config.js`, `eas.json`, the icons or the `package.json` scripts. After one of those, make a new build: an update published afterwards reaches only builds made from the same native code. `npx expo-updates runtimeversion:resolve --platform android` (with `APP_VARIANT=production`) prints the current fingerprint and what went into it.
 
-The app checks at launch and when it comes back to the foreground (at most every 15 minutes), and downloads what it finds. A downloaded update runs the next time the app starts. Settings › Updates shows what's running, checks on demand, and offers **Update now** or **On next restart**. The app also asks once when an update is ready, but never during a call.
+The app checks at launch and when it comes back to the foreground (at most every 15 minutes), and downloads what it finds. A downloaded update runs the next time the app starts. Settings › Updates shows what's running (its version and, while an update runs, the installed build's), checks on demand, and offers **Update now** or **On next restart**. The app also asks once when an update is ready, but never during a call.
 
 ## Checking a release build
 

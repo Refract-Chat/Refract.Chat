@@ -110,6 +110,18 @@ Profile updates also accept two privacy settings, returned only on the account o
 
 Neither removes existing relationships. Status from another instance is visible only to accepted friends, including in nested member and friendship responses.
 
+## Vault
+
+Your encrypted keys; see [User vaults](../internals/user-vault.md). A user session is required (no bots), and responses are never cached.
+
+| Method   | Endpoint                       | Auth | Notes                                                                                                       |
+| -------- | ------------------------------ | ---- | ----------------------------------------------------------------------------------------------------------- |
+| `GET`    | `/api/v1/vault`                | JWT  | Your encrypted vault, or `null`                                                                             |
+| `POST`   | `/api/v1/vault`                | JWT  | Create it at revision 1, signed; 409 `vault_conflict` if one exists                                         |
+| `PUT`    | `/api/v1/vault`                | JWT  | Signed replacement at the current revision + 1, same public keys; 409 if stale                              |
+| `DELETE` | `/api/v1/vault`                | JWT  | Delete it and its public keys; 404 if there is none                                                         |
+| `GET`    | `/api/v1/vault/keys/:userGuid` | JWT  | Someone's self-signed public keys, or `null` if they have no vault; check them with `verifyVaultPublicKeys` |
+
 ## Badges
 
 Server badges need server membership and `manage_badges` (which `server_admin` and ownership imply); instance badges need instance role `ADMIN`. Routes by badge id check whichever the badge's own scope needs. See [profiles and badges](../internals/features/profiles-and-badges.md).

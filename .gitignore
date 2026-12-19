@@ -9,3 +9,5 @@ electron/release/
 /.data/
 /.yarn-cache/
 /backend/test-results/
+
+/website/src/.vitepress/.temp/

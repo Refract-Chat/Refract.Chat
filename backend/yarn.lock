@@ -432,6 +432,26 @@
     "@hapi/bourne" "^3.0.0"
     "@hapi/hoek" "^11.0.2"
 
+"@hpke/common@^1.13.0":
+  version "1.13.0"
+  resolved "https://registry.yarnpkg.com/@hpke/common/-/common-1.13.0.tgz#1dd7b376d987751e339b08217aa44843d1cd3ba4"
+  integrity sha512-PqaJR89RWJQmt/WOGuBLrcrtXtEMbWu91XIbxDjKDTDgKvqvhlxOzQ9BAf9a0Q+yqqbTtQ0pK6KUyVi2WMehbA==
+
+"@hpke/core@1.10.1":
+  version "1.10.1"
+  resolved "https://registry.yarnpkg.com/@hpke/core/-/core-1.10.1.tgz#b208a7d014d9f12edf8eb6caa728ea0db18d3a11"
+  integrity sha512-VZOk0rHC4vPsbW/fIRz7Q2IviSl0+9dRhP9yi/PmkKVKjj4vZDs1ufkN47twBFLZmiw37YFtTqBrxKAI7dlOrg==
+  dependencies:
+    "@hpke/common" "^1.13.0"
+
+"@hpke/hybridkem-x-wing@0.7.1":
+  version "0.7.1"
+  resolved "https://registry.yarnpkg.com/@hpke/hybridkem-x-wing/-/hybridkem-x-wing-0.7.1.tgz#6a26de27abb11995086fed36bc74879ef16ac21f"
+  integrity sha512-8BdZnfIagg8MFuShruSbVuj7/ujg63eNaRx/EE8dJzMg1keh2Vm8BPAigEu5Zzskgu9zv001yHYdV7PK8K0+aA==
+  dependencies:
+    "@hpke/common" "^1.13.0"
+    mlkem "^2.7.0"
+
 "@img/colour@^1.1.0":
   version "1.1.0"
   resolved "https://registry.yarnpkg.com/@img/colour/-/colour-1.1.0.tgz#b0c2c2fa661adf75effd6b4964497cd80010bb9d"
@@ -642,6 +662,26 @@
   resolved "https://registry.yarnpkg.com/@noble/ciphers/-/ciphers-2.4.0.tgz#04cf9e0f1cd3d521e8e5ca92dc0c02238180f676"
   integrity sha512-AnjFn0Jv92laAkvMrghlFZq4qQCIN/4DxFV/eooqtC2YTjB7kBeLMS2T9KJX4Dn+ZVXLOwK0lSgqDtx9gvxtiw==
 
+"@noble/curves@2.5.0":
+  version "2.5.0"
+  resolved "https://registry.yarnpkg.com/@noble/curves/-/curves-2.5.0.tgz#ce6cc6fb66e846f7093632fac8428e692004c33f"
+  integrity sha512-5PmvPl+TYtKIANX9oGbLxmwjRI2LDwO4jtu5KdHZxm+jVKpRcs8BGlBj3kZjIPkYnVMyEzEzdSXHtsuhcMuidQ==
+  dependencies:
+    "@noble/hashes" "2.5.0"
+
+"@noble/hashes@2.5.0":
+  version "2.5.0"
+  resolved "https://registry.yarnpkg.com/@noble/hashes/-/hashes-2.5.0.tgz#c427384e9fd0a766ae8861c7576efeb565dc75a2"
+  integrity sha512-SJV8dKyHXdSX3YveupF9LGoP5fzCZVsB0uC9m30zc0b3/K6yElQq4VKAaCnw06yr2/sznoE7FrBBFRVtiUi7nA==
+
+"@noble/post-quantum@0.8.0":
+  version "0.8.0"
+  resolved "https://registry.yarnpkg.com/@noble/post-quantum/-/post-quantum-0.8.0.tgz#531187af573dc2f6e6429bbb7a7c2513d97e7146"
+  integrity sha512-9ce7fJde2iItyW7zUS4GH3d3xhOshmLs9+a7Lv1nKyNELuLs0ylq9+wT6ASuERGjac0wH0MqaNlMcCAJRDYAtw==
+  dependencies:
+    "@noble/curves" "2.5.0"
+    "@noble/hashes" "2.5.0"
+
 "@one-ini/wasm@0.1.1":
   version "0.1.1"
   resolved "https://registry.yarnpkg.com/@one-ini/wasm/-/wasm-0.1.1.tgz#6013659736c9dbfccc96e8a9c2b3de317df39323"
@@ -680,12 +720,23 @@
 "@refract-chat/sdk@../sdk":
   version "1.0.0"
   dependencies:
+    "@hpke/core" "1.10.1"
+    "@hpke/hybridkem-x-wing" "0.7.1"
     "@noble/ciphers" "^2.1.1"
+    "@noble/post-quantum" "0.8.0"
+    "@scure/bip39" "2.5.0"
     axios "1.20.0"
     highlight.js "^11.11.1"
     jwt-decode "^4.0.0"
     punycode.js "2.3.1"
     socket.io-client "^4.8.4"
+
+"@scure/bip39@2.5.0":
+  version "2.5.0"
+  resolved "https://registry.yarnpkg.com/@scure/bip39/-/bip39-2.5.0.tgz#1a57e3b3b3927efbac6e779478562bb2a0df467a"
+  integrity sha512-xkr8ksnPEvrofXL/xO/hPejbGKQgWY7+trEyCOdV7ZcY+mZFbTHCgZEcEaRg73gU8UXXl1NxAlNRKwalsksLnA==
+  dependencies:
+    "@noble/hashes" "2.5.0"
 
 "@sideway/address@^4.1.5":
   version "4.1.5"
@@ -2616,6 +2667,11 @@ mkdirp-classic@^0.5.2, mkdirp-classic@^0.5.3:
   version "0.5.3"
   resolved "https://registry.yarnpkg.com/mkdirp-classic/-/mkdirp-classic-0.5.3.tgz#fa10c9115cc6d8865be221ba47ee9bed78601113"
   integrity sha512-gKLcREMhtuZRwRAfqP3RFW+TK4JqApVBtOIftVgjuABpAtpxhPGaDcfvbhNvD0B8iD1oUr/txX35NjcaY6Ns/A==
+
+mlkem@^2.7.0:
+  version "2.7.2"
+  resolved "https://registry.yarnpkg.com/mlkem/-/mlkem-2.7.2.tgz#c1b77415ead42f65e49768dccd6e22d65111c408"
+  integrity sha512-oXYAlmmosZ2bfe75Hb8zr3Egr3KDH5i0dq3Tlx8bqGwvh4BpGxN1GUFc3zmpl/X+vk4QOh89xmpHbhFrQ+nI3g==
 
 mocha@^12.0.3:
   version "12.0.3"

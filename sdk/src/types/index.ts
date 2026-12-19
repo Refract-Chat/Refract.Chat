@@ -15,4 +15,6 @@ export * from "./federation.js";
 export * from "./bot.js";
 export * from "./push.js";
 export * from "./licences.js";
+export * from "./vault.js";
+export * from "./e2ee.js";
 export * from "./calendar.js";

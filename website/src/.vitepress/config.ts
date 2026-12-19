@@ -83,6 +83,8 @@ const sidebar: DefaultTheme.SidebarItem[] = [
       { text: "Sessions", link: "/docs/internals/sessions" },
       { text: "Voice authorisation", link: "/docs/internals/voice-authorization" },
       { text: "Private media", link: "/docs/internals/private-media" },
+      { text: "User vaults", link: "/docs/internals/user-vault" },
+      { text: "Encrypted conversations", link: "/docs/internals/e2ee" },
       { text: "Mobile push", link: "/docs/internals/mobile-push" },
       { text: "Desktop app", link: "/docs/internals/desktop" },
       { text: "Mobile app", link: "/docs/internals/mobile" },

@@ -95,7 +95,7 @@ A preview and a production APK share the app id `chat.refract.app`, so check Set
 
 An update only reaches builds with the same runtime version, which is a fingerprint of the native code (`app.config.js`). JavaScript-only changes keep it. It changes with a native dependency or config plugin, `modules/`, `app.json` / `app.config.js`, `eas.json`, the icons or the `package.json` scripts. After one of those, make a new build: an update published afterwards reaches only builds made from the same native code. `npx expo-updates runtimeversion:resolve --platform android` (with `APP_VARIANT=production`) prints the current fingerprint and what went into it.
 
-The app checks at launch and when it comes back to the foreground (at most every 15 minutes), and downloads what it finds. A downloaded update runs the next time the app starts. Settings › Updates shows what's running, checks on demand, and offers **Update now** or **On next restart**. The app also asks once when an update is ready, but never during a call.
+The app checks at launch and when it comes back to the foreground (at most every 15 minutes), and downloads what it finds. A downloaded update runs the next time the app starts. Settings › Updates shows what's running (its version and, while an update runs, the installed build's), checks on demand, and offers **Update now** or **On next restart**. The app also asks once when an update is ready, but never during a call.
 
 ## Checking a release build
 

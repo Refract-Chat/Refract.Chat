@@ -6,27 +6,31 @@
 #   release   whether it then builds and publishes: a merge to develop, a tag, a run on develop, a run on main
 #             with a version
 #   <area>    quick runs only check the areas that changed since the merge base with the target branch
-#             (develop for branch pushes and PRs into develop, main for PRs into main)
+#             (the PR's target: develop or main)
 #
-# Inputs are the event's fields, set by the workflow: EVENT, REF_TYPE, REF_NAME, BASE_REF, DRAFT, VERSION
+# Inputs are the event's fields, set by the workflow: EVENT, REF_NAME, BASE_REF, HEAD_REF, DRAFT, VERSION
 # (Run workflow's).
 set -euo pipefail
 
 full=false
 release=false
-base=develop
+base=""
 
 case "$EVENT" in
   push)
-    # ci.yml's tags and merges to develop; branch.yml's pushes to other branches get the quick checks
-    if [ "$REF_TYPE" = "tag" ] || [ "$REF_NAME" = "develop" ]; then
-      full=true
-      release=true
-    fi
+    # a merge to develop or a release tag (ci.yml pushes no other ref)
+    full=true
+    release=true
     ;;
   pull_request)
     base="$BASE_REF"
-    if [ "$base" = "main" ] && [ "$DRAFT" != "true" ]; then full=true; fi
+    # the develop → main PR's commits are develop's, which develop's own run checks: nothing runs, and
+    # ci / checks passes
+    if [ "$base" = "main" ] && [ "$HEAD_REF" = "develop" ]; then
+      base=""
+    elif [ "$base" = "main" ] && [ "$DRAFT" != "true" ]; then
+      full=true
+    fi
     ;;
   merge_group)
     full=true
@@ -53,7 +57,7 @@ esac
 
 areas="sdk backend migrations frontend regression mobile website electron scripts"
 
-if [ "$full" = "true" ]; then
+if [ "$full" = "true" ] || [ -z "$base" ]; then
   changed=""
 else
   git fetch --quiet --no-tags origin "+refs/heads/$base:refs/remotes/origin/$base"

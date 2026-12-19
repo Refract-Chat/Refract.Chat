@@ -117,13 +117,12 @@ None of these are needed for a normal run.
 
 | When                                                                          | What runs                                   |
 | ----------------------------------------------------------------------------- | ------------------------------------------- |
-| a push to a branch with no PR open (`branch.yml`)                             | the quick checks for what changed           |
 | a pull request (`ci.yml`)                                                     | the quick checks for what changed           |
 | the merge queue into `develop`                                                | every check, on the merged result           |
 | a ready PR into `main`, a merge to `develop`, a release tag, **Run workflow** | every check                                 |
 | the `develop → main` PR                                                       | nothing: `develop`'s run checks its commits |
 
-What changed is measured from the merge base with the PR's target (`develop` for a branch push), in `.github/scripts/plan.sh`; a change under `.github/` runs every quick check. `ci / checks` is the one status branch protection requires: it passes when every check that ran passed.
+What changed is measured from the merge base with the PR's target, in `.github/scripts/plan.sh`; a change under `.github/` runs every quick check. `ci / checks` is the one status branch protection requires: it passes when every check that ran passed.
 
 Steps marked _full_ run only in `ready:full` (`./ready.sh --full`).
 

@@ -216,7 +216,7 @@ Your own settings about other people ([People](../internals/features/people.md))
 
 | Method   | Endpoint                                      | Auth | Notes                                                                                                               |
 | -------- | --------------------------------------------- | ---- | ------------------------------------------------------------------------------------------------------------------- |
-| `GET`    | `/api/v1/server/list`                         | JWT  | List user servers                                                                                                   |
+| `GET`    | `/api/v1/server/list`                         | JWT  | List user servers; for a bot token, its own server                                                                  |
 | `POST`   | `/api/v1/server`                              | JWT  | Create server; instance MOD/ADMIN only when `servers.usersCanCreate` is off                                         |
 | `GET`    | `/api/v1/server/:serverId`                    | JWT  | Requires server membership                                                                                          |
 | `PATCH`  | `/api/v1/server/:serverId`                    | JWT  | `manage_server`                                                                                                     |

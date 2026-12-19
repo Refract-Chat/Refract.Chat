@@ -26,6 +26,8 @@ export async function botRequestAllowed(req: Request, bot: any): Promise<boolean
 
   if (method === "GET") {
     if (path === "/user") return true;
+    // a bot is a member of its own server only, so this is how it finds that server
+    if (path === "/server/list") return true;
     const server =
       path.match(new RegExp(`^/server/${id}(?:/(?:audit-log|members/search))?$`)) ??
       path.match(new RegExp(`^/(?:channel/server|role)/${id}$`));

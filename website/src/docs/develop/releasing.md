@@ -33,18 +33,19 @@ flowchart LR
 
 The workflow is `.github/workflows/ci.yml`: the checks (`checks.yml`), then, for a release run, the builds and publishing. A `vX.Y.Z` release also waits for one approval before it publishes.
 
-| Run                                         | Checks                        | Build and publish                         | Channel                        |
-| ------------------------------------------- | ----------------------------- | ----------------------------------------- | ------------------------------ |
-| a PR into `develop`, or a draft into `main` | quick checks for what changed | none                                      |                                |
-| the merge queue into `develop`              | all                           | none                                      |                                |
-| a merge to `develop`                        | all                           | yes                                       | `develop`, a GitHub prerelease |
-| **Run workflow** on `develop`               | all                           | yes                                       | `develop`, a GitHub prerelease |
-| a ready PR into `main`                      | all                           | none: release it after the merge          |                                |
-| a merge to `main`                           | none                          | none                                      |                                |
-| **Run workflow** on `main`, with a version  | all                           | yes, after an approval, and the iOS build | `latest`, the GitHub release   |
-| a tag `vX.Y.Z` on `main`                    | all                           | yes, after an approval, and the iOS build | `latest`, the GitHub release   |
+| Run                                         | Checks                                   | Build and publish                         | Channel                        |
+| ------------------------------------------- | ---------------------------------------- | ----------------------------------------- | ------------------------------ |
+| a PR into `develop`, or a draft into `main` | quick checks for what changed            | none                                      |                                |
+| the merge queue into `develop`              | all                                      | none                                      |                                |
+| a merge to `develop`                        | all                                      | yes                                       | `develop`, a GitHub prerelease |
+| **Run workflow** on `develop`               | all                                      | yes                                       | `develop`, a GitHub prerelease |
+| a ready PR into `main`                      | all                                      | none: release it after the merge          |                                |
+| the `develop → main` PR                     | none: `develop`'s run checks its commits | none                                      |                                |
+| a merge to `main`                           | none                                     | none                                      |                                |
+| **Run workflow** on `main`, with a version  | all                                      | yes, after an approval, and the iOS build | `latest`, the GitHub release   |
+| a tag `vX.Y.Z` on `main`                    | all                                      | yes, after an approval, and the iOS build | `latest`, the GitHub release   |
 
-**Run workflow** (Actions → ci → Run workflow) on `develop`, with no version, publishes `develop` again, for instance after a failed run; on `main`, it releases the version given. A newer push to a PR cancels its older run, but a run that may release is never cancelled: it finishes, and if `develop` has moved on by the time it publishes, it publishes nothing.
+**Run workflow** (Actions → ci → Run workflow) on `develop`, with no version, publishes `develop` again, for instance after a failed run; on `main`, it releases the version given. A newer push to a PR cancels its older run. A run that may release is never cancelled while it publishes: a merge to `develop` cancels only the checks and builds of an older develop run, and a develop run that finds `develop` has moved on by the time it publishes publishes nothing.
 
 A release run goes in this order:
 
@@ -205,7 +206,7 @@ Develop versions sort above the last release (`1.9.12-develop.1413` is newer tha
 
 ## Cutting a release
 
-1. Mark the `develop → main` PR ready and wait for every check. Merge it into `main`; the merge runs nothing.
+1. Once `develop`'s latest run has passed every check, mark the `develop → main` PR ready and merge it into `main`; the merge runs nothing.
 2. **Actions → ci → Run workflow**, choose `main`, and enter a version newer than every release so far, like `v1.9.11`. Pushing that tag to main's commit does the same (`git tag v1.9.11 origin/main && git push origin v1.9.11`). Don't make the release on the Releases page: publishing one there creates the tag and a public release at once, before anything is built, and `github-release` then fails because the release exists.
 3. The run checks everything and builds the image, both desktop installers and the APK. Approve it, and it publishes them together:
    - the image (`1.9.11`, `1.9`, `latest`)

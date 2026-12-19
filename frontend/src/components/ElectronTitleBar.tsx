@@ -2,7 +2,7 @@ import React from "react";
 import { Download, Minus, Square, X } from "lucide-react";
 import { toast } from "sonner";
 import { electronAPI } from "../lib/electron";
-import { useAppUpdate } from "../hooks/useAppUpdate";
+import { isAppUpdateShown, useAppUpdate } from "../hooks/useAppUpdate";
 
 const appIcon = `${import.meta.env.BASE_URL}brand/grey/icon-64.png`;
 
@@ -71,7 +71,11 @@ export default function ElectronTitleBar({
   );
 }
 
-/** once an update has downloaded: says so once, and offers the restart that installs it */
+/**
+ * once an update has downloaded: says so once, unless the desktop app settings
+ * are open (they offer the restart, and the toast can't be clicked under them),
+ * and offers the restart that installs it
+ */
 function UpdateReadyButton(): React.JSX.Element | null {
   const { state, install } = useAppUpdate();
   const readyVersion = state?.status.state === "ready" ? state.status.version : null;
@@ -80,6 +84,7 @@ function UpdateReadyButton(): React.JSX.Element | null {
   React.useEffect(() => {
     if (!readyVersion || announced.current === readyVersion) return;
     announced.current = readyVersion;
+    if (isAppUpdateShown()) return;
     toast(`Refract.Chat ${readyVersion} is ready`, {
       description: "Restart now to update, or it installs the next time you quit.",
       action: { label: "Restart", onClick: install },

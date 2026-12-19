@@ -1,7 +1,7 @@
 import { Fragment, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router-dom";
-import { api, SocketEventType, type IUserInstanceRole } from "@refract-chat/sdk";
+import { api, SocketEventType, type IUserInstanceRole, type IUserVault, type IVaultWrite } from "@refract-chat/sdk";
 import { DataBootstrap } from "../../src/components/DataBootstrap";
 import { useCurrentUser } from "../../src/hooks/useCurrentUser";
 import { usePendingApprovals } from "../../src/hooks/useInstanceConfig";
@@ -72,6 +72,24 @@ const calendarFixture = new URLSearchParams(location.search).has("calendar") || 
 // these fixtures open the real settings dialog; the rest get a stub named after the dialog
 const settingsDialogFixture =
   glassPreferencesFixture || ["ownUsername", "oauthOnly"].some((key) => new URLSearchParams(location.search).has(key));
+if (new URLSearchParams(location.search).has("vaultSettings")) {
+  Object.assign(user, { guid: "user:test.example:00000000-0000-4000-8000-000000000001" });
+  let vault: IUserVault | null = null;
+  const writes: IVaultWrite[] = [];
+  const fixture = { writes, failRead: false };
+  (window as any).vaultHarness = fixture;
+  api.vault.get = async () => {
+    if (fixture.failRead) throw new Error("Unavailable");
+    return { success: true, vault };
+  };
+  const save = async (input: IVaultWrite) => {
+    writes.push(input);
+    vault = { ...input, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
+    return { success: true, vault };
+  };
+  api.vault.create = save;
+  api.vault.update = save;
+}
 if (new URLSearchParams(location.search).has("settingsNavigation")) {
   api.auth.listSignIns = async () => ({ success: true, signIns: [] });
   // ?settingsPhones: two phones registered for push, counted on the Mobile tab

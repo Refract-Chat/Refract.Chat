@@ -857,6 +857,8 @@ export default class UserService {
     // all have the same foreign keys, and profile/activity counters have none.
     for (const model of [
       database.UserAuthMethod,
+      database.UserVault,
+      database.UserPublicKey,
       database.UserToken,
       database.UserProfile,
       database.UserBadge,

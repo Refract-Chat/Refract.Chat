@@ -296,7 +296,7 @@ test("a message chimes under the web's notification rules", () => {
   assert.equal(shouldChimeForMessage(message(), context({ channel: { channelId: 10, level: "nothing" } })), false);
   const mentionsOnly = context({ server: server({ level: "mentions" }) });
   assert.equal(shouldChimeForMessage(message(), mentionsOnly), false);
-  assert.equal(shouldChimeForMessage(message({ mentionUserIds: [7] }), mentionsOnly), true);
+  assert.equal(shouldChimeForMessage(message({ mentionUserIds: [7], mentionDirectUserIds: [7] }), mentionsOnly), true);
 });
 
 test("the phone's server message choice also applies to foreground sounds", () => {

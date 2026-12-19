@@ -4,7 +4,7 @@ import { useBeamWeatherState } from "./useBeamWeather";
 
 export function BeamSidebar({ open, isVoice = false }: { open: boolean; isVoice?: boolean }) {
   const { preferences, isLoaded } = usePreferences();
-  const enabled = isLoaded && (preferences.beamEnabled ?? preferences.flickEnabled ?? true);
+  const enabled = isLoaded && (preferences.beamEnabled ?? true);
   const active = open || isVoice;
   const { weather, checked } = useBeamWeatherState(enabled && active, preferences.beamLocation?.id);
   return (

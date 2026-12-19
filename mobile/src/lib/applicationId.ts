@@ -8,7 +8,15 @@ import Constants from "expo-constants";
  * claim the release id and FCM would reject its pushes. expo-application is linked through expo-notifications; the
  * config is only a fallback for a binary without it.
  */
+const native = requireOptionalNativeModule<{
+  applicationId?: string | null;
+  nativeApplicationVersion?: string | null;
+}>("ExpoApplication");
+
 export const applicationId: string | null =
-  requireOptionalNativeModule<{ applicationId?: string | null }>("ExpoApplication")?.applicationId ||
+  native?.applicationId ||
   (Platform.OS === "ios" ? Constants.expoConfig?.ios?.bundleIdentifier : Constants.expoConfig?.android?.package) ||
   null;
+
+/** The installed build's version. Constants.expoConfig.version is the running JavaScript's: an update's, once one runs. */
+export const installedVersion: string | null = native?.nativeApplicationVersion || null;

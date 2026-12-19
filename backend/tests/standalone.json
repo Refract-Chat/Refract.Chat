@@ -10,5 +10,5 @@
   "tests/lib/socket-waiters.test.ts",
   "tests/lib/test-environment-isolation.test.ts",
   "tests/lib/test-setup.test.ts",
-  "tests/migrations/baseline.test.ts"
+  "tests/migrations/migrations.test.ts"
 ]

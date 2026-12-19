@@ -583,13 +583,7 @@ export default class UserController {
       }
 
       // the backend reads these to decide who is pushed to, so a stray value must not get in
-      for (const key of [
-        "pushEnabled",
-        "pushDirectMessages",
-        "pushCalls",
-        "pushRingAllDevices",
-        "pushDuringDnd",
-      ] as const) {
+      for (const key of ["pushEnabled", "pushDirectMessages", "pushCalls", "pushRingAllDevices"] as const) {
         if (preferences[key] !== undefined && typeof preferences[key] !== "boolean") {
           return sendError(response, "invalid_preferences", "Push notification switches must be true or false.");
         }

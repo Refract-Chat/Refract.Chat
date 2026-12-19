@@ -55,9 +55,7 @@ export function isChannelMuted(
  * settings have had their say.
  *
  * Being named always counts. Being reached through a role or through
- * @everyone/@channel counts unless that kind is suppressed. A message sent
- * before the reasons were recorded counts for everyone in its audience, which
- * is how it was counted when it arrived.
+ * @everyone/@channel counts unless that kind is suppressed.
  */
 export function isMentionFor(
   message: MentionFields,
@@ -65,8 +63,7 @@ export function isMentionFor(
   settings?: Partial<SuppressionSettings> | null,
 ): boolean {
   if (!Array.isArray(message.mentionUserIds) || !message.mentionUserIds.includes(userId)) return false;
-  if (!Array.isArray(message.mentionDirectUserIds)) return true;
-  if (message.mentionDirectUserIds.includes(userId)) return true;
+  if (message.mentionDirectUserIds?.includes(userId)) return true;
   if (!settings?.suppressRoles && message.mentionRoleUserIds?.includes(userId)) return true;
   if (!settings?.suppressEveryone && message.mentionEveryone === true) return true;
   return false;

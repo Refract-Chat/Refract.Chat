@@ -284,16 +284,5 @@ describe("notification settings", () => {
       assert.strictEqual(plain.message.mentionDirectUserIds, null);
       assert.strictEqual(plain.message.mentionEveryone, false);
     });
-
-    it("counts older messages without reasons as naming everyone in their audience", async () => {
-      await send(owner, generalId, "@everyone old news");
-      await database.Message.update(
-        { mentionDirectUserIds: null, mentionRoleUserIds: null, mentionEveryone: false },
-        { where: { channelId: generalId } },
-      );
-
-      await setServer(alice, { suppressEveryone: true, suppressRoles: true });
-      assert.strictEqual((await counts(alice)).mentionCounts[generalId], 1);
-    });
   });
 });

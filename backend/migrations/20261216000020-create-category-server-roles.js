@@ -3,10 +3,6 @@
 /** @type {import('sequelize-cli').Migration} */
 module.exports = {
   async up(queryInterface, Sequelize) {
-    const tables = (await queryInterface.showAllTables()).map((table) =>
-      typeof table === "string" ? table : table.tableName,
-    );
-    if (tables.includes("CategoryServerRoles")) return; // made by the migrations before the baseline
     await queryInterface.createTable("CategoryServerRoles", {
       id: { type: Sequelize.INTEGER, primaryKey: true, autoIncrement: true, allowNull: false },
       serverId: { type: Sequelize.INTEGER, allowNull: false },

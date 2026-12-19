@@ -1,32 +1,35 @@
 #!/usr/bin/env bash
 # What this run checks (.github/workflows/checks.yml), written as step outputs:
 #
-#   full      every check: the merge queue, a ready PR into main, a release tag, a run on develop or main
-#   release   whether it then builds and publishes: a tag, the ready develop -> main PR, a run on develop,
-#             a run on main with a version
+#   full      every check: the merge queue, a ready PR into main, a merge to develop, a release tag, a run on
+#             develop or main
+#   release   whether it then builds and publishes: a merge to develop, a tag, a run on develop, a run on main
+#             with a version
 #   <area>    quick runs only check the areas that changed since the merge base with the target branch
-#             (develop for branch pushes and PRs into develop, main for PRs into main)
+#             (the PR's target: develop or main)
 #
-# Inputs are the event's fields, set by the workflow: EVENT, REF_TYPE, REF_NAME, BASE_REF, HEAD_REF,
-# HEAD_REPO, REPO, DRAFT, VERSION (Run workflow's).
+# Inputs are the event's fields, set by the workflow: EVENT, REF_NAME, BASE_REF, HEAD_REF, DRAFT, VERSION
+# (Run workflow's).
 set -euo pipefail
 
 full=false
 release=false
-base=develop
+base=""
 
 case "$EVENT" in
   push)
-    if [ "$REF_TYPE" = "tag" ]; then
-      full=true
-      release=true
-    fi
+    # a merge to develop or a release tag (ci.yml pushes no other ref)
+    full=true
+    release=true
     ;;
   pull_request)
     base="$BASE_REF"
-    if [ "$base" = "main" ] && [ "$DRAFT" != "true" ]; then
+    # the develop → main PR's commits are develop's, which develop's own run checks: nothing runs, and
+    # ci / checks passes
+    if [ "$base" = "main" ] && [ "$HEAD_REF" = "develop" ]; then
+      base=""
+    elif [ "$base" = "main" ] && [ "$DRAFT" != "true" ]; then
       full=true
-      if [ "$HEAD_REF" = "develop" ] && [ "$HEAD_REPO" = "$REPO" ]; then release=true; fi
     fi
     ;;
   merge_group)
@@ -54,7 +57,7 @@ esac
 
 areas="sdk backend migrations frontend regression mobile website electron scripts"
 
-if [ "$full" = "true" ]; then
+if [ "$full" = "true" ] || [ -z "$base" ]; then
   changed=""
 else
   git fetch --quiet --no-tags origin "+refs/heads/$base:refs/remotes/origin/$base"

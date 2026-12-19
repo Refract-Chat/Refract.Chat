@@ -25,7 +25,7 @@ A request goes `routes/api/*.ts` → middleware → `controllers/*.ts` → `serv
 - **Redis holds live state**: presence, read state, voice grants, OAuth state and more (`src/redis/`).
 - **A route someone from another instance may use**, because their roles in a server here allow it, has its handlers wrapped in `managed("name", ...)` and an entry in `MANAGED_ROUTES` (`src/federation/manage.ts`) naming which params, body fields and answer fields are IDs. Their home instance passes the request to the owner, which runs the same handlers. A new such endpoint needs both, or a copy refuses it. See "Managing a server elsewhere" in [Federation protocol](../../internals/federation-protocol.md).
 - **Socket.IO handlers** are in `src/routes/socket/socket.ts`; event names and payloads are `SocketEventType` in the SDK.
-- **Models and migrations** are plain JavaScript (`models/`, `migrations/`, `seeders/`; connections in `config/config.json`): SQLite for development, tests and E2E, MariaDB through `DATABASE_URL` in production. The schema starts with `20261216000000-baseline.js` and one `create-<table>` migration per table after it. Change the schema with a new migration, never by editing these.
+- **Models and migrations** are plain JavaScript (`models/`, `migrations/`, `seeders/`; connections in `config/config.json`): SQLite for development, tests and E2E, MariaDB through `DATABASE_URL` in production. The schema starts with one `create-<table>` migration per table. Change the schema with a new migration, never by editing these.
 - **Media** is stored on disk or in S3 (`services/media.ts`).
 
 ### Configuration
@@ -78,6 +78,6 @@ The mobile app uses the SDK directly. Its native modules (LiveKit, `modules/call
 - **The SDK is built once** (`sdk-build`), and every job that needs it installs that build (`.github/actions/setup`), so a job installs only its own package. Don't add per-job SDK builds.
 - **The server image** (`Dockerfile`) builds the SDK and the frontend, and serves the frontend's `dist/` from the backend image (`scripts/server-wrapper.sh`, pm2).
 - **Versions and channels are decided in one place,** `scripts/release.sh meta`, and handed to every release job by the `meta` job: `latest` for a `vX.Y.Z` release, `develop` for a prerelease. Don't compute them anywhere else. Local builds stay `1.0.0`.
-- **Nothing publishes before approval:** release jobs need the builds and the `approve` job, which waits for every check and build, then for a reviewer.
+- **Nothing publishes before every check and build passes:** release jobs need the `approve` job, which waits for them, and for a `vX.Y.Z` release also for a reviewer.
 - Branches go `feature → PR → merge queue → develop → PR → main → tag vX.Y.Z`. Read [Releasing](../releasing.md) before touching release jobs.
 - **A new CI check** is added to that package's `ready` and to the table in [Checks & tests](../checks.md#ci-jobs-and-where-each-runs-locally).

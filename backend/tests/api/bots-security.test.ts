@@ -187,6 +187,16 @@ describe("server bot security boundaries", () => {
     assert.equal((await read(token)).res.status, 200);
   });
 
+  it("finds its own server, and only that one, in its server list", async () => {
+    const { token } = await createBot();
+    const listed = await apiFetch(env.baseUrl, "/server/list", { token });
+    assert.equal(listed.res.status, 200);
+    assert.deepEqual(
+      listed.json.servers.map((server: any) => server.id),
+      [serverId],
+    );
+  });
+
   it("cannot reveal, edit, delete, pin or react to a foreign message through an allowed channel ID", async () => {
     const { token } = await createBot({
       roleIds: [roles.moderator.id],

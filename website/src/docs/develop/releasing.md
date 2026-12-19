@@ -21,45 +21,46 @@ flowchart LR
   Q --> D[develop]
   D -- pull request --> M[main]
   M -- Run workflow or tag vX.Y.Z --> T[release]
-  D -- release run --> DC[channel: develop]
+  D -- every merge --> DC[channel: develop]
   T --> TC[channel: latest, Stable]
 ```
 
 - Work happens on feature branches. A pull request into `develop` lands through the merge queue, which runs every check first ([Checks & tests](checks.md#ci-jobs-and-where-each-runs-locally)).
-- `develop` collects them, and goes into `main` when it's ready to release.
+- `develop` collects them, and every merge into it publishes a develop prerelease. It goes into `main` when it's ready to release.
 - A release is a `vX.Y.Z` version of `main`: **Run workflow** on `main` with the version, or a tag pushed there.
 
 ## What each run does
 
-The workflow is `.github/workflows/ci.yml`: the checks (`checks.yml`), then, for a release run, the builds, one approval, and publishing.
+The workflow is `.github/workflows/ci.yml`: the checks (`checks.yml`), then, for a release run, the builds and publishing. A `vX.Y.Z` release also waits for one approval before it publishes.
 
-| Run                                         | Checks                        | Build, approve, publish          | Channel                        |
-| ------------------------------------------- | ----------------------------- | -------------------------------- | ------------------------------ |
-| a PR into `develop`, or a draft into `main` | quick checks for what changed | none                             |                                |
-| the merge queue into `develop`              | all                           | none                             |                                |
-| a ready PR `develop → main`                 | all                           | yes                              | `develop`, a GitHub prerelease |
-| **Run workflow** on `develop`               | all                           | yes                              | `develop`, a GitHub prerelease |
-| a ready PR into `main` from another branch  | all                           | none: release it after the merge |                                |
-| a push or merge to `develop` or `main`      | none                          | none                             |                                |
-| **Run workflow** on `main`, with a version  | all                           | yes, and the iOS build           | `latest`, the GitHub release   |
-| a tag `vX.Y.Z` on `main`                    | all                           | yes, and the iOS build           | `latest`, the GitHub release   |
+| Run                                         | Checks                                   | Build and publish                         | Channel                        |
+| ------------------------------------------- | ---------------------------------------- | ----------------------------------------- | ------------------------------ |
+| a PR into `develop`, or a draft into `main` | quick checks for what changed            | none                                      |                                |
+| the merge queue into `develop`              | all                                      | none                                      |                                |
+| a merge to `develop`                        | all                                      | yes                                       | `develop`, a GitHub prerelease |
+| **Run workflow** on `develop`               | all                                      | yes                                       | `develop`, a GitHub prerelease |
+| a ready PR into `main`                      | all                                      | none: release it after the merge          |                                |
+| the `develop → main` PR                     | none: `develop`'s run checks its commits | none                                      |                                |
+| a merge to `main`                           | none                                     | none                                      |                                |
+| **Run workflow** on `main`, with a version  | all                                      | yes, after an approval, and the iOS build | `latest`, the GitHub release   |
+| a tag `vX.Y.Z` on `main`                    | all                                      | yes, after an approval, and the iOS build | `latest`, the GitHub release   |
 
-**Run workflow** (Actions → ci → Run workflow) on `develop`, with no version, publishes a prerelease on demand, for instance while the release PR is still a draft; on `main`, it releases the version given. Only a ready `develop → main` PR from this repository releases; one from a fork only runs the checks. A newer push to a PR cancels its older run, unless the run may release: that one finishes, and if `develop` has moved on by the time it's approved, it publishes nothing.
+**Run workflow** (Actions → ci → Run workflow) on `develop`, with no version, publishes `develop` again, for instance after a failed run; on `main`, it releases the version given. A newer push to a PR cancels its older run. A run that may release is never cancelled while it publishes: a merge to `develop` cancels only the checks and builds of an older develop run, and a develop run that finds `develop` has moved on by the time it publishes publishes nothing.
 
 A release run goes in this order:
 
-| Step    | Jobs                                                                                                                     | Makes                                                                                                   |
-| ------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
-| checks  | `ci / meta`, `ci / sdk-build`, every check                                                                               | the version and channel; `sdk/dist`                                                                     |
-| build   | `docker-build`, `electron-linux`, `electron-windows`, `mobile-android`                                                   | the image at its version, the signed installers and APK                                                 |
-| approve | `approve` (the `release-approval` environment), which fails unless a reviewer approved the run                           | nothing: the run waits for a reviewer                                                                   |
-| publish | `current`, then `docker-publish`, `website-publish`, `sdk-publish`, `mobile-eas-update`; releases also `mobile-ship-ios` | the channels pointed at the builds; the SDK; the website image; the mobile update; the iOS build queued |
-| release | `github-release`                                                                                                         | the GitHub release, published once every file is on it                                                  |
+| Step    | Jobs                                                                                                                     | Makes                                                                                                    |
+| ------- | ------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| checks  | `ci / meta`, `ci / sdk-build`, every check                                                                               | the version and channel; `sdk/dist`                                                                      |
+| build   | `docker-build`, `electron-linux`, `electron-windows`, `mobile-android`                                                   | the image at its version, the signed installers and APK                                                  |
+| approve | `approve` (the `release-approval` environment), a `vX.Y.Z` release only, which fails unless a reviewer approved the run  | nothing: the run waits for a reviewer                                                                    |
+| publish | `current`, then `docker-publish`, `website-publish`, `sdk-publish`, `mobile-eas-update`; releases also `mobile-ship-ios` | the channels pointed at the builds; the SDK; the website image; the mobile update; the iOS build queued  |
+| release | `github-release`                                                                                                         | the GitHub release, published once every file is on it; for develop, the release PR's comment linking it |
 
 **Builds never change once made; releasing points channels at them.**
 
 - The build step makes only things named by their version: the image `:1.9.11` or `:1.9.12-develop.1413`, and installers with the version in their names.
-- Nothing is published before the approval, and the approval comes only after every check and build has passed. Rejecting it publishes nothing.
+- Nothing is published before every check and build has passed, nor a release before its approval. Rejecting it publishes nothing.
 - The GitHub release is a draft until every file is on it, so nobody sees a release half made.
 - A failure while publishing can still leave other targets published: see [Failure and recovery](#failure-and-recovery).
 
@@ -75,7 +76,7 @@ A release run goes in this order:
 
 **Why the build number is there.** It keeps builds apart and in order. electron-updater only installs a newer version on its channel, so two develop builds both called `1.9.12-develop` would never update to each other. `1.9.12-develop.1413` sorts below `1.9.12`, so the next release overtakes every develop build before it. The offset keeps the numbers above those GitLab gave earlier builds.
 
-**Where the version shows up:** the Version line in Settings (web and desktop), the image tag and its `org.opencontainers.image.version` label, the installer names, the SDK's npm version, the EAS update's message, and the GitHub release and its `release.json`. The commit is shown beside it in Settings, as `commit` in `release.json`, and in the image's `org.opencontainers.image.revision` label.
+**Where the version shows up:** the Version line in Settings (web and desktop) and in the mobile app's About screen, the APK's and iOS build's version, the image tag and its `org.opencontainers.image.version` label, the installer names, the SDK's npm version, the EAS update's message, and the GitHub release and its `release.json`. The commit is shown beside it in Settings, as `commit` in `release.json`, and in the image's `org.opencontainers.image.revision` label.
 
 **Where the version is decided.** `scripts/release.sh meta` (the `ci / meta` job) is the only place that decides versions and channels. Every later job reads its output:
 
@@ -91,16 +92,16 @@ A release run goes in this order:
 | `DOCKER_TAGS`                                                 | `develop`, or `1.9,latest`           |
 | `REFRACT_VERSION`, `REFRACT_GIT_BRANCH`, `REFRACT_GIT_COMMIT` | what the web app shows as this build |
 
-Nothing outside CI runs it, so a local `yarn build:*` or `docker build` stays `1.0.0`. `electron/package.json`, `sdk/package.json`, `frontend/vite.config.js` and the Dockerfile all fall back to that.
+Nothing outside CI runs it, so a local `yarn build:*` or `docker build` stays `1.0.0`. `electron/package.json`, `sdk/package.json`, `mobile/package.json`, `frontend/vite.config.js` and the Dockerfile all fall back to that.
 
 ## Channels
 
 | Channel   | Listed as | Released by                               | Server image              | Desktop feed  | Mobile (EAS) channel | SDK (npm dist-tag) | GitHub       |
 | --------- | --------- | ----------------------------------------- | ------------------------- | ------------- | -------------------- | ------------------ | ------------ |
 | `latest`  | Stable    | a `vX.Y.Z` release of `main`              | `latest`, `1.9`, `1.9.11` | `latest.yml`  | `latest`             | `latest`           | the release  |
-| `develop` | develop   | the ready release PR, or **Run workflow** | `develop`                 | `develop.yml` | `develop`            | `develop`          | a prerelease |
+| `develop` | develop   | a merge to `develop`, or **Run workflow** | `develop`                 | `develop.yml` | `develop`            | `develop`          | a prerelease |
 
-Every server image also keeps its exact version as a tag (`1.9.12-develop.1413`), for pinning one build. The website image (`ghcr.io/refract-chat/refract.website`, deployed from `website/docker-compose.yaml`) is built by `website-publish` once the run is approved: a release gets the server image's tags (`latest`, `1.9`, `1.9.11`), and develop only `develop`.
+Every server image also keeps its exact version as a tag (`1.9.12-develop.1413`), for pinning one build. The website image (`ghcr.io/refract-chat/refract.website`, deployed from `website/docker-compose.yaml`) is built by `website-publish` with the other publishing jobs: a release gets the server image's tags (`latest`, `1.9`, `1.9.11`), and develop only `develop`.
 
 Develop prereleases are tagged `v1.9.12-develop.1413` by `github-release`, which also tags a release from **Run workflow**; only the newest 10 prereleases are kept, and older ones are deleted with their tags. Release tags stay.
 
@@ -173,7 +174,7 @@ Set `DOCKER_TAG` in `docker/.env` ([Run with Docker](../install/docker.md#choosi
 **Tags only move forward.**
 
 - `latest` and `1.9` never go backwards, because `meta` refuses a version older than the newest release.
-- A develop run checks, once approved, that `develop` is still at its commit (`release.sh current`). If it has moved on, the run publishes nothing and leaves the channel to the newer run.
+- A develop run checks, once its builds are done, that `develop` is still at its commit (`release.sh current`). If it has moved on, the run publishes nothing and leaves the channel to the newer run.
 
 ### Desktop
 
@@ -185,7 +186,7 @@ Set `DOCKER_TAG` in `docker/.env` ([Run with Docker](../install/docker.md#choosi
 EAS builds, credentials, native builds and over-the-air updates are in [Mobile releases](mobile-releases.md); this is how they fit the run.
 
 - **Channels.** Each build follows the channel its profile names in `mobile/eas.json`: `production` follows `latest`, and `preview` follows `develop`. Every release run publishes an over-the-air update on its channel (`mobile-eas-update`).
-- **Android.** Every release run builds the APK on its own runner (`mobile-android`, `eas build --local`), before the approval, and attaches it to the GitHub release as `Refract.Chat-<version>.apk`: the `production` profile for a release, `preview` for develop.
+- **Android.** Every release run builds the APK on its own runner (`mobile-android`, `eas build --local`), before anything is published, and attaches it to the GitHub release as `Refract.Chat-<version>.apk`: the `production` profile for a release, `preview` for develop.
 - **iOS.** A release queues a production build on EAS, submitted to TestFlight (`mobile-ship-ios`). Between releases, **Run workflow** on the `mobile native` workflow, on `main`, queues one without submitting. The jobs pass once EAS accepts the request; the EAS links in their logs show the result.
 - **Runtime versions.** An update reaches only builds with the same runtime version, a fingerprint of the native code. `release.json` lists each platform's, so a channel switcher can offer only those a build can run.
 
@@ -205,7 +206,7 @@ Develop versions sort above the last release (`1.9.12-develop.1413` is newer tha
 
 ## Cutting a release
 
-1. Mark the `develop → main` PR ready and wait for its run: every check and build, then approve it to publish the prerelease. Merge it into `main`; the merge runs nothing.
+1. Once `develop`'s latest run has passed every check, mark the `develop → main` PR ready and merge it into `main`; the merge runs nothing.
 2. **Actions → ci → Run workflow**, choose `main`, and enter a version newer than every release so far, like `v1.9.11`. Pushing that tag to main's commit does the same (`git tag v1.9.11 origin/main && git push origin v1.9.11`). Don't make the release on the Releases page: publishing one there creates the tag and a public release at once, before anything is built, and `github-release` then fails because the release exists.
 3. The run checks everything and builds the image, both desktop installers and the APK. Approve it, and it publishes them together:
    - the image (`1.9.11`, `1.9`, `latest`)
@@ -226,7 +227,7 @@ A refused **Run workflow** leaves nothing behind: run it again. Delete a refused
 
 Every push runs the quick checks for what it changed; open a pull request into `develop`, and the merge queue runs everything before it lands. Run the integration and browser suites locally when a change needs them.
 
-After it lands, try the next develop prerelease: set `DOCKER_TAG=develop`, choose **develop** in desktop Build Selection, or install the prerelease's APK. If the release PR is a draft, **Run workflow** on `develop` publishes one.
+Once it lands, its merge publishes a develop prerelease: set `DOCKER_TAG=develop`, choose **develop** in desktop Build Selection, or install the prerelease's APK. The open release PR has one comment, kept up to date, with the newest prerelease's downloads.
 
 ## Failure and recovery
 

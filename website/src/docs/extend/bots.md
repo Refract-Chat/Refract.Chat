@@ -24,7 +24,7 @@ A bot is marked **BOT** wherever it appears, on every instance that has members 
 
 ## What a bot can and can't do
 
-- **It can** read the server and its channels, send, edit and react to messages, run polls, upload attachments to a channel, read the audit log if permitted, and join voice channels.
+- **It can** find its server (`GET /api/v1/server/list` lists only that one), read the server and its channels, send, edit and react to messages, run polls, upload attachments to a channel, read the audit log if permitted, and join voice channels.
 - **It can't** use direct messages, receive friend requests, change account settings, administer the server, or manage other bots.
 
 ## A minimal bot

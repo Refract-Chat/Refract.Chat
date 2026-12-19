@@ -49,10 +49,6 @@ latest release, which GitHub never makes a prerelease, and a prerelease channel 
 are trusted on the feed's SHA-512 alone: `win.verifyUpdateCodeSignature` is off, so Windows doesn't check the
 installer's publisher either.
 
-Builds from before the move read the old install bucket (`https://install.refract.chat/`), which CI doesn't update.
-They reach GitHub by updating once to a build that reads it: upload that release's installers, blockmaps, `.p7s`
-signatures and feeds to the bucket by hand.
-
 ## Build channels
 
 Each run's channel and version come from `scripts/release.sh meta`, the same ones the server image and mobile update
@@ -64,7 +60,7 @@ get ([releasing](../develop/releasing.md)):
 | `develop` | develop | a develop release run      | `1.9.12-develop.<build number>` | `Refract.Chat-1.9.12-develop.1413.AppImage`, `-Setup-1.9.12-develop.1413.exe` |
 | (none)    |         | a local build              | `1.0.0`, unchanged              | never released                                                                |
 
-Only release runs build installers: a ready `develop → main` PR, **Run workflow**, or a release tag
+Only release runs build installers: a merge to `develop`, **Run workflow**, or a release tag
 ([releasing](../develop/releasing.md#what-each-run-does)). A develop build is versioned one patch past the highest
 stable tag, with its channel and build number, so each is newer than the last on its channel
 (`scripts/release.sh version`, which leaves `1.0.0` outside CI). Its installers carry the version in their names, so

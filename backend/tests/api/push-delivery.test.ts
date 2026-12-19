@@ -216,12 +216,9 @@ describe("push delivery", () => {
     assert.equal(pushes().length, 0, "phone switched off");
   });
 
-  it("holds pushes back during Do Not Disturb even with the legacy override enabled", async () => {
+  it("holds pushes back during Do Not Disturb, but not while Busy", async () => {
     await database.User.update({ chosenStatus: "dnd" }, { where: { id: bob.id } });
     await send(alice, dm.id, "busy?");
-    assert.equal(pushes().length, 0);
-    await setPreferences({ pushDuringDnd: true });
-    await send(alice, dm.id, "busy now?");
     assert.equal(pushes().length, 0);
     await database.User.update({ chosenStatus: "busy" }, { where: { id: bob.id } });
     await send(alice, dm.id, "busy still permits messages");

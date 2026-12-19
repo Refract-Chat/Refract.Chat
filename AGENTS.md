@@ -37,7 +37,7 @@ Each is explained in `design-decisions.md`.
 - **A schema change gets a new migration.**
 - **Web app data lives in `lib/stores/`**, one store per domain; there is no app-wide data context. Socket effects return their cleanup function. Keep `ChatArea` lazy. Style with theme tokens, never hex colours.
 - **The desktop page never touches Node.js:** native features go through `electron/src/preload/preload.js` only.
-- **The SDK keeps `version` at `1.0.0`;** CI publishes it. Versions and channels are decided only by `scripts/release.sh meta`; release jobs need the builds and the `approve` job, so nothing publishes before every check, build and the approval; don't add per-job SDK builds.
+- **The SDK keeps `version` at `1.0.0`;** CI publishes it. Versions and channels are decided only by `scripts/release.sh meta`; release jobs need the builds and the `approve` job, so nothing publishes before every check and build (and a `vX.Y.Z` release before the approval); don't add per-job SDK builds.
 - **Docs live in `website/src/docs/`.** Never name repositories other than this one and the public push relay.
 - **Docs change with the code.** A change updates the pages that describe it in the same change, and the references (REST endpoints, socket events, instance settings, environment) list everything.
 - **Keep docs short.** Agents tend to over-document: improve or cut existing text rather than adding to it, describe the current state rather than history, and don't narrate the code.

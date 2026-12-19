@@ -22,6 +22,8 @@ module.exports = ({ config }) => {
   return {
     ...config,
     name: IS_DEV ? "Refract.Chat (Dev)" : "Refract.Chat",
+    // a release run sets package.json to its version; a local build is 1.0.0
+    version: require("./package.json").version,
     extra: {
       eas: {
         projectId: "3fbb18f3-2cad-4b6a-8765-3676a8cf3c55",

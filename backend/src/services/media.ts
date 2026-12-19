@@ -1,7 +1,5 @@
-import { createReadStream, createWriteStream, promises as fs } from "fs";
+import { createReadStream, promises as fs } from "fs";
 import { Readable } from "node:stream";
-import { pipeline } from "node:stream/promises";
-import { randomUUID } from "node:crypto";
 import { dirname, join } from "path";
 
 import {
@@ -134,26 +132,10 @@ export class LocalStore {
     return `${storageKey.replace(/[^A-Za-z0-9_-]/g, "_")}.${extension}`;
   }
 
-  /** Name used before getFileName; still read and deleted so older uploads keep working. */
-  static getLegacyFileName(storageKey: string, extension: string): string {
-    return `${storageKey}.${extension}`;
-  }
-
   static async getLocalFilePath(mediaType: string, storageKey: string, extension: string): Promise<string> {
-    const localStorePath = await LocalStore.getUploadsDir();
-    const filePath = join(localStorePath, mediaType, LocalStore.getFileName(storageKey, extension));
-
-    try {
-      await fs.stat(filePath);
-      return filePath;
-    } catch (error: any) {
-      if (error?.code !== "ENOENT") throw error;
-    }
-
-    const legacyPath = join(localStorePath, mediaType, LocalStore.getLegacyFileName(storageKey, extension));
-    await fs.stat(legacyPath);
-
-    return legacyPath;
+    const filePath = join(await LocalStore.getUploadsDir(), mediaType, LocalStore.getFileName(storageKey, extension));
+    await fs.stat(filePath);
+    return filePath;
   }
 
   static getPublicUrl(mediaType: string, mediaGuid: string): string {
@@ -177,18 +159,12 @@ export class LocalStore {
   /** True once no copy remains, including when the file was already gone. */
   static async delete(mediaType: string, storageKey: string, extension: string): Promise<boolean> {
     const localStorePath = await LocalStore.getUploadsDir();
-    const names = [LocalStore.getFileName(storageKey, extension), LocalStore.getLegacyFileName(storageKey, extension)];
-
-    let removed = true;
-    for (const name of new Set(names)) {
-      try {
-        await fs.unlink(join(localStorePath, mediaType, name));
-      } catch (error: any) {
-        if (error?.code !== "ENOENT") removed = false;
-      }
+    try {
+      await fs.unlink(join(localStorePath, mediaType, LocalStore.getFileName(storageKey, extension)));
+    } catch (error: any) {
+      if (error?.code !== "ENOENT") return false;
     }
-
-    return removed;
+    return true;
   }
 }
 
@@ -839,16 +815,13 @@ export default class MediaService {
   }
 
   /**
-   * Reconcile local uploads with the Media table.
-   *
-   * Moves files still stored under their legacy colon name (on Windows, hidden
-   * streams of a file called `media`) to their current name, then deletes any
-   * file no Media row refers to. Files changed in the last hour are left alone
-   * so an upload in flight is never mistaken for an orphan. Reports without
-   * changing anything unless `apply` is set.
+   * Reconcile local uploads with the Media table: delete any file no Media row
+   * refers to. Files changed in the last hour are left alone so an upload in
+   * flight is never mistaken for an orphan. Reports without changing anything
+   * unless `apply` is set.
    */
-  static async pruneLocalStorage(apply: boolean): Promise<{ moved: string[]; orphaned: string[]; failed: string[] }> {
-    const report = { moved: [] as string[], orphaned: [] as string[], failed: [] as string[] };
+  static async pruneLocalStorage(apply: boolean): Promise<{ orphaned: string[]; failed: string[] }> {
+    const report = { orphaned: [] as string[], failed: [] as string[] };
     if (!MediaService.isLocalStorage()) throw new Error("Pruning only applies to local media storage.");
 
     const uploadsDir = await LocalStore.getUploadsDir();
@@ -866,54 +839,12 @@ export default class MediaService {
 
       const rows = await Media.findAll({ where: { mediaType }, attributes: ["storageKey", "extension"] });
       const expected = new Set<string>();
-      let moveFailed = false;
-
       for (const row of rows) {
-        const currentName = LocalStore.getFileName(row.storageKey, row.extension);
-        const legacyName = LocalStore.getLegacyFileName(row.storageKey, row.extension);
-        expected.add(currentName);
+        expected.add(LocalStore.getFileName(row.storageKey, row.extension));
         if (mediaType === MediaType.MESSAGE_ATTACHMENT && row.extension === "webm")
           expected.add(LocalStore.getFileName(row.storageKey, ATTACHMENT_PLAYBACK_EXTENSION));
-        // posters were only ever written under the current naming
         if (MediaService.hasPoster({ mediaType, extension: row.extension }))
           expected.add(LocalStore.getFileName(row.storageKey, PROFILE_VIDEO_POSTER_EXTENSION));
-        if (legacyName === currentName) continue;
-
-        const currentPath = join(typeDir, currentName);
-        const legacyPath = join(typeDir, legacyName);
-        try {
-          const exists = async (path: string) => {
-            try {
-              await fs.stat(path);
-              return true;
-            } catch (error: any) {
-              if (error?.code === "ENOENT") return false;
-              throw error;
-            }
-          };
-          if ((await exists(currentPath)) || !(await exists(legacyPath))) continue;
-          if (!apply) {
-            report.moved.push(`${mediaType}/${legacyName}`);
-            expected.add(legacyName);
-            continue;
-          }
-          // NTFS streams cannot be renamed or copied with copyFile. Publish
-          // only a complete copy, so a failed copy cannot replace the source.
-          const temporaryPath = `${currentPath}.${randomUUID()}.tmp`;
-          try {
-            await pipeline(createReadStream(legacyPath), createWriteStream(temporaryPath, { flags: "wx" }));
-            await fs.rename(temporaryPath, currentPath);
-          } catch (error) {
-            await fs.unlink(temporaryPath).catch(() => undefined);
-            throw error;
-          }
-          await fs.unlink(legacyPath);
-          report.moved.push(`${mediaType}/${legacyName}`);
-        } catch {
-          moveFailed = true;
-          expected.add(legacyName);
-          report.failed.push(`${mediaType}/${legacyName}`);
-        }
       }
 
       for (const entry of entries) {
@@ -921,9 +852,6 @@ export default class MediaService {
         const entryPath = join(typeDir, entry);
         const stats = await fs.stat(entryPath).catch(() => null);
         if (!stats?.isFile() || stats.mtimeMs > recentCutoff) continue;
-
-        // a failed move may still live inside a Windows `media` stream host
-        if (moveFailed) continue;
         if (!apply) {
           report.orphaned.push(`${mediaType}/${entry}`);
           continue;

@@ -332,7 +332,7 @@ test("a short window scrolls the settings sections while Log Out and the version
   expect(lastBox.y + lastBox.height).toBeLessThanOrEqual(navBox.y + navBox.height + 1);
 });
 
-test("legacy sessions, blocked users and video entry points select their new parent section", async ({ page }) => {
+test("the sessions, blocked users and video entry points select their parent section", async ({ page }) => {
   const dialog = await open(page);
   const navigation = dialog.getByRole("navigation", { name: "Settings sections", exact: true });
   await page.evaluate(() => (window as any).shellHarness.openUserSettings("sessions"));

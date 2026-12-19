@@ -125,7 +125,7 @@ export function normalizeVoiceInput(settings: Partial<VoiceInputSettings>): Voic
       ? (settings.noiseSuppressionMode as NoiseSuppressionMode)
       : defaults.noiseSuppressionMode,
     voiceFilter: normalizeVoiceFilter(settings.voiceFilter),
-    voiceFilterOptions: normalizeVoiceFilterOptions(settings.voiceFilterOptions, settings.voiceFilter),
+    voiceFilterOptions: normalizeVoiceFilterOptions(settings.voiceFilterOptions),
     voiceFilterSidetone: settings.voiceFilterSidetone === true,
     voiceFilterSidetoneVolume: clamp(settings.voiceFilterSidetoneVolume, 0, 100, defaults.voiceFilterSidetoneVolume),
     inputMode: settings.inputMode === "pushToTalk" ? "pushToTalk" : "voiceActivity",

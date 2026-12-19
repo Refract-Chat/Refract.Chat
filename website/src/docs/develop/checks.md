@@ -115,14 +115,14 @@ None of these are needed for a normal run.
 
 ## CI jobs and where each runs locally
 
-| When                                                    | What runs                         |
-| ------------------------------------------------------- | --------------------------------- |
-| a push to a branch with no PR open (`branch.yml`)       | the quick checks for what changed |
-| a pull request (`ci.yml`)                               | the quick checks for what changed |
-| the merge queue into `develop`                          | every check, on the merged result |
-| a ready PR into `main`, a release tag, **Run workflow** | every check                       |
+| When                                                                          | What runs                                   |
+| ----------------------------------------------------------------------------- | ------------------------------------------- |
+| a pull request (`ci.yml`)                                                     | the quick checks for what changed           |
+| the merge queue into `develop`                                                | every check, on the merged result           |
+| a ready PR into `main`, a merge to `develop`, a release tag, **Run workflow** | every check                                 |
+| the `develop → main` PR                                                       | nothing: `develop`'s run checks its commits |
 
-What changed is measured from the merge base with the PR's target (`develop` for a branch push), in `.github/scripts/plan.sh`; a change under `.github/` runs every quick check. `ci / checks` is the one status branch protection requires: it passes when every check that ran passed.
+What changed is measured from the merge base with the PR's target, in `.github/scripts/plan.sh`; a change under `.github/` runs every quick check. `ci / checks` is the one status branch protection requires: it passes when every check that ran passed.
 
 Steps marked _full_ run only in `ready:full` (`./ready.sh --full`).
 
@@ -146,7 +146,7 @@ When you add a CI check, add it to that package's `ready` and to this table.
 
 ### MariaDB migrations
 
-`backend-migrations` runs against MariaDB, the production dialect, on production's Node and a production install, with services of its own. `check-mariadb-migrations.mjs` runs every migration from empty and checks the migration ledger, checks that the baseline leaves a database built by the migrations it replaced alone and refuses an older one, undoes every migration and runs them again, and checks the calendar's foreign keys. `check-mariadb-calendar.mjs` deletes an event's channel while the event is being saved, a race SQLite's single writer can't reproduce, and checks that nothing is left dangling.
+`backend-migrations` runs against MariaDB, the production dialect, on production's Node and a production install, with services of its own. `check-mariadb-migrations.mjs` runs every migration from empty and checks the migration ledger, undoes every migration and runs them again, and checks the calendar's foreign keys. `check-mariadb-calendar.mjs` deletes an event's channel while the event is being saved, a race SQLite's single writer can't reproduce, and checks that nothing is left dangling.
 
 To run them yourself, start a disposable `mariadb:10.6.11` (`MARIADB_ROOT_PASSWORD=migration-test-only`) and a Redis, each on a loopback port other than its default. Then, from `backend/`, run `node scripts/check-mariadb-migrations.mjs` and `node scripts/check-mariadb-calendar.mjs` with `MIGRATION_TEST_HOST`, `MIGRATION_TEST_PORT` and `CALENDAR_TEST_REDIS_URL` set. They ignore `DATABASE_URL`, and create and remove only their own randomly named schemas.
 

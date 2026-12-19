@@ -2,13 +2,15 @@ import React, { useEffect } from "react";
 import { Alert, ScrollView, StyleSheet } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Constants from "expo-constants";
 
 import { Button } from "../components/Button";
 import { Screen } from "../components/Screen";
 import { ScreenHeader } from "../components/ScreenHeader";
 import { Card, Hint, Row, SectionLabel } from "../components/SettingsRows";
 import { useCall } from "../contexts/CallContext";
-import { runningLabel, shortRuntime, useAppUpdate, type AppUpdateState } from "../hooks/useAppUpdate";
+import { runningLabel, shortRuntime, updateVersion, useAppUpdate, type AppUpdateState } from "../hooks/useAppUpdate";
+import { installedVersion } from "../lib/applicationId";
 import type { RootStackParamList } from "../navigation/types";
 
 type Props = NativeStackScreenProps<RootStackParamList, "Updates">;
@@ -19,7 +21,8 @@ function describe(state: AppUpdateState): string {
   }
   if (state.checking) return "Checking for updates…";
   if (state.pending) {
-    return `An update published ${state.pending.createdAt.toLocaleString()} is ready. Update now, or it installs the next time the app starts.`;
+    const version = updateVersion(state.pending.manifest);
+    return `${version ? `Version ${version}` : "An update"}, published ${state.pending.createdAt.toLocaleString()}, is ready. Update now, or it installs the next time the app starts.`;
   }
   if (state.error) return "Couldn't check for updates. Check your connection and try again.";
   return state.checkedAt
@@ -57,7 +60,12 @@ export function UpdatesScreen({ navigation }: Props) {
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]}>
         <SectionLabel>Running</SectionLabel>
         <Card>
-          <Row icon="cloud-download" label="Version" value={runningLabel(running)} />
+          <Row icon="info" label="Version" value={Constants.expoConfig?.version ?? "—"} />
+          <Row icon="cloud-download" label="From" value={runningLabel(running)} />
+          {/* an update's version is its own; the installed build keeps the version it was built with */}
+          {!running.isEmbeddedLaunch && installedVersion ? (
+            <Row icon="smartphone" label="Installed" value={installedVersion} />
+          ) : null}
           {running.createdAt ? (
             <Row
               icon="timer"

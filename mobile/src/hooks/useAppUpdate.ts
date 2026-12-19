@@ -1,6 +1,6 @@
 import { useCallback } from "react";
 import * as Updates from "expo-updates";
-import type { CurrentlyRunningInfo, UpdateInfo } from "expo-updates";
+import type { CurrentlyRunningInfo, Manifest, UpdateInfo } from "expo-updates";
 
 export interface AppUpdateState {
   /** off in development builds, which load their JavaScript from Metro */
@@ -71,6 +71,11 @@ export function useAppUpdate() {
 export function runningLabel(running: CurrentlyRunningInfo): string {
   if (running.isEmbeddedLaunch) return "Built-in";
   return running.updateId ? `Update ${running.updateId.slice(0, 8)}` : "—";
+}
+
+/** The release an update was published as (its app config's version), if the manifest says. */
+export function updateVersion(manifest: Partial<Manifest> | undefined): string | null {
+  return (manifest && "extra" in manifest && manifest.extra?.expoClient?.version) || null;
 }
 
 /** A fingerprint runtime is a 40-character hash; the start of it is enough to tell builds apart. */

@@ -196,13 +196,11 @@ ${dryRun ? "dry run" : "import"} complete - ${totalImported} emoji${dryRun ? " w
       }
 
       const report = await MediaService.pruneLocalStorage(apply);
-      console.log(`${apply ? "moved" : "would move"} ${report.moved.length} file(s) off their legacy name`);
-      report.moved.forEach((file) => console.log(`  ${file}`));
       console.log(`${apply ? "deleted" : "would delete"} ${report.orphaned.length} unreferenced file(s)`);
       report.orphaned.forEach((file) => console.log(`  ${file}`));
       report.failed.forEach((file) => console.warn(`failed: ${file}`));
       if (report.failed.length)
-        throw new Error("Some media files could not be reconciled; review the failures before retrying.");
+        throw new Error("Some media files could not be deleted; review the failures before retrying.");
       if (!apply) console.log("dry run - pass --apply to make these changes");
       break;
     }

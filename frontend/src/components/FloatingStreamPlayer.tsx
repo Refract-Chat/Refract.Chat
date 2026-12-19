@@ -206,7 +206,7 @@ function FloatingStream({
   const identity = videoTrack.participant.identity;
 
   // docked, it sits on top of the floating call bar and follows it; without a
-  // bar (the classic layout) it floats wherever it was left
+  // bar it floats wherever it was left
   const anchorState = useSyncExternalStore(callBarAnchor.subscribe, callBarAnchor.get);
   const anchor = allowDock ? anchorState.rect : null;
   const canResize = isLocal || !!anchor;

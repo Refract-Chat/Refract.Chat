@@ -619,17 +619,6 @@ test("Fusion direct-message sidebar can be collapsed and reopened from the left 
   ).toBeVisible();
 });
 
-test("legacy recovery URLs and saved overrides leave Fusion active", async ({ page }) => {
-  await page.addInitScript(() => sessionStorage.setItem("refract-layout-override", "classic"));
-  for (const layout of ["classic", "toprail", "instance"]) {
-    await open(page, `&layout=${layout}`);
-    await expect(page.locator('.modern-shell[data-layout="fusion"]')).toBeVisible();
-    await page.getByRole("button", { name: "Refract home", exact: true }).click();
-    await expect(page.locator(".shell-servers-page")).toBeVisible();
-    await expect(page.getByTestId("classic-shell")).toHaveCount(0);
-  }
-});
-
 const optionNames = (scope: Locator) =>
   scope.getByRole("option").evaluateAll((options) => options.map((option) => option.getAttribute("aria-label")));
 const pickedNames = (scope: Locator) =>

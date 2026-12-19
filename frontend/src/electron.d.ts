@@ -69,7 +69,7 @@ export interface AppUpdateState {
   status: AppUpdateStatus;
 }
 
-/** a channel of builds the update bucket offers (electron/src/main/autoUpdate.ts) */
+/** a channel of builds GitHub's releases offer (electron/src/main/autoUpdate.ts) */
 export interface UpdateChannel {
   id: string;
   name: string;
@@ -85,7 +85,7 @@ export interface UpdateChannelState {
   buildSelection: boolean | null;
   /** the channel updates come from */
   channel: string;
-  /** what the bucket offers, stable first; null when they couldn't be listed */
+  /** what the releases offer, stable first; null when they couldn't be listed */
   channels: UpdateChannel[] | null;
 }
 

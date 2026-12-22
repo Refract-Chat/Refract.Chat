@@ -33,7 +33,7 @@ interface MessageActionsSheetProps {
   onDelete: () => void;
   /** the long press was on a picture: what can be done with the picture itself */
   image?: { onSave: () => void; onCopy: () => void; onShare: () => void } | null;
-  /** handing the message to another app, through the system's share sheet */
+  /** handing the message to another app through the system's share sheet, or saving its files */
   share?: MessageShareActions | null;
 }
 
@@ -42,8 +42,18 @@ export interface MessageShareActions {
   onText: (() => void) | null;
   /** the address that opens it; null for one not sent yet */
   onLink: (() => void) | null;
-  /** each attachment, but the picture pressed (which has its own) */
-  files: { key: string; label: string; icon: "file" | "image" | "video"; onShare: () => void }[];
+  /**
+   * each attachment, but the picture pressed (which has its own): what to call
+   * it, and saving it to a folder (null for a picture, which a long press on
+   * the picture itself saves to the photos)
+   */
+  files: {
+    key: string;
+    name: string;
+    icon: "file" | "image" | "video";
+    onSave: (() => void) | null;
+    onShare: () => void;
+  }[];
 }
 
 /** What you can do with a message, on a long press: the web's hover toolbar and its menu, together. */
@@ -160,14 +170,22 @@ export function MessageActionsSheet({
         {share?.onLink ? (
           <SheetItem icon={<Icon name="link" color={colors.muted} />} label="Share link" onPress={run(share.onLink)} />
         ) : null}
-        {share?.files.map((file) => (
+        {share?.files.flatMap((file) => [
+          file.onSave ? (
+            <SheetItem
+              key={`save-${file.key}`}
+              icon={<Icon name="download" color={colors.muted} />}
+              label={`Save ${file.name}`}
+              onPress={run(file.onSave)}
+            />
+          ) : null,
           <SheetItem
-            key={file.key}
+            key={`share-${file.key}`}
             icon={<Icon name={file.icon} color={colors.muted} />}
-            label={file.label}
+            label={`Share ${file.name}`}
             onPress={run(file.onShare)}
-          />
-        ))}
+          />,
+        ])}
         {allowed.pin ? (
           <SheetItem
             icon={<Icon name={pinned ? "pin-off" : "pin"} color={colors.muted} />}

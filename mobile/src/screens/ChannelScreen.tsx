@@ -47,6 +47,7 @@ import { useSession } from "../contexts/SessionContext";
 import { useToast } from "../contexts/ToastContext";
 import { makeStyles, useTheme } from "../contexts/ThemeContext";
 import { useUserProfile } from "../contexts/UserProfileContext";
+import { useAttachmentActions } from "../hooks/useAttachmentDownload";
 import { useChannelMessages, type PendingAttachment } from "../hooks/useChannelMessages";
 import { useCacheOwner } from "../hooks/useCacheOwner";
 import { useConversationKeyboard } from "../hooks/useConversationKeyboard";
@@ -55,7 +56,6 @@ import { useConversationKeyboardLayout } from "../hooks/useKeyboardVisible";
 import { IMAGE_ACTION_DONE, useImageActions, type ImageAction } from "../hooks/useImageActions";
 import { useMentionLabel } from "../hooks/useMentionLabel";
 import { useSwipeBack } from "../hooks/useSwipeBack";
-import { openAttachment } from "../lib/attachments";
 import { incomingShares } from "../lib/incomingShare";
 import { cachedAttachmentUri, isAudioMedia, isImageMedia, isVideoMedia } from "../lib/media";
 import { messageLink, shareableText } from "../lib/messageContent";
@@ -353,24 +353,23 @@ function ChannelConversation({ navigation, route }: Props) {
     [navigation],
   );
 
+  // a file pressed in the conversation asks where to save it; audio and video play
+  const fileActions = useAttachmentActions();
   const openFile = useCallback(
     (media: IMedia) => {
       if (isVideoMedia(media) || isAudioMedia(media)) {
         navigation.navigate("VideoPlayer", { media });
         return;
       }
-      if (!instanceUrl) return;
-      openAttachment(instanceUrl, token, media).catch((caught) =>
-        Alert.alert("Couldn't open that file", caught instanceof Error ? caught.message : undefined),
-      );
+      fileActions.save(media);
     },
-    [instanceUrl, token, navigation],
+    [fileActions, navigation],
   );
 
   // what another app shared, once it was given to this conversation
   const incoming = useSyncExternalStore(incomingShares.subscribe, () => incomingShares.forChannel(channelId));
 
-  // handing a message to another app through the system's share sheet: its text, a link to it, its files
+  // handing a message to another app through the system's share sheet (its text, a link to it, its files), or saving its files
   const mentionLabel = useMentionLabel(serverId);
   const shareFor = (message: IMessage | null): MessageShareActions | null => {
     if (!message || !instanceUrl) return null;
@@ -399,11 +398,9 @@ function ChannelConversation({ navigation, route }: Props) {
               {
                 key: `${each.guid}-${index}`,
                 icon: kind,
-                label: `Share ${alone || !each.filename ? kind : each.filename}`,
-                onShare: () =>
-                  void openAttachment(instanceUrl, token, each).catch((caught) =>
-                    Alert.alert("Couldn't share that file", caught instanceof Error ? caught.message : undefined),
-                  ),
+                name: alone || !each.filename ? kind : each.filename,
+                onSave: kind === "image" ? null : () => fileActions.save(each),
+                onShare: () => fileActions.share(each),
               },
             ];
           })

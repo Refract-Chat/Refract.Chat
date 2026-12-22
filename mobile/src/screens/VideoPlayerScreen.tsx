@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Alert, AppState, BackHandler, Pressable, View } from "react-native";
+import { ActivityIndicator, AppState, BackHandler, Pressable, View } from "react-native";
 import { GestureDetector } from "react-native-gesture-handler";
 import Animated from "react-native-reanimated";
 import { WebView } from "react-native-webview";
@@ -13,9 +13,10 @@ import { Text } from "../components/Text";
 import { VideoSeekBar } from "../components/VideoSeekBar";
 import { useSession } from "../contexts/SessionContext";
 import { makeStyles, useTheme } from "../contexts/ThemeContext";
+import { confirmStopDownload, useAttachmentActions, useAttachmentDownload } from "../hooks/useAttachmentDownload";
 import { useCacheOwner } from "../hooks/useCacheOwner";
 import { useSwipeBack } from "../hooks/useSwipeBack";
-import { openAttachment } from "../lib/attachments";
+import { downloadProgress } from "../lib/attachmentDownloads";
 import { isAudioMedia, playbackUri, playerPage, type PlayerMessage } from "../lib/media";
 import type { RootStackParamList } from "../navigation/types";
 import { alpha } from "../theme";
@@ -36,7 +37,7 @@ export function VideoPlayerScreen({ navigation, route }: Props) {
   const styles = useStyles();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const { instanceUrl, token } = useSession();
+  const { token } = useSession();
   const cacheOwner = useCacheOwner();
   const { media } = route.params;
   const audio = isAudioMedia(media);
@@ -111,12 +112,12 @@ export function VideoPlayerScreen({ navigation, route }: Props) {
     run(`seek(${Number(seconds) || 0})`);
     setState((current) => ({ ...current, time: seconds }));
   };
-  const openFile = () => {
-    if (!instanceUrl) return;
+  // one that won't play here can still be saved, to open in another app
+  const fileActions = useAttachmentActions();
+  const download = useAttachmentDownload(media.guid);
+  const saveFile = () => {
     pause();
-    void openAttachment(instanceUrl, token, media).catch((caught) =>
-      Alert.alert("Couldn't open that file", caught instanceof Error ? caught.message : undefined),
-    );
+    fileActions.save(media);
   };
 
   return (
@@ -137,7 +138,12 @@ export function VideoPlayerScreen({ navigation, route }: Props) {
             <View style={styles.failure}>
               <Icon name="video-off" size={32} color={colors.muted} />
               <Text style={styles.error}>This file couldn't be played ({loadError}).</Text>
-              <Button title="Open or save file" variant="ghost" icon="download" onPress={openFile} />
+              <Button
+                title={download ? downloadProgress(download) : "Save file"}
+                variant="ghost"
+                icon={download ? "x" : "download"}
+                onPress={download ? () => confirmStopDownload(media) : saveFile}
+              />
             </View>
           ) : (
             <>

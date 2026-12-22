@@ -248,6 +248,7 @@ test("native message rows include custom images inline and enlarge standalone em
     "../lib/messageRows": { messageSendStatus: () => null },
     "../theme": {},
     "./AttachmentImage": {},
+    "./AttachmentFile": { AttachmentFile: "AttachmentFile" },
     "./AttachmentVideo": {},
     "./Avatar": {},
     "./BotBadge": {},

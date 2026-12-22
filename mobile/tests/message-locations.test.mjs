@@ -221,6 +221,7 @@ test("native message rows render map and GIF previews in source order without a 
     "../lib/messageRows": { messageSendStatus: () => null },
     "../theme": {},
     "./AttachmentImage": {},
+    "./AttachmentFile": { AttachmentFile: "AttachmentFile" },
     "./AttachmentVideo": {},
     "./Avatar": {},
     "./BotBadge": {},

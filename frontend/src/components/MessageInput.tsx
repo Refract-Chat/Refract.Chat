@@ -19,11 +19,12 @@ import {
   rankSlashCommands,
   type SlashCommandSpec,
 } from "../lib/slashCommands";
-import { findMentionQuery, makeMention, mentionLabel, type MentionCandidate } from "../lib/mentions";
+import { makeMention, mentionLabel, type MentionCandidate } from "../lib/mentions";
 import {
   ChannelType,
   emojiInMessage,
   findCodeLanguage,
+  findMentionQuery,
   type IChannel,
   type IGifResult,
   type MessageMention,

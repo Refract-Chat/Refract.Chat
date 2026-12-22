@@ -6,6 +6,7 @@ import ts from "typescript";
 import * as sdk from "@refract-chat/sdk";
 
 import { appendDraftGifs, gifProviders } from "../src/lib/gifDraft.ts";
+import * as mentionDraft from "../src/lib/mentionDraft.ts";
 import { createHookRenderer } from "./helpers/native-hooks.mjs";
 
 const source = new URL("../src/components/Composer.tsx", import.meta.url);
@@ -112,10 +113,12 @@ function composer(t, overrides = {}, options = {}) {
       }),
     },
     "../lib/gifDraft": { appendDraftGifs, gifProviders },
+    "../lib/mentionDraft": mentionDraft,
     "../theme": { alpha: () => "", fonts: {}, radius: {} },
     "./GifPickerSheet": { GifPickerSheet: "GifPickerSheet" },
     "./EmojiPickerSheet": { EmojiPickerSheet: "EmojiPickerSheet" },
     "./LocationPickerSheet": { LocationPickerSheet: "LocationPickerSheet" },
+    "./MentionSuggestions": { MentionSuggestions: "MentionSuggestions" },
     "./Icon": { Icon: "Icon" },
     "./Sheet": { Sheet: "Sheet", SheetItem: "SheetItem", SheetScrollView: "SheetScrollView" },
     "./Text": { Text: "Text" },
@@ -187,6 +190,9 @@ function composer(t, overrides = {}, options = {}) {
     },
     locationPicker() {
       return find((node) => node.type === "LocationPickerSheet").props;
+    },
+    mentionList() {
+      return nodes().find((node) => node.type === "MentionSuggestions")?.props;
     },
     selection(start, end = start) {
       find((node) => node.type === "TextInput").props.onSelectionChange({ nativeEvent: { selection: { start, end } } });
@@ -534,4 +540,68 @@ test("a shared file where files can't be attached says so, and the shared text s
     view.texts().includes("Files can't be attached here. 2 shared files couldn't be added."),
     "the reason is shown",
   );
+});
+
+const alice = { id: 5, guid: "g5", username: "alice", icon: null, banner: null };
+const mentionable = mentionDraft.mentionCandidates({
+  everyone: true,
+  roles: [{ id: 3, name: "Moderators" }],
+  users: [{ user: alice, name: "Alice Smith" }],
+});
+
+test("typing @ offers who matches, and a picked name is sent as their mention", async (t) => {
+  const view = composer(t, { mentions: mentionable, onMentionSearch: t.mock.fn() });
+  view.type("hi @al");
+  view.selection(6);
+  assert.equal(view.props.onMentionSearch.mock.callCount(), 1, "the full lists are asked for once the @ is typed");
+  assert.deepEqual(
+    view.mentionList().suggestions.map((candidate) => candidate.token),
+    ["<@user:5>"],
+  );
+  view.mentionList().onPick(view.mentionList().suggestions[0]);
+  view.flush();
+  assert.equal(view.text(), "hi @Alice Smith ");
+  assert.equal(view.mentionList(), undefined);
+  assert.equal(view.props.onTyping.mock.callCount() > 0, true);
+
+  view.type("hi @Alice Smith, ping @every");
+  view.selection(28);
+  view.mentionList().onPick(view.mentionList().suggestions[0]);
+  view.flush();
+  assert.equal(view.text(), "hi @Alice Smith, ping @everyone ");
+  await view.press("Send");
+  assert.deepEqual(view.props.onSend.mock.calls[0].arguments, ["hi <@user:5>, ping @everyone ", []]);
+});
+
+test("nothing is offered without candidates, after a space, or while a range is selected", (t) => {
+  const bare = composer(t);
+  bare.type("@al");
+  bare.selection(3);
+  assert.equal(bare.mentionList(), undefined);
+
+  const view = composer(t, { mentions: mentionable });
+  view.type("email me @ home");
+  view.selection(15);
+  assert.equal(view.mentionList(), undefined);
+  view.type("@mod");
+  view.selection(1, 4);
+  assert.equal(view.mentionList(), undefined);
+  view.selection(4);
+  assert.deepEqual(
+    view.mentionList().suggestions.map((candidate) => candidate.token),
+    ["<@role:3>"],
+  );
+});
+
+test("editing reads mentions as names and saves them as the same mentions", async (t) => {
+  const view = composer(t, { mentions: mentionable });
+  view.type("draft");
+  view.update({ editing: { id: 4, content: "thanks <@user:5> and <@user:99>" } });
+  assert.equal(view.text(), "thanks @Alice Smith and <@user:99>");
+  view.selection(19);
+  assert.equal(view.mentionList(), undefined, "a name already picked is not offered again");
+  await view.press("Save");
+  assert.equal(view.props.onSaveEdit.mock.calls[0].arguments[0], "thanks <@user:5> and <@user:99>");
+  view.update({ editing: null });
+  assert.equal(view.text(), "draft");
 });

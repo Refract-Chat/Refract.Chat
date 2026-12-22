@@ -44,7 +44,12 @@ export function mentionCandidates({
           { type: "channel" as const, label: "channel", token: mentionToken("channel") },
         ]
       : []),
-    ...roles.map((role) => ({ type: "role" as const, id: role.id, label: role.name, token: mentionToken("role", role.id) })),
+    ...roles.map((role) => ({
+      type: "role" as const,
+      id: role.id,
+      label: role.name,
+      token: mentionToken("role", role.id),
+    })),
     ...users.map(({ user, name }) => ({
       type: "user" as const,
       id: user.id,

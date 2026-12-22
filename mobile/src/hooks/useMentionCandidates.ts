@@ -77,9 +77,7 @@ export function useMentionCandidates(
     } else {
       users = (channel.members ?? []).map((member) => member.user);
     }
-    const named = users
-      .map((user) => ({ user, name: displayName(user.id, serverId, user) }))
-      .sort((a, b) => a.name.localeCompare(b.name));
+    const named = users.map((user) => ({ user, name: displayName(user.id, serverId, user) }));
     return mentionCandidates({ everyone, roles, users: named });
   }, [channel, server, serverId, loadedHere, roleMentions, everyone, displayName]);
 

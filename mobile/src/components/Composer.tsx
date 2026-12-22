@@ -252,7 +252,8 @@ export function Composer({
 
   // the @name being typed before the caret, and who it could be; none once it is a name already picked
   const mentionQuery = caret === null ? null : findMentionQuery(text, caret);
-  const mentionPicked = !!mentionQuery && draftMentionsRef.current.has(text.slice(mentionQuery.start, mentionQuery.end));
+  const mentionPicked =
+    !!mentionQuery && draftMentionsRef.current.has(text.slice(mentionQuery.start, mentionQuery.end));
   const mentionTerm = mentionQuery && !mentionPicked ? mentionQuery.term : null;
   const suggestions = useMemo(
     () => (mentionTerm === null ? [] : mentionSuggestions(mentions, mentionTerm)),

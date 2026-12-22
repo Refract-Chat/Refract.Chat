@@ -23,7 +23,6 @@ function attachments({ imagePicker = {}, documentPicker = {}, media = {}, api = 
     },
     "expo-document-picker": documentPicker,
     "expo-file-system": {},
-    "expo-sharing": {},
     "@refract-chat/sdk": { ...sdk, api },
     "./media": {
       formatBytes: (bytes) => `${bytes} bytes`,
@@ -31,6 +30,7 @@ function attachments({ imagePicker = {}, documentPicker = {}, media = {}, api = 
       ...media,
     },
     "./diskCache": { clearAccountCaches() {} },
+    "./attachmentDownloads": { cancelAttachmentDownloads() {} },
   };
   const exports = {};
   evaluate(

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Image,
@@ -17,7 +17,14 @@ import { useIsFocused } from "@react-navigation/native";
 import * as Clipboard from "expo-clipboard";
 import { Image as GifImage } from "expo-image";
 
-import { emojiInMessage, formatCountdown, toApiErrorResponse, type IGifResult, type IMessage } from "@refract-chat/sdk";
+import {
+  emojiInMessage,
+  findMentionQuery,
+  formatCountdown,
+  toApiErrorResponse,
+  type IGifResult,
+  type IMessage,
+} from "@refract-chat/sdk";
 
 import { useDeviceSettings } from "../contexts/DeviceSettingsContext";
 import { usePreferences } from "../contexts/PreferencesContext";
@@ -45,10 +52,19 @@ import {
 } from "../lib/clipboard";
 import { appendDraftGifs, gifProviders } from "../lib/gifDraft";
 import type { IncomingShare } from "../lib/incomingShare";
+import {
+  contentToDraft,
+  draftToContent,
+  insertMention,
+  mentionSuggestions,
+  type DraftMentions,
+  type MentionCandidate,
+} from "../lib/mentionDraft";
 import { alpha, fonts, radius } from "../theme";
 import { GifPickerSheet } from "./GifPickerSheet";
 import { EmojiPickerSheet, type PickedEmoji } from "./EmojiPickerSheet";
 import { LocationPickerSheet } from "./LocationPickerSheet";
+import { MentionSuggestions } from "./MentionSuggestions";
 import { Icon } from "./Icon";
 import { Sheet, SheetItem, SheetScrollView } from "./Sheet";
 import { Text } from "./Text";
@@ -75,10 +91,15 @@ interface ComposerProps {
   incoming?: IncomingShare | null;
   /** it has been taken into the draft */
   onIncomingTaken?: (id: string) => void;
+  /** who and what may be mentioned here (hooks/useMentionCandidates) */
+  mentions?: readonly MentionCandidate[];
+  /** an `@` has been typed: a chance to load the full lists */
+  onMentionSearch?: () => void;
 }
 
 // how long a sheet takes to slide away before another modal can open
 const SHEET_CLOSE_MS = 350;
+const NO_MENTIONS: readonly MentionCandidate[] = [];
 
 interface Upload {
   key: string;
@@ -117,6 +138,8 @@ export function Composer({
   onStopTyping,
   incoming,
   onIncomingTaken,
+  mentions = NO_MENTIONS,
+  onMentionSearch,
 }: ComposerProps) {
   const styles = useStyles();
   const { colors } = useTheme();
@@ -143,6 +166,16 @@ export function Composer({
   const [choosing, setChoosing] = useState(false);
   const [pasting, setPasting] = useState(false);
   const selectionRef = useRef<TextSelection>({ start: 0, end: 0 });
+  // where the caret is, for the mention picker; null while a range is selected
+  const [caret, setCaret] = useState<number | null>(0);
+  const select = (selection: TextSelection) => {
+    selectionRef.current = selection;
+    setCaret(selection.start === selection.end ? selection.end : null);
+  };
+  // each @name picked into the draft and the token it is sent as, kept while the composer is
+  const draftMentionsRef = useRef<DraftMentions>(new Map());
+  const mentionsRef = useRef(mentions);
+  mentionsRef.current = mentions;
   const textRef = useRef(text);
   textRef.current = text;
   const mountedRef = useRef(true);
@@ -184,14 +217,20 @@ export function Composer({
     setChoosingEmoji(false);
     if (editing) {
       if (previousEditingIdRef.current === null) draftRef.current = { text, gifs };
-      setText(editing.content);
+      // people and roles read as names, as they do when picked
+      const draft = contentToDraft(
+        editing.content,
+        (token) => mentionsRef.current.find((candidate) => candidate.token === token)?.text,
+      );
+      for (const [name, token] of draft.mentions) draftMentionsRef.current.set(name, token);
+      setText(draft.text);
       setGifs([]);
-      selectionRef.current = { start: editing.content.length, end: editing.content.length };
+      select({ start: draft.text.length, end: draft.text.length });
       inputRef.current?.focus();
     } else {
       setText(draftRef.current.text);
       setGifs(draftRef.current.gifs);
-      selectionRef.current = { start: draftRef.current.text.length, end: draftRef.current.text.length };
+      select({ start: draftRef.current.text.length, end: draftRef.current.text.length });
       draftRef.current = { text: "", gifs: [] };
     }
     previousEditingIdRef.current = editingId;
@@ -210,6 +249,29 @@ export function Composer({
   const hasContent = text.trim().length > 0 || gifs.length > 0 || (!editing && ready.length > 0);
   const slowed = !editing && waiting > 0;
   const canSend = hasContent && !busy && !slowed;
+
+  // the @name being typed before the caret, and who it could be; none once it is a name already picked
+  const mentionQuery = caret === null ? null : findMentionQuery(text, caret);
+  const mentionPicked = !!mentionQuery && draftMentionsRef.current.has(text.slice(mentionQuery.start, mentionQuery.end));
+  const mentionTerm = mentionQuery && !mentionPicked ? mentionQuery.term : null;
+  const suggestions = useMemo(
+    () => (mentionTerm === null ? [] : mentionSuggestions(mentions, mentionTerm)),
+    [mentions, mentionTerm],
+  );
+  const onMentionSearchRef = useRef(onMentionSearch);
+  onMentionSearchRef.current = onMentionSearch;
+  const mentionSearching = mentionQuery !== null;
+  useEffect(() => {
+    if (mentionSearching) onMentionSearchRef.current?.();
+  }, [mentionSearching]);
+  // a pick moves the caret past the name once the input holds it
+  const pendingCaretRef = useRef<number | null>(null);
+  useEffect(() => {
+    const pending = pendingCaretRef.current;
+    if (pending === null) return;
+    pendingCaretRef.current = null;
+    inputRef.current?.setSelection(pending, pending);
+  }, [text, inputRef]);
   // Extend the solid composer color beneath the keyboard's rounded corners.
   // Keep it below the composer so it cannot paint over the message viewport.
   const keyboardBackground = (
@@ -257,7 +319,7 @@ export function Composer({
       const next = current ? `${current}\n${incoming.text}` : incoming.text;
       revisionRef.current++;
       textRef.current = next;
-      selectionRef.current = { start: next.length, end: next.length };
+      select({ start: next.length, end: next.length });
       setText(next);
     }
     if (incoming.files.length > 0) {
@@ -332,7 +394,7 @@ export function Composer({
         const next = insertClipboardText(textRef.current, selectionRef.current, content.text);
         revisionRef.current++;
         textRef.current = next.text;
-        selectionRef.current = next.selection;
+        select(next.selection);
         nextSelection = next.selection;
         setText(next.text);
         if (content.text && !editing) onTyping();
@@ -341,7 +403,7 @@ export function Composer({
       setTimeout(() => {
         if (!mountedRef.current) return;
         inputRef.current?.focus();
-        selectionRef.current = nextSelection;
+        select(nextSelection);
         inputRef.current?.setNativeProps({ selection: nextSelection });
       }, SHEET_CLOSE_MS);
     } catch (caught) {
@@ -382,6 +444,19 @@ export function Composer({
     }, SHEET_CLOSE_MS);
   };
 
+  const pickMention = (candidate: MentionCandidate) => {
+    if (!mentionQuery) return;
+    const next = insertMention(text, mentionQuery, candidate);
+    if (candidate.text !== candidate.token) draftMentionsRef.current.set(candidate.text, candidate.token);
+    revisionRef.current++;
+    textRef.current = next.text;
+    pendingCaretRef.current = next.caret;
+    select({ start: next.caret, end: next.caret });
+    setText(next.text);
+    if (error) setError(null);
+    if (!editing) onTyping();
+  };
+
   const selectEmoji = (picked: PickedEmoji) => {
     setChoosingEmoji(false);
     // The same selection-aware insertion as Paste preserves drafts and edits.
@@ -392,7 +467,7 @@ export function Composer({
     if (!canSend) return;
     const draftText = text;
     const draftGifs = gifs;
-    const content = appendDraftGifs(draftText, draftGifs);
+    const content = appendDraftGifs(draftToContent(draftText, draftMentionsRef.current), draftGifs);
     setError(null);
 
     if (editing) {
@@ -515,6 +590,7 @@ export function Composer({
         </View>
       ) : null}
       {error ? <Text style={styles.error}>{error}</Text> : null}
+      {suggestions.length > 0 ? <MentionSuggestions suggestions={suggestions} onPick={pickMention} /> : null}
 
       <View style={styles.row}>
         <Pressable
@@ -543,9 +619,7 @@ export function Composer({
               if (value && !editing) onTyping();
               else onStopTyping();
             }}
-            onSelectionChange={(event) => {
-              selectionRef.current = event.nativeEvent.selection;
-            }}
+            onSelectionChange={(event) => select(event.nativeEvent.selection)}
             onFocus={() => {
               setFocused(true);
               onPasteInputReady();

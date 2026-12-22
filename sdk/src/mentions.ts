@@ -22,6 +22,16 @@ export function parseMentions(content: string): MessageMention[] {
   return mentions;
 }
 
+/**
+ * The `@name` being typed just before the caret, for a composer's mention
+ * picker: where its `@` is, where it ends, and what follows the `@`, lowercased.
+ */
+export function findMentionQuery(text: string, caret: number): { term: string; start: number; end: number } | null {
+  const match = /(?:^|\s)@([^@\n<>]*)$/.exec(text.slice(0, caret));
+  if (!match || match[1].length > 60) return null;
+  return { term: match[1].toLowerCase(), start: caret - match[1].length - 1, end: caret };
+}
+
 export function mentionToken(type: MentionType, id?: number): string {
   if (type === "everyone" || type === "channel") return `@${type}`;
   if (!Number.isSafeInteger(id) || id! <= 0) throw new Error("Mention requires a positive ID");

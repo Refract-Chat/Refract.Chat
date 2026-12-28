@@ -865,9 +865,9 @@ test("unavailable native materials fall back to opaque and destroyed windows are
   assert.deepEqual(colors, []);
 });
 
-test("close to tray is off unless saved on, and quitting or a missing tray always closes", () => {
+test("close to tray is on unless saved off, and quitting or a missing tray always closes", () => {
   assert.deepEqual(DEFAULT_DESKTOP_SETTINGS, {
-    closeToTray: false,
+    closeToTray: true,
     disableGpuCompositing: false,
     localControl: false,
     buildSelection: null,
@@ -880,14 +880,14 @@ test("close to tray is off unless saved on, and quitting or a missing tray alway
     "null",
     "[]",
     '"closeToTray"',
-    '{"closeToTray":"true"}',
-    '{"closeToTray":1}',
+    '{"closeToTray":"false"}',
+    '{"closeToTray":0}',
   ]) {
     assert.deepEqual(parseDesktopSettings(text), DEFAULT_DESKTOP_SETTINGS, String(text));
   }
-  assert.deepEqual(parseDesktopSettings('{"closeToTray":true,"other":1}'), {
+  assert.deepEqual(parseDesktopSettings('{"closeToTray":false,"other":1}'), {
     ...DEFAULT_DESKTOP_SETTINGS,
-    closeToTray: true,
+    closeToTray: false,
   });
 
   assert.equal(shouldHideOnClose({ closeToTray: true, quitting: false, hasTray: true }), true);
@@ -997,14 +997,14 @@ test("the close to tray setting is saved to its file and read back by the next s
   const file = path.join(directory, "desktop-settings.json");
 
   const first = new DesktopSettingsStore(file);
-  assert.equal(first.closeToTray, false);
-  first.setCloseToTray(true);
   assert.equal(first.closeToTray, true);
-  assert.deepEqual(JSON.parse(await readFile(file, "utf8")), { ...DEFAULT_DESKTOP_SETTINGS, closeToTray: true });
-  assert.equal(new DesktopSettingsStore(file).closeToTray, true);
-
   first.setCloseToTray(false);
+  assert.equal(first.closeToTray, false);
+  assert.deepEqual(JSON.parse(await readFile(file, "utf8")), { ...DEFAULT_DESKTOP_SETTINGS, closeToTray: false });
   assert.equal(new DesktopSettingsStore(file).closeToTray, false);
+
+  first.setCloseToTray(true);
+  assert.equal(new DesktopSettingsStore(file).closeToTray, true);
   // only the settings file is left: the temporary one it was written through is renamed away
   assert.deepEqual(await readdir(directory), ["desktop-settings.json"]);
 });
@@ -1019,7 +1019,7 @@ test("the choice of update channel is saved beside close to tray and read back",
   first.setChannelChoice({ buildSelection: true, updateChannel: "develop" });
   const second = new DesktopSettingsStore(file);
   assert.deepEqual(second.channelChoice, { buildSelection: true, updateChannel: "develop" });
-  assert.equal(second.closeToTray, false);
+  assert.equal(second.closeToTray, true);
   second.setChannelChoice({ buildSelection: false, updateChannel: null });
   assert.deepEqual(new DesktopSettingsStore(file).channelChoice, { buildSelection: false, updateChannel: null });
 
@@ -2309,7 +2309,7 @@ test("local control is off unless saved on, and is saved with this computer's se
   assert.equal(first.localControl, false);
   first.setLocalControl(true);
   assert.equal(new DesktopSettingsStore(file).localControl, true);
-  assert.equal(new DesktopSettingsStore(file).closeToTray, false, "the other settings are kept as they were");
+  assert.equal(new DesktopSettingsStore(file).closeToTray, true, "the other settings are kept as they were");
   first.setLocalControl(false);
   assert.equal(new DesktopSettingsStore(file).localControl, false);
 });

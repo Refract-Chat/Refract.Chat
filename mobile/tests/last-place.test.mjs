@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { StackRouter, TabRouter } from "@react-navigation/routers";
 import { placeToRestore } from "../src/navigation/lastPlace.ts";
 
-const TABS = ["Home", "Server", "Friends", "Settings"];
+const TABS = ["Server", "Friends", "Settings"];
 const options = (routeNames) => ({ routeNames, routeParamList: {}, routeGetIdList: {} });
 
 function stateWith(tab, ...above) {
@@ -25,13 +25,13 @@ function reopen(state) {
 }
 
 test("reopening returns to the tab last open", () => {
-  assert.deepEqual(reopen(stateWith("Server")), { tab: "Server", screen: "Main", params: undefined });
+  assert.deepEqual(reopen(stateWith("Settings")), { tab: "Settings", screen: "Main", params: undefined });
 });
 
 test("reopening returns to the conversation, over its tab and without repeating a jump", () => {
   const channel = { name: "Channel", params: { channelId: 5, serverId: 2, jumpTo: 90 } };
-  assert.deepEqual(reopen(stateWith("Server", channel)), {
-    tab: "Server",
+  assert.deepEqual(reopen(stateWith("Friends", channel)), {
+    tab: "Friends",
     screen: "Channel",
     params: { channelId: 5, serverId: 2 },
   });

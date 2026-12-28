@@ -9,7 +9,7 @@ import { canInviteToServer, canOpenServerSettings } from "../lib/serverSettings"
 import type { RootNavigation } from "../navigation/types";
 
 /**
- * The same long-press actions in Home, the switcher and the open server's header.
+ * The same long-press actions in the switcher and the open server's header.
  * `beforeNavigate` closes a sheet the menu was opened from, before a screen opens over it.
  */
 export function useServerMenu(server: IServer, beforeNavigate?: () => void) {

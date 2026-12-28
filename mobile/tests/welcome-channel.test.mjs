@@ -302,12 +302,13 @@ function messageItem(t, message, handlers = {}) {
     "../lib/media": {
       isImageMedia: (media) => media.extension === "png",
       isVideoMedia: () => false,
-      isAudioMedia: () => false,
+      isAudioMedia: (media) => media.extension === "mp3",
     },
     "../lib/messageContent": { contentRuns, previewText, splitContent },
     "../lib/messageRows": messageRows,
     "../theme": {},
     "./AttachmentImage": { AttachmentImage: "AttachmentImage" },
+    "./AttachmentFile": { AttachmentFile: "AttachmentFile" },
     "./AttachmentVideo": { AttachmentVideo: "AttachmentVideo" },
     "./Avatar": { Avatar: "Avatar" },
     "./BotBadge": { BotBadge: "BotBadge" },
@@ -434,6 +435,36 @@ test("a message our instance holds for another says what it waits for, and a hol
   const sending = visit(messageItem(t, { ...message, queued: undefined }, handlers).renderer.tree);
   assert.ok(says(sending, "Sending…"));
   assert.equal(rowOf(sending).props.onLongPress, undefined);
+});
+
+test("a sent file opens when pressed; one not sent yet is only on this phone, so a press fetches nothing", (t) => {
+  const opened = [];
+  const report = { guid: "r1", url: "/api/v1/media/message_attachment/r1", extension: "pdf", filename: "report.pdf" };
+  const handlers = {
+    onActions() {},
+    onDiscard() {},
+    onOpenFile: (media) => opened.push(media.guid),
+  };
+  const fileOf = (message) =>
+    visit(
+      messageItem(
+        t,
+        { author: { id: 10, username: "alice" }, createdBy: 10, content: "", media: [report], ...message },
+        handlers,
+      ).renderer.tree,
+    ).find((node) => node.type === "AttachmentFile");
+
+  const sent = fileOf({});
+  assert.equal(sent.props.kind, "file");
+  sent.props.onOpen();
+  assert.deepEqual(opened, ["r1"]);
+  assert.equal(fileOf({ isPending: true }).props.onOpen, undefined);
+  assert.equal(fileOf({ isFailed: true }).props.onOpen, undefined);
+  // audio plays from wherever it is
+  assert.equal(
+    typeof fileOf({ isPending: true, media: [{ ...report, extension: "mp3", filename: "a.mp3" }] }).props.onOpen,
+    "function",
+  );
 });
 
 // ---- where a message stands at other instances ----

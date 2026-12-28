@@ -1,7 +1,6 @@
 import * as DocumentPicker from "expo-document-picker";
-import { Directory, File, Paths } from "expo-file-system";
+import { Directory, Paths } from "expo-file-system";
 import * as ImagePicker from "expo-image-picker";
-import * as Sharing from "expo-sharing";
 
 import {
   api,
@@ -13,7 +12,8 @@ import {
 } from "@refract-chat/sdk";
 
 import type { PendingAttachment } from "../hooks/useChannelMessages";
-import { clearAttachmentPreviews, formatBytes, keepUploadedPicture, resolveMediaUrl } from "./media";
+import { cancelAttachmentDownloads } from "./attachmentDownloads";
+import { clearAttachmentPreviews, formatBytes, keepUploadedPicture } from "./media";
 import { clearAccountCaches, type AccountOwner } from "./diskCache";
 
 /** a file picked on the device, not yet uploaded */
@@ -161,28 +161,14 @@ export async function uploadAttachment(
 const sharedFolder = () => new Directory(Paths.cache, "attachments");
 
 /**
- * Fetch an attachment with the session (instance-hosted attachments are only
- * served to members) and hand it to the system share sheet, to open or save.
- */
-export async function openAttachment(instanceUrl: string, token: string | null, media: IMedia): Promise<void> {
-  const url = resolveMediaUrl(instanceUrl, media.url);
-  if (!url) throw new Error("This attachment has no address.");
-  const folder = sharedFolder();
-  folder.create({ idempotent: true, intermediates: true });
-  const name = (media.filename || url.split("/").pop() || "attachment").replace(/[^\w.\- ]+/g, "_");
-  const headers = token && url.startsWith(`${instanceUrl}/`) ? { Authorization: `Bearer ${token}` } : undefined;
-  const file = await File.downloadFileAsync(url, new File(folder, name), { headers, idempotent: true });
-  if (!(await Sharing.isAvailableAsync())) throw new Error("Sharing isn't available on this device.");
-  await Sharing.shareAsync(file.uri, { dialogTitle: media.filename ?? undefined });
-}
-
-/**
  * Remove every attachment this phone fetched, shown or shared, and everything
  * else kept for the account (lib/diskCache), when it signs out: they were only
- * ever served to that account.
+ * ever served to that account. A download under way stops; files already
+ * saved to a folder the person chose are theirs, and stay.
  */
 export function clearAttachmentFiles() {
   try {
+    cancelAttachmentDownloads();
     clearAttachmentPreviews();
     clearAccountCaches();
     const shared = sharedFolder();

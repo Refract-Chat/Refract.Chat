@@ -33,7 +33,7 @@ interface MessageActionsSheetProps {
   onDelete: () => void;
   /** the long press was on a picture: what can be done with the picture itself */
   image?: { onSave: () => void; onCopy: () => void; onShare: () => void } | null;
-  /** handing the message to another app, through the system's share sheet */
+  /** handing the message's text or link to another app through the system's share sheet, and saving its files */
   share?: MessageShareActions | null;
 }
 
@@ -42,8 +42,8 @@ export interface MessageShareActions {
   onText: (() => void) | null;
   /** the address that opens it; null for one not sent yet */
   onLink: (() => void) | null;
-  /** each attachment, but the picture pressed (which has its own) */
-  files: { key: string; label: string; icon: "file" | "image" | "video"; onShare: () => void }[];
+  /** each attachment but pictures, which have their own actions: what to call it, and saving it to a folder */
+  files: { key: string; name: string; onSave: () => void }[];
 }
 
 /** What you can do with a message, on a long press: the web's hover toolbar and its menu, together. */
@@ -163,9 +163,9 @@ export function MessageActionsSheet({
         {share?.files.map((file) => (
           <SheetItem
             key={file.key}
-            icon={<Icon name={file.icon} color={colors.muted} />}
-            label={file.label}
-            onPress={run(file.onShare)}
+            icon={<Icon name="download" color={colors.muted} />}
+            label={`Save ${file.name}`}
+            onPress={run(file.onSave)}
           />
         ))}
         {allowed.pin ? (

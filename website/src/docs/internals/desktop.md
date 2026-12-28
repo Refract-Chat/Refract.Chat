@@ -51,7 +51,7 @@ Installed apps update themselves with `electron-updater` from this repository's 
 ## Window, tray and startup
 
 - **Tray menu** (`trayMenu.ts`): the running version, live unread and mention counts, show or hide the window, **Window** (Always on top, Full screen, Reset zoom) and update progress.
-- **Close To Tray** (Settings → Desktop App, off by default): closing the window hides it instead of quitting. The tray icon, the dock icon on macOS or launching the app again brings it back (the app holds a single-instance lock). **Quit**, **Restart to update** and a system shutdown still quit.
+- **Close To Tray** (Settings → Desktop App, on by default): closing the window hides it instead of quitting. The tray icon, the dock icon on macOS or launching the app again brings it back (the app holds a single-instance lock). **Quit**, **Restart to update** and a system shutdown still quit.
 - **Open On Startup** starts the app in the background at sign-in (`launchAtLogin.ts`). A portable Windows build or an AppImage is registered by the file the user has, not the temporary copy it runs from.
 - **Turn Off GPU Compositing** fixes video that stays black on some Linux graphics drivers, at the cost of more CPU; it needs a restart.
 - **Pop-out windows** (`popOut.ts`): a call's camera, screen share or activity in a small window of its own that can stay on top. The page opens it and draws into it; only a window the page named in advance may open.

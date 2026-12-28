@@ -11,10 +11,11 @@ import { useMentionLabel } from "../hooks/useMentionLabel";
 import { useCustomEmoji } from "../hooks/useCustomEmoji";
 import { formatDay, formatTime } from "../lib/format";
 import { openExternalUrl } from "../lib/links";
-import { formatBytes, isAudioMedia, isImageMedia, isVideoMedia, mediaSource } from "../lib/media";
+import { isAudioMedia, isImageMedia, isVideoMedia, mediaSource } from "../lib/media";
 import { contentRuns, previewText, splitContent, type ContentPart } from "../lib/messageContent";
 import { messageSendStatus } from "../lib/messageRows";
 import { alpha, radius } from "../theme";
+import { AttachmentFile } from "./AttachmentFile";
 import { AttachmentImage } from "./AttachmentImage";
 import { AttachmentVideo } from "./AttachmentVideo";
 import { Avatar } from "./Avatar";
@@ -404,34 +405,17 @@ export const MessageItem = memo(function MessageItem({
                         );
                       }
                       // a picture that wouldn't load is still offered as its file, to save or try elsewhere
+                      const kind = broken ? "broken" : audio ? "audio" : video ? "video" : "file";
                       return (
-                        <Pressable
+                        <AttachmentFile
                           key={`${media.url}-${index}`}
-                          onPress={() => onOpenFile(media)}
+                          media={media}
+                          kind={kind}
+                          // a file is saved from the instance, which has it only once it is sent
+                          onOpen={audio || video || settled ? () => onOpenFile(media) : undefined}
                           onLongPress={onHold}
-                          style={({ pressed }) => [styles.file, pressed && styles.filePressed]}>
-                          <Icon
-                            name={broken ? "image-off" : audio ? "headphones" : video ? "video" : "file"}
-                            size={18}
-                            color={broken ? colors.faint : colors.muted}
-                          />
-                          <View style={styles.fileText}>
-                            <Text style={styles.fileName} numberOfLines={1}>
-                              {media.filename ?? "Attachment"}
-                            </Text>
-                            {broken ? (
-                              <Text style={styles.fileSize}>This image couldn't be shown</Text>
-                            ) : video || audio ? (
-                              <Text style={styles.fileSize}>
-                                Play {audio ? "audio" : "video"}
-                                {media.size ? ` · ${formatBytes(media.size)}` : ""}
-                              </Text>
-                            ) : media.size ? (
-                              <Text style={styles.fileSize}>{formatBytes(media.size)}</Text>
-                            ) : null}
-                          </View>
-                          <Icon name={video || audio ? "chevron-right" : "download"} size={16} color={colors.faint} />
-                        </Pressable>
+                          maxWidth={MAX_MEDIA_WIDTH + 40}
+                        />
                       );
                     })}
                   </>
@@ -639,33 +623,6 @@ const useStyles = makeStyles((colors, type) => ({
     marginTop: 4,
     borderRadius: radius.xl,
     backgroundColor: colors.panel,
-  },
-  file: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    marginTop: 4,
-    padding: 12,
-    maxWidth: MAX_MEDIA_WIDTH + 40,
-    borderRadius: radius.xl,
-    borderWidth: 1,
-    borderColor: colors.line,
-    backgroundColor: colors.panel,
-  },
-  filePressed: {
-    backgroundColor: colors.surface,
-  },
-  fileText: {
-    flex: 1,
-    minWidth: 0,
-  },
-  fileName: {
-    color: colors.text,
-    fontSize: 14,
-    fontWeight: "500",
-  },
-  fileSize: {
-    ...type.tiny,
   },
   reactions: {
     flexDirection: "row",

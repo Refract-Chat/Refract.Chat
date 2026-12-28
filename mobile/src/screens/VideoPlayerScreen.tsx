@@ -13,7 +13,7 @@ import { Text } from "../components/Text";
 import { VideoSeekBar } from "../components/VideoSeekBar";
 import { useSession } from "../contexts/SessionContext";
 import { makeStyles, useTheme } from "../contexts/ThemeContext";
-import { confirmStopDownload, useAttachmentActions, useAttachmentDownload } from "../hooks/useAttachmentDownload";
+import { confirmStopDownload, useAttachmentDownload, useSaveAttachment } from "../hooks/useAttachmentDownload";
 import { useCacheOwner } from "../hooks/useCacheOwner";
 import { useSwipeBack } from "../hooks/useSwipeBack";
 import { downloadProgress } from "../lib/attachmentDownloads";
@@ -113,11 +113,11 @@ export function VideoPlayerScreen({ navigation, route }: Props) {
     setState((current) => ({ ...current, time: seconds }));
   };
   // one that won't play here can still be saved, to open in another app
-  const fileActions = useAttachmentActions();
+  const saveAttachment = useSaveAttachment();
   const download = useAttachmentDownload(media.guid);
   const saveFile = () => {
     pause();
-    fileActions.save(media);
+    saveAttachment(media);
   };
 
   return (

@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { runInThisContext } from "node:vm";
 import ts from "typescript";
 
-// Saving and sharing a sent attachment (src/lib/attachmentDownloads.ts), over a pretend phone.
+// Saving a sent attachment (src/lib/attachmentDownloads.ts), over a pretend phone.
 const sourceUrl = new URL("../src/lib/attachmentDownloads.ts", import.meta.url);
 const { outputText } = ts.transpileModule(readFileSync(sourceUrl, "utf8"), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
@@ -25,18 +25,15 @@ const report = {
   createdAt: null,
 };
 
-/** The module over a pretend phone: its files, folder picker, downloads and share sheet. */
-function downloads({ pick, canShare = true } = {}) {
-  const phone = { files: new Map(), picked: 0, tasks: [], shared: [], created: [] };
+/** The module over a pretend phone: its files, folder picker and downloads. */
+function downloads({ pick, cancelSettles = true } = {}) {
+  const phone = { files: new Map(), picked: 0, tasks: [], created: [] };
   class File {
     constructor(...parts) {
       this.uri = parts.map((part) => part.uri ?? part).join("/");
     }
     get exists() {
       return phone.files.has(this.uri);
-    }
-    get size() {
-      return phone.files.get(this.uri)?.length ?? 0;
     }
     delete() {
       phone.files.delete(this.uri);
@@ -53,7 +50,7 @@ function downloads({ pick, canShare = true } = {}) {
           return done;
         },
         cancel() {
-          settle.reject(Object.assign(new Error("Aborted"), { name: "AbortError" }));
+          if (cancelSettles) settle.reject(Object.assign(new Error("Aborted"), { name: "AbortError" }));
         },
         progress: (bytesWritten, totalBytes) => options.onProgress({ bytesWritten, totalBytes }),
         finish(bytes) {
@@ -73,7 +70,6 @@ function downloads({ pick, canShare = true } = {}) {
     constructor(...parts) {
       this.uri = parts.map((part) => part.uri ?? part).join("/");
     }
-    create() {}
     // the storage access framework numbers a name that is taken
     createFile(name, mimeType) {
       phone.created.push({ name, mimeType });
@@ -90,11 +86,7 @@ function downloads({ pick, canShare = true } = {}) {
     }
   }
   const modules = {
-    "expo-file-system": { Directory, File, Paths: { cache: "file:///cache" } },
-    "expo-sharing": {
-      isAvailableAsync: async () => canShare,
-      shareAsync: async (uri, options) => phone.shared.push({ uri, ...options }),
-    },
+    "expo-file-system": { Directory, File },
     "./media": {
       formatBytes: (bytes) => (bytes ? `${bytes} B` : ""),
       resolveMediaUrl: (base, url) => (url && url.startsWith("/") ? `${base}${url}` : url || null),
@@ -116,7 +108,19 @@ test("an attachment is saved under the name it was sent with, made safe for a fi
   assert.equal(attachmentFilename({ filename: null, extension: null }), "attachment");
   // nothing in a name can step outside the folder it is written to
   assert.equal(attachmentFilename({ filename: "../../etc/passwd", extension: null }), "_.._etc_passwd");
-  assert.equal(attachmentFilename({ filename: `${"long".repeat(40)}.tar`, extension: "tar" }).length, 104);
+  assert.equal(attachmentFilename({ filename: 'a/b\\c:d*e?"<f>|g\n.txt', extension: "txt" }), "a_b_c_d_e_f_g_.txt");
+  // a mark that would show "exe" reversed as the end of the name
+  assert.equal(attachmentFilename({ filename: "photo\u202Egnp.exe", extension: "exe" }), "photo_gnp.exe");
+});
+
+test("a name in any language is kept, within the bytes a file system allows", () => {
+  const { attachmentFilename } = downloads();
+  for (const filename of ["отчёт.pdf", "報告書.pdf", "résumé (final).pdf", "100% & more #1.pdf", "🎉 party.pdf"]) {
+    assert.equal(attachmentFilename({ filename, extension: "pdf" }), filename);
+  }
+  assert.equal(attachmentFilename({ filename: `${"long".repeat(80)}.tar`, extension: "tar" }).length, 204);
+  assert.equal(attachmentFilename({ filename: `${"報".repeat(200)}.pdf`, extension: "pdf" }), `${"報".repeat(66)}.pdf`);
+  assert.equal(attachmentFilename({ filename: `${"🎉".repeat(200)}.pdf`, extension: "pdf" }), `${"🎉".repeat(50)}.pdf`);
 });
 
 test("where a file went is named as the person would know it, or not at all", () => {
@@ -154,10 +158,10 @@ test("saving asks where first, then downloads straight there with the session, s
   assert.deepEqual(task.headers, { Authorization: "Bearer session" });
   assert.equal(task.target.uri, `${iCloudFolder}/Q3 report.pdf`);
   // known from the message until the instance says
-  assert.deepEqual(attachmentDownload(report.guid), { purpose: "save", received: 0, total: 3000 });
+  assert.deepEqual(attachmentDownload(report.guid), { received: 0, total: 3000 });
 
   task.progress(1200, 3000);
-  assert.deepEqual(attachmentDownload(report.guid), { purpose: "save", received: 1200, total: 3000 });
+  assert.deepEqual(attachmentDownload(report.guid), { received: 1200, total: 3000 });
   assert.equal(downloadProgress(attachmentDownload(report.guid)), "Downloading 1200 B of 3000 B");
   task.progress(1500, -1);
   assert.equal(attachmentDownload(report.guid).total, 3000);
@@ -226,14 +230,29 @@ test("stopping a download removes the part written, and a failed one says why", 
   assert.equal(attachmentDownload(report.guid), null);
 });
 
+test("a stopped download that never reports back is cleared all the same, and can be saved again", async () => {
+  const { saveAttachment, cancelAttachmentDownload, attachmentDownload, phone } = downloads({ cancelSettles: false });
+  const saving = saveAttachment(instanceUrl, "session", report);
+  await tick();
+  cancelAttachmentDownload(report.guid);
+  await tick();
+  assert.equal(attachmentDownload(report.guid), null);
+  assert.equal(phone.files.has(`${iCloudFolder}/Q3 report.pdf`), false);
+  assert.equal(await saving, null);
+
+  const again = saveAttachment(instanceUrl, "session", report);
+  await tick();
+  phone.tasks[1].finish("pdf bytes");
+  assert.deepEqual(await again, { name: "Q3 report.pdf", folder: "Work" });
+});
+
 test("one download runs per attachment, and signing out stops them all", async () => {
-  const { saveAttachment, shareAttachment, cancelAttachmentDownloads, attachmentDownload, phone } = downloads();
+  const { saveAttachment, cancelAttachmentDownloads, attachmentDownload, phone } = downloads();
   const first = saveAttachment(instanceUrl, "session", report);
   // a second tap while the picker is open opens no other
   assert.equal(await saveAttachment(instanceUrl, "session", report), null);
   await tick();
   assert.equal(await saveAttachment(instanceUrl, "session", report), null);
-  await shareAttachment(instanceUrl, "session", report);
   assert.equal(phone.picked, 1);
   assert.equal(phone.tasks.length, 1);
 
@@ -260,25 +279,4 @@ test("a file not sent yet, or hosted elsewhere, is never fetched with the sessio
   assert.equal(phone.tasks[0].headers, undefined);
   phone.tasks[0].finish("pdf bytes");
   await saving;
-});
-
-test("sharing downloads into the cache with its progress shown, then opens the share sheet", async () => {
-  const { shareAttachment, attachmentDownload, phone } = downloads();
-  const sharing = shareAttachment(instanceUrl, "session", report);
-  await tick();
-  const [task] = phone.tasks;
-  assert.equal(task.target.uri, "file:///cache/attachments/files/8c1e-report/Q3 report.pdf");
-  assert.equal(attachmentDownload(report.guid).purpose, "share");
-  task.finish("x".repeat(3000));
-  await sharing;
-  assert.deepEqual(phone.shared, [{ uri: task.target.uri, dialogTitle: "Q3 report.pdf" }]);
-
-  // already fetched whole: shared again straight away
-  await shareAttachment(instanceUrl, "session", report);
-  assert.equal(phone.tasks.length, 1);
-  assert.equal(phone.shared.length, 2);
-
-  const unavailable = downloads({ canShare: false });
-  await assert.rejects(unavailable.shareAttachment(instanceUrl, "session", report), /Sharing isn't available/);
-  assert.deepEqual(unavailable.phone.tasks, []);
 });

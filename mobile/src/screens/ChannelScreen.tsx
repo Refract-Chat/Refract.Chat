@@ -47,7 +47,7 @@ import { useSession } from "../contexts/SessionContext";
 import { useToast } from "../contexts/ToastContext";
 import { makeStyles, useTheme } from "../contexts/ThemeContext";
 import { useUserProfile } from "../contexts/UserProfileContext";
-import { useAttachmentActions } from "../hooks/useAttachmentDownload";
+import { useSaveAttachment } from "../hooks/useAttachmentDownload";
 import { useChannelMessages, type PendingAttachment } from "../hooks/useChannelMessages";
 import { useCacheOwner } from "../hooks/useCacheOwner";
 import { useConversationKeyboard } from "../hooks/useConversationKeyboard";
@@ -354,22 +354,22 @@ function ChannelConversation({ navigation, route }: Props) {
   );
 
   // a file pressed in the conversation asks where to save it; audio and video play
-  const fileActions = useAttachmentActions();
+  const saveAttachment = useSaveAttachment();
   const openFile = useCallback(
     (media: IMedia) => {
       if (isVideoMedia(media) || isAudioMedia(media)) {
         navigation.navigate("VideoPlayer", { media });
         return;
       }
-      fileActions.save(media);
+      saveAttachment(media);
     },
-    [fileActions, navigation],
+    [saveAttachment, navigation],
   );
 
   // what another app shared, once it was given to this conversation
   const incoming = useSyncExternalStore(incomingShares.subscribe, () => incomingShares.forChannel(channelId));
 
-  // handing a message to another app through the system's share sheet (its text, a link to it, its files), or saving its files
+  // handing a message's text or a link to it to another app through the system's share sheet, and saving its files
   const mentionLabel = useMentionLabel(serverId);
   const shareFor = (message: IMessage | null): MessageShareActions | null => {
     if (!message || !instanceUrl) return null;
@@ -391,16 +391,15 @@ function ChannelConversation({ navigation, route }: Props) {
       files: sent
         ? media.flatMap((each, index) => {
             const kind = kinds[index];
-            if (actionsImage && each.guid === actionsImage.guid) return [];
+            // a picture has its own actions, on a long press or opened full screen
+            if (kind === "image") return [];
             // the only one of its kind is named by its kind, one of several by its name
             const alone = kinds.filter((other) => other === kind).length === 1;
             return [
               {
                 key: `${each.guid}-${index}`,
-                icon: kind,
                 name: alone || !each.filename ? kind : each.filename,
-                onSave: kind === "image" ? null : () => fileActions.save(each),
-                onShare: () => fileActions.share(each),
+                onSave: () => saveAttachment(each),
               },
             ];
           })

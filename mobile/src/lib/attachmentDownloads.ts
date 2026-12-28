@@ -1,21 +1,16 @@
-import { Directory, File, Paths } from "expo-file-system";
-import * as Sharing from "expo-sharing";
+import { Directory, File } from "expo-file-system";
 import type { IMedia } from "@refract-chat/sdk";
 
 import { formatBytes, resolveMediaUrl } from "./media";
 
 /**
- * Fetching a sent attachment to keep or to hand on. Saving asks for a folder
- * first (the system's folder picker: the storage access framework on Android,
- * Files on iOS) and downloads straight into it; sharing downloads into the
- * cache and opens the share sheet. Either reports its progress, shown on the
- * attachment, and can be stopped. One download runs per attachment at a time.
+ * Saving a sent attachment: it asks for a folder first (the system's folder
+ * picker: the storage access framework on Android, Files on iOS) and downloads
+ * straight into it. Its progress is shown on the attachment, and it can be
+ * stopped. One download runs per attachment at a time.
  */
 
-export type DownloadPurpose = "save" | "share";
-
 export interface AttachmentDownload {
-  purpose: DownloadPurpose;
   received: number;
   /** null when the instance didn't say how big it is */
   total: number | null;
@@ -31,7 +26,6 @@ export interface SavedAttachment {
 interface Running {
   state: AttachmentDownload;
   stop: () => void;
-  stopped: boolean;
 }
 
 const running = new Map<string, Running>();
@@ -53,26 +47,36 @@ export function attachmentDownload(guid: string): AttachmentDownload | null {
   return running.get(guid)?.state ?? null;
 }
 
-const VERB: Record<DownloadPurpose, string> = { save: "Downloading", share: "Preparing to share" };
-
 /** How far it has got: "Downloading 12.3 MB of 30.0 MB". */
 export function downloadProgress(download: AttachmentDownload): string {
   const received = formatBytes(download.received) || "0 B";
   const total = download.total ? ` of ${formatBytes(download.total)}` : "";
-  return `${VERB[download.purpose]} ${received}${total}`;
+  return `Downloading ${received}${total}`;
 }
 
 /** Stop a download, removing what it had written. */
 export function cancelAttachmentDownload(guid: string) {
-  const job = running.get(guid);
-  if (!job) return;
-  job.stopped = true;
-  job.stop();
+  running.get(guid)?.stop();
 }
 
 /** Stop every download, when the account signs out: they were fetched with its session. */
 export function cancelAttachmentDownloads() {
   for (const guid of [...running.keys()]) cancelAttachmentDownload(guid);
+}
+
+// what a file system refuses in a name, and the marks that can make an extension read backwards
+const UNSAFE_IN_NAME = /[/\\:*?"<>|\p{Cc}\u200e\u200f\u202a-\u202e\u2066-\u2069]+/gu;
+
+/** As much of the text as fits in this many bytes: a file system limits a name to 255 of them, not characters. */
+function fitBytes(text: string, bytes: number): string {
+  let kept = "";
+  for (const char of text) {
+    const code = char.codePointAt(0)!;
+    bytes -= code < 0x80 ? 1 : code < 0x800 ? 2 : code < 0x10000 ? 3 : 4;
+    if (bytes < 0) break;
+    kept += char;
+  }
+  return kept;
 }
 
 /**
@@ -81,13 +85,13 @@ export function cancelAttachmentDownloads() {
  */
 export function attachmentFilename(media: Pick<IMedia, "filename" | "extension">): string {
   const sent = (media.filename ?? "")
-    .replace(/[^\w.\- ]+/g, "_")
+    .replace(UNSAFE_IN_NAME, "_")
     .replace(/^[. ]+/, "")
     .trim();
   const own = /\.([a-z0-9]{1,8})$/i.exec(sent);
   const extension = own?.[1] ?? (media.extension ?? "").replace(/[^a-z0-9]/gi, "").slice(0, 8);
-  const stem = (own ? sent.slice(0, own.index) : sent).trim() || "attachment";
-  return extension ? `${stem.slice(0, 100)}.${extension}` : stem.slice(0, 100);
+  const stem = fitBytes((own ? sent.slice(0, own.index) : sent).trim(), 200) || "attachment";
+  return extension ? `${stem}.${extension}` : stem;
 }
 
 // folders whose own name isn't the one the Files app shows
@@ -157,15 +161,13 @@ function remove(file: File) {
 /** Download into the file given, published as the attachment's download; null when stopped. */
 async function download(
   media: IMedia,
-  purpose: DownloadPurpose,
   url: string,
   headers: Record<string, string> | undefined,
   target: File,
 ): Promise<File | null> {
   const job: Running = {
-    state: { purpose, received: 0, total: media.size || null },
+    state: { received: 0, total: media.size || null },
     stop: () => undefined,
-    stopped: false,
   };
   running.set(media.guid, job);
   publish();
@@ -173,23 +175,26 @@ async function download(
     const task = File.createDownloadTask(url, target, {
       headers,
       onProgress: ({ bytesWritten, totalBytes }) => {
-        if (job.stopped) return;
-        job.state = { purpose, received: bytesWritten, total: totalBytes > 0 ? totalBytes : media.size || null };
+        job.state = { received: bytesWritten, total: totalBytes > 0 ? totalBytes : media.size || null };
         publish();
       },
     });
-    job.stop = () => task.cancel();
-    const file = await task.downloadAsync();
-    // only a paused task gives none, and these are never paused
+    // on Android a cancelled task may never settle, so stopping doesn't wait for it
+    const stopped = new Promise<null>((resolve) => {
+      job.stop = () => {
+        resolve(null);
+        task.cancel();
+      };
+    });
+    const file = await Promise.race([task.downloadAsync(), stopped]);
     if (!file) remove(target);
     return file;
   } catch (caught) {
     // a download cut off part way would otherwise be left where it was going, broken
     remove(target);
-    if (job.stopped) return null;
     throw caught;
   } finally {
-    if (running.get(media.guid) === job) running.delete(media.guid);
+    running.delete(media.guid);
     publish();
   }
 }
@@ -218,28 +223,7 @@ export async function saveAttachment(
   }
   if (running.has(media.guid)) return null;
   const target = freshFile(folder, attachmentFilename(media));
-  const file = await download(media, "save", url, sessionHeaders(instanceUrl, token, url), target);
+  const file = await download(media, url, sessionHeaders(instanceUrl, token, url), target);
   if (!file) return null;
   return { name: displayName(file.uri) ?? attachmentFilename(media), folder: displayName(folder.uri) };
-}
-
-// inside the folder the account's other fetched attachments are kept in, removed at sign-out
-const shareFolder = (guid: string) => new Directory(Paths.cache, "attachments", "files", guid.replace(/[^\w-]+/g, "_"));
-
-/**
- * Download an attachment into the cache under the name it was sent with, and
- * hand it to the share sheet. One already fetched whole is shared again
- * without downloading it a second time.
- */
-export async function shareAttachment(instanceUrl: string, token: string | null, media: IMedia): Promise<void> {
-  const url = sentUrl(instanceUrl, media);
-  if (running.has(media.guid)) return;
-  if (!(await Sharing.isAvailableAsync())) throw new Error("Sharing isn't available on this device.");
-  const folder = shareFolder(media.guid);
-  folder.create({ idempotent: true, intermediates: true });
-  const target = new File(folder, attachmentFilename(media));
-  const kept = target.exists && !!media.size && target.size === media.size;
-  const file = kept ? target : await download(media, "share", url, sessionHeaders(instanceUrl, token, url), target);
-  if (!file) return;
-  await Sharing.shareAsync(file.uri, { dialogTitle: media.filename ?? undefined });
 }

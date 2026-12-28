@@ -220,7 +220,7 @@ test("the player plays the cached file in a web view, drives it with app control
       },
     },
     "../hooks/useAttachmentDownload": {
-      useAttachmentActions: () => ({ save: (media) => saved.push(media.guid), share() {} }),
+      useSaveAttachment: () => (media) => saved.push(media.guid),
       useAttachmentDownload: (guid) => (guid === "clip-guid" ? saving : null),
       confirmStopDownload: (media) => stopAsked.push(media.guid),
     },
@@ -295,7 +295,7 @@ test("the player plays the cached file in a web view, drives it with app control
   assert.equal(button("Save file").props.icon, "download");
   button("Save file").props.onPress();
   assert.deepEqual(saved, ["clip-guid"]);
-  saving = { purpose: "save", received: 10, total: 40 };
+  saving = { received: 10, total: 40 };
   renderer.flush();
   assert.equal(button("Save file"), undefined);
   assert.equal(button("Downloading 10 of 40").props.icon, "x");
@@ -476,12 +476,13 @@ test("video thumbnails are kept as JPEGs, made by one muted player at a time, an
   assert.equal(players.length, 3, "signing out must cancel queued thumbnail generation");
 });
 
-test("a video card shows its native thumbnail and remains openable when a preview is unsupported", async (t) => {
+test("a video card shows its thumbnail, opens without one, and shows its download only while it is being saved", async (t) => {
   for (const fails of [false, true]) {
     const hooks = [];
     let index = 0;
     let cleanup;
     let runEffect = true;
+    let download = null;
     const frame = "file:///cache/thumbnails/clip.jpg";
     const onOpen = t.mock.fn();
     const onLongPress = t.mock.fn();
@@ -509,31 +510,40 @@ test("a video card shows its native thumbnail and remains openable when a previe
         useSession: () => ({ instanceUrl: "https://chat.example.com", token: "session" }),
       },
       "../contexts/ThemeContext": { makeStyles: () => () => ({}), useTheme: () => ({ colors: {} }) },
+      "../hooks/useAttachmentDownload": { useAttachmentDownload: (guid) => (guid === "clip-guid" ? download : null) },
       "../hooks/useCacheOwner": { useCacheOwner: () => owner },
       "../lib/media": { videoThumbnail: thumbnail, formatBytes: () => "1 KB", decodesNatively: () => true },
       "../theme": {},
+      "./AttachmentFile": { AttachmentFile: "AttachmentFile" },
       "./Icon": { Icon: "Icon" },
       "./Text": { Text: "Text" },
     });
     function render() {
       index = 0;
       const element = AttachmentVideo({
-        media: { url: "/clip.webm", extension: "webm", filename: "clip.webm", size: 1024 },
+        media: { guid: "clip-guid", url: "/clip.webm", extension: "webm", filename: "clip.webm", size: 1024 },
         onOpen,
         onLongPress,
       });
       runEffect = false;
-      return element;
+      const [card, row] = element.props.children;
+      return { card, row };
     }
-    let element = render();
-    element.props.onPress();
+    let { card, row } = render();
+    assert.equal(row, null);
+    card.props.onPress();
     assert.equal(onOpen.mock.callCount(), 1, "the video can open before thumbnail generation finishes");
-    assert.equal(element.props.accessibilityLabel, "Play clip.webm");
+    assert.equal(card.props.accessibilityLabel, "Play clip.webm");
     await new Promise(setImmediate);
-    element = render();
-    const preview = element.props.children[0];
+    download = { received: 10, total: 40 };
+    ({ card, row } = render());
+    assert.equal(row.type, "AttachmentFile");
+    assert.equal(row.props.media.guid, "clip-guid");
+    card.props.onPress();
+    assert.equal(onOpen.mock.callCount(), 2, "the video still plays while it is being saved");
+    const preview = card.props.children[0];
     assert.deepEqual(preview.props.children[0]?.props.source ?? null, fails ? null : { uri: frame });
-    element.props.onLongPress();
+    card.props.onLongPress();
     assert.equal(onLongPress.mock.callCount(), 1);
     assert.equal(thumbnail.mock.callCount(), 1);
     assert.deepEqual(thumbnail.mock.calls[0].arguments, [owner, "session", { url: "/clip.webm", extension: "webm" }]);
@@ -583,7 +593,7 @@ test("a file attachment saves when pressed, shows how far its download has got, 
   assert.equal(onOpen.mock.callCount(), 1);
 
   // while it downloads, pressing it asks to stop rather than starting another
-  downloads.set("g1", { purpose: "save", received: 512, total: 2048 });
+  downloads.set("g1", { received: 512, total: 2048 });
   row = AttachmentFile({ media, kind: "file", onOpen, maxWidth: 300 });
   assert.deepEqual(texts(row), ["report.pdf", "Downloading 512 of 2048"]);
   assert.equal(icons(row).at(-1), "x");

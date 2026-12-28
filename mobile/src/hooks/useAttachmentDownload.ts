@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useSyncExternalStore } from "react";
+import { useCallback, useSyncExternalStore } from "react";
 import { Alert } from "react-native";
 import type { IMedia } from "@refract-chat/sdk";
 
@@ -8,7 +8,6 @@ import {
   attachmentDownload,
   cancelAttachmentDownload,
   saveAttachment,
-  shareAttachment,
   subscribeDownloads,
   type AttachmentDownload,
 } from "../lib/attachmentDownloads";
@@ -26,18 +25,16 @@ export function confirmStopDownload(media: Pick<IMedia, "guid" | "filename">) {
   ]);
 }
 
-const reason = (caught: unknown) => (caught instanceof Error ? caught.message : undefined);
-
 /**
- * Save an attachment to a folder the person picks, or share it, saying how it
- * went: where it was saved, or why it couldn't be. Closing the picker or
- * stopping the download says nothing.
+ * Save an attachment to a folder the person picks, saying where it was saved,
+ * or why it couldn't be. Closing the picker or stopping the download says
+ * nothing.
  */
-export function useAttachmentActions() {
+export function useSaveAttachment() {
   const { instanceUrl, token } = useSession();
   const toast = useToast();
 
-  const save = useCallback(
+  return useCallback(
     (media: IMedia) => {
       if (!instanceUrl) return;
       saveAttachment(instanceUrl, token, media)
@@ -50,20 +47,10 @@ export function useAttachmentActions() {
             description: saved.folder ? `In ${saved.folder}.` : "In the folder you chose.",
           });
         })
-        .catch((caught) => Alert.alert("Couldn't save that file", reason(caught)));
+        .catch((caught) =>
+          Alert.alert("Couldn't save that file", caught instanceof Error ? caught.message : undefined),
+        );
     },
     [instanceUrl, token, toast],
   );
-
-  const share = useCallback(
-    (media: IMedia) => {
-      if (!instanceUrl) return;
-      shareAttachment(instanceUrl, token, media).catch((caught) =>
-        Alert.alert("Couldn't share that file", reason(caught)),
-      );
-    },
-    [instanceUrl, token],
-  );
-
-  return useMemo(() => ({ save, share }), [save, share]);
 }

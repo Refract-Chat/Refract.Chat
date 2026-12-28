@@ -1,5 +1,4 @@
 import { requireOptionalNativeModule } from "expo";
-import { Platform } from "react-native";
 
 export interface NativeImagePasteEvent {
   reactTag: number;
@@ -14,8 +13,7 @@ interface NativeImagePasteModule {
 }
 
 // Existing native builds keep the explicit clipboard control until rebuilt.
-const native =
-  Platform.OS === "ios" ? requireOptionalNativeModule<NativeImagePasteModule>("RefractNativeImagePaste") : null;
+const native = requireOptionalNativeModule<NativeImagePasteModule>("RefractNativeImagePaste");
 
 export const hasNativeImagePaste = native !== null;
 

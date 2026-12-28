@@ -1211,12 +1211,11 @@ export function TextChannelContent({
                     className={`relative p-2 rounded-lg transition-colors group ${
                       startsGroup ? `flex gap-3 ${endsGroup ? "" : "pb-0.5"}` : "pl-[60px] py-0.5"
                     } ${index === 0 ? "" : startsGroup ? "mt-3" : "mt-0"} ${
-                      // pinned messages keep a soft tint (and room for the pin on the right) so they stand out
-                      // one that also shows where it stands at other instances keeps that at the row's edge,
-                      // in line with every other message's, and its pin moves in beside it
+                      // the right padding leaves room for the marks in the row's corner;
+                      // pinned messages also keep a soft tint so they stand out
                       isMessagePinned
-                        ? "pr-9 has-[[data-federation-delivery]]:pr-2 bg-cyan-400/15 ring-1 ring-inset ring-cyan-400/30 hover:bg-cyan-400/20"
-                        : "hover:bg-white/5"
+                        ? "pr-8 has-[[data-federation-delivery]]:pr-[52px] bg-cyan-400/15 ring-1 ring-inset ring-cyan-400/30 hover:bg-cyan-400/20"
+                        : "has-[[data-federation-delivery]]:pr-8 hover:bg-white/5"
                     } ${
                       // an urgent message stays marked after it has been read, so
                       // scrolling back still shows which message was the urgent one
@@ -1309,85 +1308,69 @@ export function TextChannelContent({
                       )}
                       {hideable(
                         message,
-                        /* Where it stands at other instances sits at the right of every message, on its
-                         first line, so down a conversation they form one column. The row leaves room
-                         for a pin beside it (`group-data-[pinned]`). */
-                        <div className="flex items-start gap-2">
-                          <div className="min-w-0 flex-1">
-                            {editingMessageId === message.id ? (
-                              <div
-                                className="mt-0.5"
-                                onKeyDown={(event) => {
-                                  if (event.key === "Escape" && !event.defaultPrevented) {
-                                    event.preventDefault();
-                                    cancelEditing();
-                                  }
-                                }}>
-                                <MessageInput
-                                  inputRef={editInputRef}
-                                  value={editDraft}
-                                  onChange={setEditDraft}
-                                  onSend={() => void commitEdit()}
-                                  allowCommands={false}
-                                  trackEmojiUsage={false}
-                                  placeholder="Edit message"
-                                  sendLabel="save message"
+                        <>
+                          {editingMessageId === message.id ? (
+                            <div
+                              className="mt-0.5"
+                              onKeyDown={(event) => {
+                                if (event.key === "Escape" && !event.defaultPrevented) {
+                                  event.preventDefault();
+                                  cancelEditing();
+                                }
+                              }}>
+                              <MessageInput
+                                inputRef={editInputRef}
+                                value={editDraft}
+                                onChange={setEditDraft}
+                                onSend={() => void commitEdit()}
+                                allowCommands={false}
+                                trackEmojiUsage={false}
+                                placeholder="Edit message"
+                                sendLabel="save message"
+                              />
+                              <p className="mt-1 text-[11px] text-white/40">
+                                escape to{" "}
+                                <button type="button" onClick={cancelEditing} className="underline hover:text-white/70">
+                                  cancel
+                                </button>{" "}
+                                · enter to{" "}
+                                <button
+                                  type="button"
+                                  onClick={() => void commitEdit()}
+                                  className="underline hover:text-white/70">
+                                  save
+                                </button>
+                              </p>
+                            </div>
+                          ) : (
+                            <div
+                              className={`text-foreground/90 text-sm [overflow-wrap:anywhere] whitespace-pre-wrap ${startsGroup ? "leading-relaxed" : "leading-normal"} ${message.isFailed ? "opacity-60 text-rose-400" : ""} ${message.isPending ? "opacity-70 italic" : ""}`}>
+                              {message.invite ? (
+                                <ServerInviteCard message={message} invite={message.invite} />
+                              ) : message.poll ? (
+                                <PollCard
+                                  message={message}
+                                  poll={message.poll}
+                                  canVote={canAddReactions}
+                                  canEnd={message.poll.createdBy === currentUserId || canManageMessages}
                                 />
-                                <p className="mt-1 text-[11px] text-white/40">
-                                  escape to{" "}
-                                  <button
-                                    type="button"
-                                    onClick={cancelEditing}
-                                    className="underline hover:text-white/70">
-                                    cancel
-                                  </button>{" "}
-                                  · enter to{" "}
-                                  <button
-                                    type="button"
-                                    onClick={() => void commitEdit()}
-                                    className="underline hover:text-white/70">
-                                    save
-                                  </button>
-                                </p>
-                              </div>
-                            ) : (
-                              <div
-                                className={`text-foreground/90 text-sm [overflow-wrap:anywhere] whitespace-pre-wrap ${startsGroup ? "leading-relaxed" : "leading-normal"} ${message.isFailed ? "opacity-60 text-rose-400" : ""} ${message.isPending ? "opacity-70 italic" : ""}`}>
-                                {message.invite ? (
-                                  <ServerInviteCard message={message} invite={message.invite} />
-                                ) : message.poll ? (
-                                  <PollCard
-                                    message={message}
-                                    poll={message.poll}
-                                    canVote={canAddReactions}
-                                    canEnd={message.poll.createdBy === currentUserId || canManageMessages}
-                                  />
-                                ) : (
-                                  <MessageContent content={message.content} customEmojiByName={customEmojiByName} />
-                                )}
-                                {message.isEdited && <span className="ml-1 text-[10px] text-white/30">(edited)</span>}
-                              </div>
-                            )}
-                            {message.media && message.media.length > 0 && (
-                              <div className="flex flex-wrap gap-2 mt-1">
-                                {message.media.map((attachment: IMedia, i: number) => (
-                                  <MessageAttachment key={attachment.url ?? i} attachment={attachment} />
-                                ))}
-                              </div>
-                            )}
-                            {message.queued?.state === "failed" && (
-                              <QueuedMessageFailure message={message} queued={message.queued} />
-                            )}
-                          </div>
-                          <FederationDeliveryBadge
-                            kind="message"
-                            id={message.id}
-                            loaded={message.delivery}
-                            queued={message.queued}
-                            size={14}
-                            className={`h-[1lh] text-sm group-data-[pinned]:ml-6 ${startsGroup ? "leading-relaxed" : "leading-normal"}`}
-                          />
-                        </div>,
+                              ) : (
+                                <MessageContent content={message.content} customEmojiByName={customEmojiByName} />
+                              )}
+                              {message.isEdited && <span className="ml-1 text-[10px] text-white/30">(edited)</span>}
+                            </div>
+                          )}
+                          {message.media && message.media.length > 0 && (
+                            <div className="flex flex-wrap gap-2 mt-1">
+                              {message.media.map((attachment: IMedia, i: number) => (
+                                <MessageAttachment key={attachment.url ?? i} attachment={attachment} />
+                              ))}
+                            </div>
+                          )}
+                          {message.queued?.state === "failed" && (
+                            <QueuedMessageFailure message={message} queued={message.queued} />
+                          )}
+                        </>,
                       )}
 
                       <MessageReactions
@@ -1399,14 +1382,22 @@ export function TextChannelContent({
                       />
                     </div>
 
-                    {isMessagePinned && (
-                      <span
-                        title="Pinned message"
-                        className={`absolute right-3 group-has-[[data-federation-delivery]]:right-8 ${startsGroup ? "top-2.5" : "top-1"} text-cyan-400`}>
-                        <Pin size={14} aria-hidden="true" />
-                        <span className="sr-only">Pinned message</span>
-                      </span>
-                    )}
+                    {/* the same corner of every row, with or without a header, so they form one column */}
+                    <div className="pointer-events-none absolute right-2 top-0.5 flex h-[21px] items-center gap-2">
+                      {isMessagePinned && (
+                        <span title="Pinned message" className="pointer-events-auto text-cyan-400">
+                          <Pin size={14} aria-hidden="true" />
+                          <span className="sr-only">Pinned message</span>
+                        </span>
+                      )}
+                      <FederationDeliveryBadge
+                        kind="message"
+                        id={message.id}
+                        loaded={message.delivery}
+                        queued={message.queued}
+                        size={14}
+                      />
+                    </div>
 
                     {editingMessageId !== message.id && (
                       <MessageActions
@@ -1416,7 +1407,6 @@ export function TextChannelContent({
                         quickReactions={quickReactions}
                         reactions={message.reactions}
                         onToggleReaction={(reaction) => react(message, reaction, true)}
-                        isFirstRow={index === 0}
                       />
                     )}
                   </div>

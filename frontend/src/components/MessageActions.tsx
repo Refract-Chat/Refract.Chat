@@ -16,8 +16,6 @@ interface MessageActionsProps {
   reactions?: IMessageReaction[];
   /** a quick reaction adds the emoji, or takes back one already given */
   onToggleReaction?: (reaction: IMessageReactionInput) => void;
-  /** the list's first row has no room above it, so the toolbar stays lower there to avoid being clipped */
-  isFirstRow?: boolean;
 }
 
 /**
@@ -44,7 +42,6 @@ export function MessageActions({
   quickReactions = [],
   reactions = [],
   onToggleReaction,
-  isFirstRow = false,
 }: MessageActionsProps) {
   const toolbarActions = actions.filter((action) => action.inToolbar);
 
@@ -53,7 +50,7 @@ export function MessageActions({
   return (
     <div
       data-message-actions
-      className={`pointer-events-none absolute ${isFirstRow ? "-top-3" : "-top-8"} right-3 z-10 flex select-none items-center gap-0.5 rounded-lg border border-foreground/15 bg-popover/95 p-0.5 opacity-0 shadow-lg transition-opacity focus-within:pointer-events-auto focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100`}>
+      className="pointer-events-none absolute -top-8 right-3 z-10 flex select-none items-center gap-0.5 rounded-lg border border-foreground/15 bg-popover/95 p-0.5 opacity-0 shadow-lg transition-opacity focus-within:pointer-events-auto focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100">
       {canReact && onToggleReaction && quickReactions.length > 0 && (
         <>
           {quickReactions.map((quick) => {

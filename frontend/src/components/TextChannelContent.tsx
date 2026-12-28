@@ -1309,70 +1309,67 @@ export function TextChannelContent({
                       {hideable(
                         message,
                         <>
-                        {editingMessageId === message.id ? (
-                          <div
-                            className="mt-0.5"
-                            onKeyDown={(event) => {
-                              if (event.key === "Escape" && !event.defaultPrevented) {
-                                event.preventDefault();
-                                cancelEditing();
-                              }
-                            }}>
-                            <MessageInput
-                              inputRef={editInputRef}
-                              value={editDraft}
-                              onChange={setEditDraft}
-                              onSend={() => void commitEdit()}
-                              allowCommands={false}
-                              trackEmojiUsage={false}
-                              placeholder="Edit message"
-                              sendLabel="save message"
-                            />
-                            <p className="mt-1 text-[11px] text-white/40">
-                              escape to{" "}
-                              <button
-                                type="button"
-                                onClick={cancelEditing}
-                                className="underline hover:text-white/70">
-                                cancel
-                              </button>{" "}
-                              · enter to{" "}
-                              <button
-                                type="button"
-                                onClick={() => void commitEdit()}
-                                className="underline hover:text-white/70">
-                                save
-                              </button>
-                            </p>
-                          </div>
-                        ) : (
-                          <div
-                            className={`text-foreground/90 text-sm [overflow-wrap:anywhere] whitespace-pre-wrap ${startsGroup ? "leading-relaxed" : "leading-normal"} ${message.isFailed ? "opacity-60 text-rose-400" : ""} ${message.isPending ? "opacity-70 italic" : ""}`}>
-                            {message.invite ? (
-                              <ServerInviteCard message={message} invite={message.invite} />
-                            ) : message.poll ? (
-                              <PollCard
-                                message={message}
-                                poll={message.poll}
-                                canVote={canAddReactions}
-                                canEnd={message.poll.createdBy === currentUserId || canManageMessages}
+                          {editingMessageId === message.id ? (
+                            <div
+                              className="mt-0.5"
+                              onKeyDown={(event) => {
+                                if (event.key === "Escape" && !event.defaultPrevented) {
+                                  event.preventDefault();
+                                  cancelEditing();
+                                }
+                              }}>
+                              <MessageInput
+                                inputRef={editInputRef}
+                                value={editDraft}
+                                onChange={setEditDraft}
+                                onSend={() => void commitEdit()}
+                                allowCommands={false}
+                                trackEmojiUsage={false}
+                                placeholder="Edit message"
+                                sendLabel="save message"
                               />
-                            ) : (
-                              <MessageContent content={message.content} customEmojiByName={customEmojiByName} />
-                            )}
-                            {message.isEdited && <span className="ml-1 text-[10px] text-white/30">(edited)</span>}
-                          </div>
-                        )}
-                        {message.media && message.media.length > 0 && (
-                          <div className="flex flex-wrap gap-2 mt-1">
-                            {message.media.map((attachment: IMedia, i: number) => (
-                              <MessageAttachment key={attachment.url ?? i} attachment={attachment} />
-                            ))}
-                          </div>
-                        )}
-                        {message.queued?.state === "failed" && (
-                          <QueuedMessageFailure message={message} queued={message.queued} />
-                        )}
+                              <p className="mt-1 text-[11px] text-white/40">
+                                escape to{" "}
+                                <button type="button" onClick={cancelEditing} className="underline hover:text-white/70">
+                                  cancel
+                                </button>{" "}
+                                · enter to{" "}
+                                <button
+                                  type="button"
+                                  onClick={() => void commitEdit()}
+                                  className="underline hover:text-white/70">
+                                  save
+                                </button>
+                              </p>
+                            </div>
+                          ) : (
+                            <div
+                              className={`text-foreground/90 text-sm [overflow-wrap:anywhere] whitespace-pre-wrap ${startsGroup ? "leading-relaxed" : "leading-normal"} ${message.isFailed ? "opacity-60 text-rose-400" : ""} ${message.isPending ? "opacity-70 italic" : ""}`}>
+                              {message.invite ? (
+                                <ServerInviteCard message={message} invite={message.invite} />
+                              ) : message.poll ? (
+                                <PollCard
+                                  message={message}
+                                  poll={message.poll}
+                                  canVote={canAddReactions}
+                                  canEnd={message.poll.createdBy === currentUserId || canManageMessages}
+                                />
+                              ) : (
+                                <MessageContent content={message.content} customEmojiByName={customEmojiByName} />
+                              )}
+                              {message.isEdited && <span className="ml-1 text-[10px] text-white/30">(edited)</span>}
+                            </div>
+                          )}
+                          {message.media && message.media.length > 0 && (
+                            <div className="flex flex-wrap gap-2 mt-1">
+                              {message.media.map((attachment: IMedia, i: number) => (
+                                <MessageAttachment key={attachment.url ?? i} attachment={attachment} />
+                              ))}
+                            </div>
+                          )}
+                          {message.queued?.state === "failed" && (
+                            <QueuedMessageFailure message={message} queued={message.queued} />
+                          )}
                         </>,
                       )}
 
@@ -1410,7 +1407,6 @@ export function TextChannelContent({
                         quickReactions={quickReactions}
                         reactions={message.reactions}
                         onToggleReaction={(reaction) => react(message, reaction, true)}
-                        isFirstRow={index === 0}
                       />
                     )}
                   </div>

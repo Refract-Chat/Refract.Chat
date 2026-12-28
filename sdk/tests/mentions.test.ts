@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "mocha";
 import {
+  findMentionQuery,
   fromFederatedMentions,
   mentionToken,
   parseFederatedMentionGuids,
@@ -31,6 +32,20 @@ describe("mentions", () => {
     assert.equal(mentionToken("role", 4), "<@role:4>");
     assert.equal(mentionToken("user", 12), "<@user:12>");
     assert.throws(() => mentionToken("user", -1));
+  });
+});
+
+describe("findMentionQuery", () => {
+  it("finds the name being typed before the caret, spaces included", () => {
+    assert.deepEqual(findMentionQuery("hi @Ali", 7), { term: "ali", start: 3, end: 7 });
+    assert.deepEqual(findMentionQuery("@Alice Sm and more", 9), { term: "alice sm", start: 0, end: 9 });
+    assert.deepEqual(findMentionQuery("hi @", 4), { term: "", start: 3, end: 4 });
+  });
+  it("ignores an @ inside a word, after a token or on an earlier line", () => {
+    assert.equal(findMentionQuery("me@example", 10), null);
+    assert.equal(findMentionQuery("<@user:5> hi", 12), null);
+    assert.equal(findMentionQuery("@Ali\nnext", 9), null);
+    assert.equal(findMentionQuery("hi there", 8), null);
   });
 });
 

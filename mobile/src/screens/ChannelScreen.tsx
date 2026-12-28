@@ -53,6 +53,7 @@ import { useConversationKeyboard } from "../hooks/useConversationKeyboard";
 import { useEmojiUsage } from "../hooks/useEmojiUsage";
 import { useConversationKeyboardLayout } from "../hooks/useKeyboardVisible";
 import { IMAGE_ACTION_DONE, useImageActions, type ImageAction } from "../hooks/useImageActions";
+import { useMentionCandidates } from "../hooks/useMentionCandidates";
 import { useMentionLabel } from "../hooks/useMentionLabel";
 import { useSwipeBack } from "../hooks/useSwipeBack";
 import { openAttachment } from "../lib/attachments";
@@ -202,6 +203,8 @@ function ChannelConversation({ navigation, route }: Props) {
   } else if (channel && !can("send_messages", channel)) {
     disabledReason = "You can't send messages in this channel.";
   }
+
+  const mentions = useMentionCandidates(channel, serverId);
 
   const { inputRef: composerRef, dismissOnScroll } = useConversationKeyboard({
     navigation,
@@ -715,6 +718,8 @@ function ChannelConversation({ navigation, route }: Props) {
             onStopTyping={stopTyping}
             incoming={incoming}
             onIncomingTaken={incomingShares.take}
+            mentions={mentions.candidates}
+            onMentionSearch={mentions.load}
           />
         </KeyboardAvoidingView>
 

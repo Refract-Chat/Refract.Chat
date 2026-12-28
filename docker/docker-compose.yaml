@@ -84,7 +84,7 @@ services:
         condition: service_healthy
       search:
         condition: service_healthy
-    # start_period covers server-wrapper.sh's migration checks before the server listens.
+    # start_period covers server-wrapper.sh's migrations before the server listens.
     healthcheck:
       test:
         [

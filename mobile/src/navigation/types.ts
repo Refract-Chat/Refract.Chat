@@ -4,8 +4,6 @@ import type { ImageURISource } from "react-native";
 import type { IMedia } from "@refract-chat/sdk";
 
 export type TabParamList = {
-  // all joined servers and their unread activity
-  Home: undefined;
   // the server you have open; others are a tap away in its header
   Server: undefined;
   // direct messages and group chats, as the web dock's Friends

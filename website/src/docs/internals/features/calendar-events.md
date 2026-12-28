@@ -40,7 +40,7 @@ A linked text channel also gets one system message 15 minutes before a timed eve
 
 A server with its calendar on shows **Events** above its channels, with the same count. It opens on cards, one event each, starting with the next one coming up: swipe left for later events and right for earlier ones, up to 180 days either side (`CALENDAR_CARD_REACH_DAYS`). A card on screen counts as opening the event. The header's calendar button swaps the cards for a month grid. Members with the event permissions create, edit and delete events there, with pickers drawn by the app rather than the phone, and the banner uploaded unframed.
 
-Invitees answer on the card, or from **Event invitations** on the Home tab, which lists every invitation to an event still to come. While the app is open a new invitation shows as a banner and a reminder as a card over the screen; closed, both arrive as pushes whose buttons answer, snooze or dismiss.
+Invitees answer on the card, or from **Event invitations** on the Server tab, which lists every invitation to an event still to come. While the app is open a new invitation shows as a banner and a reminder as a card over the screen; closed, both arrive as pushes whose buttons answer, snooze or dismiss.
 
 The screens are `mobile/src/screens/CalendarScreen.tsx` and `CalendarEventFormScreen.tsx`, with parts in `mobile/src/components/calendar/`, data in `mobile/src/hooks/useServerCalendar.ts` and `mobile/src/lib/calendarInbox.ts`, and prompts in `mobile/src/components/CalendarAlertsBridge.tsx`. Date rules and card order are shared with the web through `sdk/src/calendar.ts`.
 

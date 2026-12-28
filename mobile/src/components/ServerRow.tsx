@@ -14,7 +14,7 @@ import { Text } from "./Text";
 import { Badges } from "./UnreadBadge";
 import { VoiceFaces } from "./VoiceUsers";
 
-/** A joined server and its activity, shared by Home and the quick switcher. */
+/** A joined server and its activity, in the switcher. */
 export function ServerRow({
   server,
   selected,

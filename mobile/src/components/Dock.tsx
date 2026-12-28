@@ -14,7 +14,6 @@ import { Icon, type IconName } from "./Icon";
 import { Text } from "./Text";
 
 const ICONS: Record<keyof TabParamList, IconName> = {
-  Home: "home",
   Server: "layout-grid",
   Friends: "users",
   Settings: "settings",

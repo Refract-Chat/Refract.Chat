@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo, useState } from "react";
-import { ActivityIndicator, Pressable, RefreshControl, SectionList, StyleSheet, View } from "react-native";
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, SectionList, StyleSheet, View } from "react-native";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Defs, RadialGradient, Rect, Stop } from "react-native-svg";
@@ -8,6 +8,7 @@ import { ChannelType, arrangeServerChannels, type IChannel, type IServer } from 
 
 import { Avatar } from "../components/Avatar";
 import { ChannelActivityIndicator } from "../components/ActivityIndicator";
+import { EventInvitationsRow } from "../components/calendar/EventInvitations";
 import { useDockClearance } from "../components/Dock";
 import { Icon } from "../components/Icon";
 import { MediaImage } from "../components/MediaImage";
@@ -87,12 +88,27 @@ export function ServerScreen() {
     }
   };
 
+  const refreshControl = (
+    <RefreshControl
+      refreshing={refreshing}
+      onRefresh={onRefresh}
+      tintColor={colors.accent}
+      colors={[colors.accent]}
+      progressBackgroundColor={colors.panel}
+    />
+  );
+
   if (serversLoaded && servers.length === 0) {
     return (
-      <Screen style={[styles.center, { paddingTop: insets.top }]}>
-        <Icon name="layout-grid" size={28} color={colors.faint} />
-        <Text style={styles.emptyTitle}>No servers yet</Text>
-        <Text style={styles.emptyText}>Servers you join on this instance show up here.</Text>
+      <Screen>
+        <ScrollView
+          contentContainerStyle={[styles.center, { paddingTop: insets.top, paddingBottom: clearance }]}
+          refreshControl={refreshControl}>
+          <ConnectionPill />
+          <Icon name="layout-grid" size={28} color={colors.faint} />
+          <Text style={styles.emptyTitle}>No servers yet</Text>
+          <Text style={styles.emptyText}>Servers you join on this instance show up here.</Text>
+        </ScrollView>
       </Screen>
     );
   }
@@ -108,6 +124,7 @@ export function ServerScreen() {
           ListHeaderComponent={
             <>
               <ServerHeader server={server} onSwitch={() => setSwitching(true)} />
+              <EventInvitationsRow />
               <EventsRow server={server} />
             </>
           }
@@ -133,15 +150,7 @@ export function ServerScreen() {
               />
             )
           }
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={onRefresh}
-              tintColor={colors.accent}
-              colors={[colors.accent]}
-              progressBackgroundColor={colors.panel}
-            />
-          }
+          refreshControl={refreshControl}
           ListEmptyComponent={
             channels ? (
               <Text style={styles.emptyChannels}>No channels you can see here yet.</Text>
@@ -164,7 +173,11 @@ function ServerHeader({ server, onSwitch }: { server: IServer; onSwitch: () => v
   const styles = useStyles();
   const { colors } = useTheme();
   const { instanceUrl, token } = useSession();
+  const { servers, unread } = useData();
   const openMenu = useServerMenu(server);
+  const othersUnread = servers.some(
+    ({ id }) => id !== server.id && ((unread.servers[id] ?? 0) > 0 || (unread.mentions.servers[id] ?? 0) > 0),
+  );
   // a video banner's still frame stands in for it
   const picture = server.banner?.posterUrl ? { url: server.banner.posterUrl } : server.banner;
   const banner = instanceUrl ? mediaSource(instanceUrl, token, picture) : null;
@@ -181,7 +194,7 @@ function ServerHeader({ server, onSwitch }: { server: IServer; onSwitch: () => v
         onPress={onSwitch}
         onLongPress={openMenu}
         accessibilityRole="button"
-        accessibilityLabel={`${server.name}, switch server`}
+        accessibilityLabel={`${server.name}, switch server${othersUnread ? ", unread messages in other servers" : ""}`}
         accessibilityHint="Touch and hold for server options"
         style={({ pressed }) => [styles.nameplate, pressed && styles.nameplatePressed]}>
         <Avatar name={server.name} media={server.icon} color={server.color} shape="rounded" size={42} />
@@ -193,6 +206,7 @@ function ServerHeader({ server, onSwitch }: { server: IServer; onSwitch: () => v
             {memberCount} {memberCount === 1 ? "member" : "members"}
           </Text>
         </View>
+        {othersUnread ? <View style={styles.othersUnread} /> : null}
         <Icon name="chevron-down" size={18} color={colors.muted} />
       </Pressable>
     </View>
@@ -326,6 +340,7 @@ function VoiceChannelRow({ channel, onPress }: { channel: IChannel; onPress: () 
 
 const useStyles = makeStyles((colors, type) => ({
   center: {
+    flexGrow: 1,
     alignItems: "center",
     justifyContent: "center",
     gap: 10,
@@ -378,6 +393,12 @@ const useStyles = makeStyles((colors, type) => ({
   nameText: {
     flex: 1,
     minWidth: 0,
+  },
+  othersUnread: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: colors.badge,
   },
   serverName: {
     color: colors.text,

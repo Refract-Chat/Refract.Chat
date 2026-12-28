@@ -1,4 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import type { InitialState } from "@react-navigation/native";
 import { requireOptionalNativeModule } from "expo";
 import { PUSH_KEY_BYTES, encodePushKey, isValidPushKey } from "@refract-chat/sdk";
 
@@ -14,6 +15,8 @@ const KEYS = {
   pendingLogouts: "refract.pendingLogouts",
   // the server last opened, per instance and account
   lastServer: (instanceUrl: string, userId: number) => `refract.lastServer:${instanceUrl}:${userId}`,
+  // the tab and conversation last open, per instance and account (navigation/lastPlace)
+  lastPlace: (instanceUrl: string, userId: number) => `refract.lastPlace:${instanceUrl}:${userId}`,
   // the colour theme last shown, so starting up doesn't flash Fusion's first
   appearance: "refract.appearance",
   // this phone's own settings (Settings), never synced to the account
@@ -181,6 +184,16 @@ export const storage = {
 
   setLastServerId: (instanceUrl: string, userId: number, serverId: number) =>
     AsyncStorage.setItem(KEYS.lastServer(instanceUrl, userId), String(serverId)),
+
+  /** Where the account signed in on this phone last was. */
+  async getLastPlace(): Promise<InitialState | null> {
+    const [instanceUrl, userId] = await Promise.all([storage.getInstanceUrl(), storage.getSessionUserId()]);
+    if (!instanceUrl || userId === null) return null;
+    return (await readJson(KEYS.lastPlace(instanceUrl, userId))) as InitialState | null;
+  },
+
+  setLastPlace: (instanceUrl: string, userId: number, place: InitialState) =>
+    AsyncStorage.setItem(KEYS.lastPlace(instanceUrl, userId), JSON.stringify(place)),
 
   getAppearance: () => readJson(KEYS.appearance),
   setAppearance: (appearance: { colorTheme?: string; colorCss?: string } | null) =>

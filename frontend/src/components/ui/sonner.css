@@ -26,7 +26,8 @@
  * body at z-50, so the reply box's context and + menus opened behind the toast.
  * A menu is only up because the user just asked for it, so every menu sits
  * above toasts. Radix copies the content's z-index onto its positioning
- * wrapper as an inline style, hence !important there.
+ * wrapper as an inline style, hence !important there. A popover opened from a
+ * menu (the status emoji picker) comes after it in the body, and goes above it.
  */
 [data-radix-popper-content-wrapper]:has(
   > :is(
@@ -35,7 +36,11 @@
     [data-slot="dropdown-menu-content"],
     [data-slot="dropdown-menu-sub-content"]
   )
-) {
+),
+[data-radix-popper-content-wrapper]:has(
+    > :is([data-slot="dropdown-menu-content"], [data-slot="dropdown-menu-sub-content"])
+  )
+  ~ [data-radix-popper-content-wrapper]:has(> [data-slot="popover-content"]) {
   z-index: 1000000000 !important;
 }
 

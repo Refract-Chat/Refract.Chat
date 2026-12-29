@@ -471,7 +471,21 @@ Object.assign(api.admin, {
 const adminUsersControl = installAdminUsersFixture();
 const adminInstancesControl = installAdminInstancesFixture();
 const instanceConfigControl = installInstanceConfigFixture();
-Object.assign(api.emoji, { listEmojis: async () => ({ packs: [] }) });
+const emojiGuid = "media:localhost:22222222-2222-4222-8222-222222222222";
+const emojiPack = {
+  id: 1,
+  name: "Party",
+  emojis: [
+    {
+      id: 7,
+      name: "party",
+      packId: 1,
+      media: { guid: emojiGuid, url: `/api/v1/media/custom_emoji/${encodeURIComponent(emojiGuid)}`, extension: "gif" },
+    },
+  ],
+};
+const customEmojiFixture = new URLSearchParams(location.search).has("customEmoji");
+Object.assign(api.emoji, { listEmojis: async () => ({ packs: customEmojiFixture ? [emojiPack] : [] }) });
 Object.assign(api.peer, { getPeerSettings: async () => ({ peerSettings: [] }) });
 // a user in no servers, whose dock keeps Settings
 const noServersFixture = new URLSearchParams(location.search).has("noServers");

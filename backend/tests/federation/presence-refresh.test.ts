@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { after, afterEach, before, beforeEach, describe, it } from "mocha";
 import { io as ioClient } from "socket.io-client";
-import { FriendshipStatus, SocketEventType } from "@refract-chat/sdk";
+import { emojiToken, FriendshipStatus, SocketEventType } from "@refract-chat/sdk";
 import database from "../../models";
 import storage from "../../src/redis/redis";
 import FederationShadows from "../../src/federation/shadows";
@@ -83,6 +83,21 @@ describe("federation: presence recovery", () => {
     );
     await refreshRemotePresence(alice.id, bobId);
     assert.equal(requests.length, 1, "status reads share the refresh throttle");
+  });
+
+  it("looks up the image of a custom status emoji with its source", async () => {
+    const guid = remote.guid("media");
+    const token = emojiToken({ name: "party", mediaGuid: guid, extension: "gif" });
+    captureFederation((_domain, _method, path) => {
+      if (path.endsWith("/presence")) {
+        const { updatedAt, presence } = snapshot();
+        return { updatedAt, presence: { ...presence, statusEmoji: token } };
+      }
+      return { media: { guid, mediaType: "custom_emoji", extension: "gif", fileName: null, size: 10 } };
+    });
+    await refreshRemotePresence(alice.id, bobId);
+    assert.equal((await storage.userLive.getUserLive(bobId))?.statusEmoji, token);
+    assert.equal(await database.Media.count({ where: { guid } }), 1);
   });
 
   it("bootstraps remote member presence when a local viewer connects", async () => {

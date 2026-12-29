@@ -34,7 +34,7 @@ Settings → Profile edits everything, with a live preview of each surface, and 
 
 Profiles are fetched by GUID (`GET /user/:userGuid/profile`); no route takes a person's local id, so profiles can't be read by counting through ids.
 
-Across instances, only accepted friends receive each other's availability, mobile indicator and status message.
+Across instances, only accepted friends receive each other's availability, mobile indicator and custom status (a message, and a standard or custom emoji).
 
 ## Pictures
 

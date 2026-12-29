@@ -35,6 +35,7 @@ import { Button } from "./Button";
 import { MediaImage } from "./MediaImage";
 import { Icon, type IconName } from "./Icon";
 import { Sheet, SheetItem, SheetScrollView } from "./Sheet";
+import { CustomStatus } from "./StatusEmoji";
 import { Text } from "./Text";
 import { TextField } from "./TextField";
 import { UserPressable } from "./UserPressable";
@@ -588,7 +589,7 @@ export function UserProfileSheet({
         {status === "online" && presence?.mobilePlatform ? <Text style={styles.secondary}>Online - Mobile</Text> : null}
         {status !== "offline" && presence && (presence.statusEmoji || presence.statusMessage) ? (
           <Text style={styles.body} numberOfLines={profileExpanded ? undefined : 2}>
-            {[presence.statusEmoji, presence.statusMessage].filter(Boolean).join(" ")}
+            <CustomStatus emoji={presence.statusEmoji} message={presence.statusMessage} size={20} />
           </Text>
         ) : status && !(status === "online" && presence?.mobilePlatform) ? (
           <Text style={styles.secondary}>{UserActiveStatusLabels[status]}</Text>

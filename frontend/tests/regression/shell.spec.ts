@@ -309,6 +309,28 @@ test("the profile menu sets presence without resending the status message", asyn
   await expect(page.locator(".shell-profile-button .bg-yellow-500")).toHaveCount(1);
 });
 
+test("a custom emoji can be picked for the status and shows as its image", async ({ page }) => {
+  const path = "/api/v1/media/custom_emoji/media%3Alocalhost%3A22222222-2222-4222-8222-222222222222";
+  await page.route(`**${path}`, (route) =>
+    route.fulfill({
+      contentType: "image/gif",
+      body: Buffer.from("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7", "base64"),
+    }),
+  );
+  await open(page, "&customEmoji");
+  await page.getByRole("button", { name: "User profile", exact: true }).click();
+  await page.getByRole("menuitem", { name: /^Set status/ }).click();
+  await page.getByTitle("add emoji").last().click();
+  await expect(page.locator('[data-slot="popover-content"]')).toBeInViewport({ ratio: 1 });
+  await page.getByPlaceholder(/^search/).fill("party");
+  await page.getByTitle(":party:", { exact: true }).click();
+  await expect(page.getByTitle("add emoji").last().locator(`img[src$="${path}"]`)).toBeVisible();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect
+    .poll(() => page.evaluate(() => (window as any).shellHarness.statusCalls.at(-1)?.statusEmoji))
+    .toBe("<emoji:party:media:localhost:22222222-2222-4222-8222-222222222222:gif>");
+});
+
 test("Friends opens the most recent badged conversation and focuses its composer", async ({ page }) => {
   await open(page, "&alertBadges");
   const navigation = page.getByRole("navigation", { name: "Main navigation", exact: true });

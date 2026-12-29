@@ -1,15 +1,16 @@
 import { Smile } from "lucide-react";
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 
 import { Popover, PopoverContent, PopoverTrigger } from "./popover";
 import { EmojiPickerPanel, type EmojiSelection } from "../EmojiPickerPanel";
 
 interface EmojiPickerButtonProps {
-  onEmojiClick: (emoji: string) => void;
+  /** the emoji as message text, and what was picked */
+  onEmojiClick: (emoji: string, selection: EmojiSelection) => void;
   /** runs just after a pick that closed the picker, to hand focus back to the composer */
   onAfterPick?: () => void;
   disabled?: boolean;
-  currentEmoji?: string;
+  currentEmoji?: ReactNode;
 }
 
 /**
@@ -34,7 +35,7 @@ export function EmojiPickerButton({
   const handleSelect = (selection: EmojiSelection, keepOpen: boolean) => {
     // a custom emoji is inserted as `:name:`, which the renderer turns back
     // into the image - so the text stays readable anywhere it is quoted
-    onEmojiClick("emoji" in selection ? selection.emoji : `:${selection.name}:`);
+    onEmojiClick("emoji" in selection ? selection.emoji : `:${selection.name}:`, selection);
     if (keepOpen) return;
     pickedRef.current = true;
     // a frame lets the composer render the emoji, so the caret can go after it

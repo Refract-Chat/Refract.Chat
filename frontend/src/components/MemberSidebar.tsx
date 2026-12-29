@@ -9,6 +9,7 @@ import {
   IUserFull,
   UserActiveStatusLabels,
   groupMembersByRole,
+  replaceEmojiTokens,
   roleNameColor,
   type MemberGroup,
 } from "@refract-chat/sdk";
@@ -19,6 +20,7 @@ import { UserMenu } from "./UserMenu";
 import { UserPeerIndicators } from "./UserPeerIndicators";
 import { BotBadge } from "./BotBadge";
 import { FederationPill } from "./FederationPill";
+import { StatusEmoji } from "./PortableEmoji";
 import { onlineMobilePlatform, presenceLabel } from "../lib/presence";
 
 interface MemberSidebarProps {
@@ -171,13 +173,16 @@ function MemberItem({ member, nameColor, serverId }: { member: IUserFull; nameCo
             </span>
             <div className="flex items-center gap-1 min-w-0 leading-tight">
               {member.activeStatus !== "offline" && !mobilePlatform && member.statusEmoji && (
-                <span className="text-[10px] shrink-0">{member.statusEmoji}</span>
+                <span className="text-[10px] shrink-0">
+                  <StatusEmoji emoji={member.statusEmoji} />
+                </span>
               )}
               <span
                 className="text-[10px] text-white/50 truncate"
                 title={
                   mobilePlatform
-                    ? [member.statusEmoji, member.statusMessage].filter(Boolean).join(" ") || undefined
+                    ? [replaceEmojiTokens(member.statusEmoji ?? ""), member.statusMessage].filter(Boolean).join(" ") ||
+                      undefined
                     : undefined
                 }>
                 {member.activeStatus === "offline"

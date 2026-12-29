@@ -21,7 +21,6 @@ import { MessageReactions } from "./MessageReactions";
 import { MessageActions } from "./MessageActions";
 import { MessageMenu } from "./MessageMenu";
 import { MessageReferencePreview } from "./MessageReferencePreview";
-import { ServerInviteCard } from "./ServerInviteCard";
 import { PollCard } from "./polls/PollCard";
 import { CreatePollDialog } from "./polls/CreatePollDialog";
 import { ClickToReveal } from "./ClickToReveal";
@@ -1345,9 +1344,7 @@ export function TextChannelContent({
                           ) : (
                             <div
                               className={`text-foreground/90 text-sm [overflow-wrap:anywhere] whitespace-pre-wrap ${startsGroup ? "leading-relaxed" : "leading-normal"} ${message.isFailed ? "opacity-60 text-rose-400" : ""} ${message.isPending ? "opacity-70 italic" : ""}`}>
-                              {message.invite ? (
-                                <ServerInviteCard message={message} invite={message.invite} />
-                              ) : message.poll ? (
+                              {message.poll ? (
                                 <PollCard
                                   message={message}
                                   poll={message.poll}

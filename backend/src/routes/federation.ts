@@ -93,26 +93,6 @@ federationRouter.post(
   federationRequest({ params: { guid: local("server") }, body: "manage" }),
   FederationController.manageServer,
 );
-federationRouter.post(
-  "/servers/:guid/directed-invites",
-  federationRequest({ params: { guid: local("server") }, body: "issueServerInvite" }),
-  FederationController.issueDirectedInvite,
-);
-federationRouter.get(
-  "/directed-invites/:guid",
-  federationRequest({ params: { guid: local("invite") } }),
-  FederationController.readDirectedInvite,
-);
-federationRouter.post(
-  "/directed-invites/:guid/cancel",
-  federationRequest({ params: { guid: local("invite") } }),
-  FederationController.cancelDirectedInvite,
-);
-federationRouter.post(
-  "/directed-invites/:guid/:action",
-  federationRequest({ params: { guid: local("invite"), action: oneOf(["accept", "decline"] as const) } }),
-  FederationController.answerDirectedInvite,
-);
 
 // our conversations: catching up, bringing people in, and leaving
 federationRouter.get("/channels/:guid", ourChannel, FederationController.getConversation);

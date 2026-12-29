@@ -1,5 +1,4 @@
 [
-  "tests/federation/directed-invite-schema.test.ts",
   "tests/federation/schema.test.ts",
   "tests/lib/audioFormat.test.ts",
   "tests/lib/client-activity.test.ts",

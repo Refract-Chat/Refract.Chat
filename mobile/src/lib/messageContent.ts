@@ -6,9 +6,11 @@ import {
   messagePreviewText,
   parseGifs,
   parseLinks,
+  parseMessageInvites,
   parseMessageLocations,
   parseMentions,
   type MessageGif,
+  type MessageInvite,
   type MessageMention,
   type MessageLocation,
   type ICustomEmoji,
@@ -27,12 +29,20 @@ export interface SplitContent {
   // drawn as pictures under the text rather than inline
   gifs: MessageGif[];
   locations: MessageLocation[];
+  invites: MessageInvite[];
 }
 
 const EMPTY_EMOJI: ReadonlyMap<string, ICustomEmoji> = new Map();
 
-/** Cut message text into plain runs, links, mentions, emoji and code blocks, lifting map and GIF previews out. */
-export function splitContent(content: string, emojiByName = EMPTY_EMOJI): SplitContent {
+/**
+ * Cut message text into plain runs, links, mentions, emoji and code blocks, lifting out map and GIF
+ * previews and, given this instance's address, invite links.
+ */
+export function splitContent(
+  content: string,
+  emojiByName = EMPTY_EMOJI,
+  instanceUrl: string | null = null,
+): SplitContent {
   const mentions = parseMentions(content).map((mention) => ({
     start: mention.start,
     end: mention.end,
@@ -40,6 +50,7 @@ export function splitContent(content: string, emojiByName = EMPTY_EMOJI): SplitC
   }));
   const gifs = parseGifs(content);
   const locations = parseMessageLocations(content);
+  const invites = instanceUrl ? parseMessageInvites(content, instanceUrl) : [];
   const links = parseLinks(content).map((link) => ({
     start: link.start,
     end: link.end,
@@ -71,7 +82,7 @@ export function splitContent(content: string, emojiByName = EMPTY_EMOJI): SplitC
     })),
     ...mentions,
     ...gifs.map((gif) => ({ start: gif.start, end: gif.end, part: null })),
-    ...locations.map((location) => ({ start: location.start, end: location.end, part: null })),
+    ...[...locations, ...invites].map(({ start, end }) => ({ start, end, part: null })),
     ...links,
     ...emojis,
     // the SDK's other parsers already leave code alone, so nothing above starts inside a block
@@ -94,7 +105,7 @@ export function splitContent(content: string, emojiByName = EMPTY_EMOJI): SplitC
 
   // A message made entirely of previews leaves only the spaces around them.
   const hasText = parts.some((part) => part.kind === "mention" || part.kind === "code" || part.text.trim().length > 0);
-  return { parts: hasText ? parts : [], gifs, locations };
+  return { parts: hasText ? parts : [], gifs, locations, invites };
 }
 
 /** One line of plain text for a preview, with mentions as names, GIFs as a word and spoilers hidden. */

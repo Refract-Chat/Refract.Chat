@@ -106,6 +106,12 @@ export function displayInstanceDomain(domain: string): string {
   return mapHost(domain, (host) => host.split(".").map(decodeLabel).join("."));
 }
 
+/** only an instance running on this machine, while developing, is reached without https */
+const LOCAL_INSTANCE = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;
+
+/** Where another instance's site is, from its domain as servers and people from it carry it. */
+export const instanceWebUrl = (instance: string) => `${LOCAL_INSTANCE.test(instance) ? "http" : "https"}://${instance}`;
+
 /**
  * Turn what someone typed or configured into an instance domain: lowercased, and
  * without a scheme, path or trailing dot, international names as xn--. Accepts

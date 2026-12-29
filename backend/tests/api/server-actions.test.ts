@@ -219,17 +219,6 @@ describe("server actions", () => {
       await invite(outsider);
       await ban(outsider, owner.token, { message: "bye" });
 
-      // an invite card in a direct message, still waiting for an answer
-      const friend = await createTestUser("actions-friend@test.com");
-      await befriend(owner.id, friend.id);
-      const { res: inviteRes, json: inviteJson } = await apiFetch(baseUrl, `/server/${serverId}/invites`, {
-        method: "POST",
-        token: owner.token,
-        body: { userGuid: friend.guid },
-      });
-      assert.strictEqual(inviteRes.status, 200);
-      const inviteMessageId = inviteJson.message.id;
-
       // a second server that must come through untouched
       const { json: other } = await apiFetch(baseUrl, "/server", {
         method: "POST",
@@ -248,15 +237,10 @@ describe("server actions", () => {
       assert.strictEqual(await database.ServerMember.count(inServer), 0);
       assert.strictEqual(await database.ServerMemberRole.count(inServer), 0);
       assert.strictEqual(await database.ServerBan.count(inServer), 0);
-      assert.strictEqual(await database.ServerInvite.count(inServer), 0);
       assert.strictEqual(await database.UserNotificationSetting.count(inServer), 0);
       assert.strictEqual(await database.Message.count({ where: { channelId: generalId } }), 0);
       assert.strictEqual(await database.ChannelPin.count({ where: { channelId: generalId } }), 0);
       assert.strictEqual(await database.ChannelRead.count({ where: { channelId: generalId } }), 0);
-
-      // the invite card stays in the conversation, cancelled
-      const card = await database.Message.findByPk(inviteMessageId);
-      assert.strictEqual(card?.inviteStatus, "cancelled");
 
       // nobody lists it any more; the other server is intact
       const { json: aliceServers } = await apiFetch(baseUrl, "/server/list", { token: alice.token });

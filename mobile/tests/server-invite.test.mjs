@@ -4,20 +4,18 @@ import { test } from "node:test";
 import { runInThisContext } from "node:vm";
 import ts from "typescript";
 import * as sdk from "@refract-chat/sdk";
-import { newSendNonce } from "../src/lib/sendNonce.ts";
+import { splitContent } from "../src/lib/messageContent.ts";
 import { createHookRenderer } from "./helpers/native-hooks.mjs";
 
 const tick = () => new Promise(setImmediate);
 const visit = (node) =>
   node && typeof node === "object" ? [node, ...(node.props?.children ?? []).flatMap(visit)] : [];
-const pendingInvite = {
-  id: 701,
-  serverId: 72,
-  serverName: "Remote lounge",
-  serverIcon: null,
-  inviterId: 2,
-  inviteeId: 1,
-  status: "pending",
+const preview = {
+  code: "Ab3dE5gH7j",
+  server: { id: 72, name: "Remote lounge", description: null, icon: null, banner: null, memberCount: 3 },
+  inviter: { id: 2, username: "remote friend" },
+  expiresAt: null,
+  isMember: false,
 };
 function load(relative, modules) {
   const file = new URL(relative, import.meta.url);
@@ -32,42 +30,40 @@ function load(relative, modules) {
   return exports;
 }
 
-function card(t, { invite = pendingInvite, userId = 1 } = {}) {
+function card(t, { instance = null, invite = preview, friends = [] } = {}) {
   const calls = [];
-  const requests = [];
-  const session = { user: { id: userId }, instanceUrl: "https://local.test" };
+  const joins = [];
+  const session = { user: { id: 1 }, instanceUrl: "https://local.test" };
   const data = {
     servers: [],
-    displayName: () => "remote friend",
+    friends,
     selectServer: (id) => calls.push(["select", id]),
-    refresh: async () => {
-      calls.push(["refresh"]);
-      data.servers = [{ id: 72 }];
-    },
+    refresh: async () => calls.push(["refresh"]),
   };
-  const props = {
-    invite,
-    message: { id: 3901, channelId: 30, createdBy: 2, author: { id: 2, username: "remote friend" } },
-  };
-  let ServerInviteCard;
-  const renderer = createHookRenderer(() => ServerInviteCard(props));
-  const answer = (choice) => (id) => {
-    calls.push([choice, id]);
-    return new Promise((resolve, reject) => requests.push({ resolve, reject }));
-  };
-  ({ ServerInviteCard } = load("../src/components/ServerInviteCard.tsx", {
+  const link = { code: preview.code, instance, text: `https://${instance ?? "local.test"}/invite/${preview.code}` };
+  let InviteLinkCard;
+  const renderer = createHookRenderer(() => InviteLinkCard({ link }));
+  ({ InviteLinkCard } = load("../src/components/InviteLinkCard.tsx", {
     react: renderer.react,
-    "react-native": { Alert: { alert: (...args) => calls.push(["alert", ...args]) }, Image: "Image", View: "View" },
+    "react-native": { View: "View" },
     "@refract-chat/sdk": {
       ...sdk,
-      api: { server: { acceptInvite: answer("accept"), declineInvite: answer("decline") } },
+      api: {
+        server: {
+          getInviteLink: async (...args) => {
+            calls.push(["preview", ...args]);
+            return { invite };
+          },
+          joinWithInviteLink: (...args) => {
+            calls.push(["join", ...args]);
+            return new Promise((resolve, reject) => joins.push({ resolve, reject }));
+          },
+        },
+      },
     },
     "../contexts/DataContext": { useData: () => data },
     "../contexts/SessionContext": { useSession: () => session },
     "../contexts/ThemeContext": { makeStyles: () => () => ({}) },
-    "../lib/media": {
-      mediaSource: (instanceUrl, _token, media) => (media?.url ? { uri: `${instanceUrl}${media.url}` } : null),
-    },
     "../navigation/ref": {
       navigationRef: { isReady: () => true, navigate: (...args) => calls.push(["navigate", ...args]) },
     },
@@ -76,152 +72,102 @@ function card(t, { invite = pendingInvite, userId = 1 } = {}) {
     "./MediaImage": { MediaImage: "MediaImage" },
     "./Text": { Text: "Text" },
   }));
-  renderer.flush();
   t.after(() => renderer.unmount());
+  const settle = async () => {
+    renderer.flush();
+    await tick();
+    renderer.flush();
+  };
   return {
     calls,
-    requests,
-    data,
+    joins,
     session,
-    props,
     renderer,
+    settle,
+    find: (type) => visit(renderer.tree).find((node) => node.type === type)?.props,
     button: (title) => visit(renderer.tree).find((node) => node.type === "Button" && node.props.title === title)?.props,
-    answer(status) {
-      requests.at(-1).resolve({ serverId: 72, invite: { ...pendingInvite, id: null, status } });
-    },
   };
 }
 
-test("phone invite acceptance is single-flight and opens the local server after refreshing its new membership", async (t) => {
+test("an invite link is lifted out of a message's text for its card", () => {
+  const { parts, invites } = splitContent(
+    `join https://local.test/invite/${preview.code}`,
+    undefined,
+    "https://local.test/",
+  );
+  assert.deepEqual(parts, [{ kind: "text", text: "join " }]);
+  assert.deepEqual(
+    invites.map(({ code, instance }) => [code, instance]),
+    [[preview.code, null]],
+  );
+});
+
+test("an invite link's card joins once and opens the server after refreshing the list", async (t) => {
   const app = card(t);
-  const accept = app.button("Accept");
-  accept.onPress();
-  accept.onPress();
-  app.renderer.flush();
-  assert.equal(app.button("Decline").disabled, true);
-  assert.deepEqual(app.calls, [["accept", 701]]);
-  app.answer("accepted");
-  await tick();
-  app.renderer.flush();
-  assert.equal(app.button("Accept"), undefined);
-  app.button("Open server").onPress();
+  await app.settle();
+  const join = app.button("Join server");
+  join.onPress();
+  join.onPress();
+  app.joins[0].resolve({ serverId: 72 });
+  await app.settle();
   assert.deepEqual(app.calls, [
-    ["accept", 701],
+    ["preview", preview.code, null],
+    ["join", preview.code, null],
     ["refresh"],
     ["select", 72],
     ["navigate", "Main", { screen: "Server" }],
   ]);
+  assert.ok(app.button("Open server"));
 });
 
-test("failed remote answers retain actions for retry and decline never joins", async (t) => {
+test("a failed join says why and can be tried again", async (t) => {
   const app = card(t);
-  app.button("Accept").onPress();
-  app.requests[0].reject({ code: "federation_instance_unreachable", message: "Try again later." });
-  await tick();
+  await app.settle();
+  app.button("Join server").onPress();
+  app.joins[0].reject({ code: "federation_instance_unreachable", message: "Try again later." });
+  await app.settle();
+  assert.ok(visit(app.renderer.tree).some((node) => node.props.children?.includes("Try again later.")));
+  assert.equal(app.button("Join server").loading, false);
+  app.button("Join server").onPress();
+  assert.equal(app.joins.length, 2);
+});
+
+test("an invite to an unfamiliar instance is looked up only when asked", async (t) => {
+  const app = card(t, { instance: "other.test" });
+  await app.settle();
+  assert.deepEqual(app.calls, []);
+  app.button("Show invite").onPress();
+  await app.settle();
+  assert.deepEqual(app.calls, [["preview", preview.code, "other.test"]]);
+
+  const known = card(t, { instance: "other.test", friends: [{ user: { id: 2, instance: "other.test" } }] });
+  await known.settle();
+  assert.ok(known.button("Join server"));
+});
+
+test("the card leaves out a banner that fails to load", async (t) => {
+  const banner = { id: 9, url: "/api/v1/media/server_banner/b.png" };
+  const app = card(t, { invite: { ...preview, server: { ...preview.server, banner } } });
+  await app.settle();
+  assert.deepEqual(app.find("MediaImage").media, banner);
+  app.find("MediaImage").onError();
   app.renderer.flush();
-  assert.equal(app.button("Accept").disabled, false);
-  assert.equal(app.calls[1][0], "alert");
-  app.button("Decline").onPress();
-  app.answer("declined");
-  await tick();
+  assert.equal(app.find("MediaImage"), undefined);
+});
+
+test("a join finished after switching accounts opens nothing in the new one", async (t) => {
+  const app = card(t);
+  await app.settle();
+  app.button("Join server").onPress();
+  app.session.instanceUrl = "https://another.test";
+  app.joins[0].resolve({ serverId: 72 });
+  // drawn again for the new account before the answer is handled
   app.renderer.flush();
-  assert.equal(app.button("Open server"), undefined);
+  await app.settle();
   assert.equal(
-    app.calls.some(([operation]) => operation === "refresh"),
+    app.calls.some(([operation]) => operation === "select" || operation === "refresh"),
     false,
   );
-});
-
-test("a refresh failure after acceptance reports the successful join and keeps the invite answered", async (t) => {
-  const app = card(t);
-  app.data.refresh = async () => {
-    throw new Error("Offline");
-  };
-  app.renderer.flush();
-  app.button("Accept").onPress();
-  app.answer("accepted");
-  await tick();
-  app.renderer.flush();
-  assert.equal(app.button("Accept"), undefined);
-  assert.equal(app.calls[1][1], "Invite accepted");
-});
-
-test("the card shows its server's banner, and leaves out one that fails to load", (t) => {
-  const banner = (app) => visit(app.renderer.tree).find((node) => node.type === "MediaImage")?.props;
-  const app = card(t, {
-    invite: { ...pendingInvite, serverBanner: { id: 9, url: "/api/v1/media/server_banner/b.png" } },
-  });
-  assert.deepEqual(banner(app).media, { id: 9, url: "/api/v1/media/server_banner/b.png" });
-  banner(app).onError();
-  app.renderer.flush();
-  assert.equal(banner(app), undefined);
-  // a server without one, or an older server that doesn't say, has none
-  for (const invite of [{ ...pendingInvite, serverBanner: null }, pendingInvite]) {
-    assert.equal(banner(card(t, { invite })), undefined);
-  }
-});
-
-test("only an actual recipient with an answerable ID sees invite actions", (t) => {
-  for (const options of [{ userId: 2 }, { userId: 3 }, { invite: { ...pendingInvite, id: null } }]) {
-    const app = card(t, options);
-    assert.equal(app.button("Accept"), undefined);
-    assert.equal(app.button("Decline"), undefined);
-  }
-});
-
-test("an answer completed after switching accounts cannot update the new account", async (t) => {
-  const app = card(t);
-  app.button("Accept").onPress();
-  app.session.instanceUrl = "https://another.test";
-  app.renderer.flush();
-  app.answer("accepted");
-  await tick();
-  app.renderer.flush();
-  assert.deepEqual(app.calls, [["accept", 701]]);
-  assert.equal(app.button("Open server"), undefined);
-});
-
-test("mobile message history consumes invite updates only for its channel", async (t) => {
-  const listeners = new Map();
-  const initial = { id: 3901, channelId: 30, createdBy: 2, createdAt: 1, invite: pendingInvite };
-  let useChannelMessages;
-  const renderer = createHookRenderer(() => useChannelMessages(30));
-  ({ useChannelMessages } = load("../src/hooks/useChannelMessages.ts", {
-    react: renderer.react,
-    "react-native": { AppState: { addEventListener: () => ({ remove() {} }) } },
-    "@refract-chat/sdk": {
-      ...sdk,
-      api: {
-        message: { getChannelMessages: async () => ({ items: [initial] }), getChannelPins: async () => ({ pins: [] }) },
-      },
-    },
-    "../contexts/SessionContext": { useSession: () => ({ user: { id: 1 } }) },
-    "../contexts/SocketContext": { useSocket: () => ({ socket }) },
-    "../lib/diskCache": {},
-    "../lib/sendNonce": { newSendNonce },
-    "./useCacheOwner": { useCacheOwner: () => null },
-  }));
-  const socket = {
-    isConnected: true,
-    emit() {},
-    on(event, handler) {
-      listeners.set(event, handler);
-      return () => listeners.delete(event);
-    },
-  };
-  t.after(() => renderer.unmount());
-  renderer.flush();
-  await tick();
-  renderer.flush();
-  const receive = listeners.get(sdk.SocketEventType.CHANNEL_MESSAGE_INVITE_UPDATED);
-  const invite = { ...pendingInvite, id: null, status: "accepted" };
-  receive({ channelId: 31, messageId: 3901, invite });
-  renderer.flush();
-  assert.equal(renderer.tree.messages[0].invite.status, "pending");
-  receive({ channelId: 30, messageId: 3901, invite });
-  renderer.flush();
-  assert.equal(renderer.tree.messages[0].invite.status, "accepted");
-  assert.equal(renderer.tree.messages[0].inviteStatus, "accepted");
 });
 
 test("the Invite people screen invites friends and makes a link to share", async () => {
@@ -231,9 +177,9 @@ test("the Invite people screen invites friends and makes a link to share", async
   const refusal = (code) => ({ response: { data: { error: { code, message: code } } } });
   const fakeApi = {
     server: {
-      sendInvite: async (serverId, userGuid) => {
-        calls.push(["invite", serverId, userGuid]);
-        if (userGuid === "user-4") throw refusal("invite_already_sent");
+      sendInvite: async (serverId, userGuid, siteUrl) => {
+        calls.push(["invite", serverId, userGuid, siteUrl]);
+        if (userGuid === "user-4") throw refusal("insufficient_permissions");
         return { message: {} };
       },
       createInviteLink: async (serverId, params) => {
@@ -309,12 +255,12 @@ test("the Invite people screen invites friends and makes a link to share", async
   button("Invite", row(4)).props.onPress();
   await settle();
   assert.deepEqual(calls.slice(0, 2), [
-    ["invite", 7, "user-2"],
-    ["invite", 7, "user-4"],
+    ["invite", 7, "user-2", "https://chat.example.com/"],
+    ["invite", 7, "user-4", "https://chat.example.com/"],
   ]);
   assert.equal(button("Invite", row(2)), undefined);
   assert.ok(texts().includes("Invited"));
-  assert.ok(texts().includes("You have already invited again to WolfDen."));
+  assert.ok(texts().includes("You can't invite people to WolfDen."));
 
   // a week-long link, on the instance's own address, to copy or share
   button("Make an invite link").props.onPress();

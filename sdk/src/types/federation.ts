@@ -1,7 +1,7 @@
 import type { IAvatarShape, IMediaType, IUserStatus, IMobilePlatform } from "./const.js";
 import type { GUID, TimeStampEpochMsec, TimeStampISO } from "./global.js";
 import type { IStreamMeta } from "./socket.js";
-import type { IMessage, ServerInviteStatus } from "./api.base.js";
+import type { IMessage } from "./api.base.js";
 
 /**
  * Federation: how Refract instances talk to each other.
@@ -237,8 +237,6 @@ export interface IFederatedMessage {
   attachments: IFederatedMediaRef[];
   /** Authoritative reaction state, absent on older peers. Its version is independent of text edits. */
   reactions?: IFederatedReactionSnapshot;
-  /** A recipient-only invitation, whose authority is its server's home instance. */
-  invite?: IFederatedServerInvite | null;
   createdAt: TimeStampISO;
   updatedAt: TimeStampISO;
 }
@@ -257,16 +255,6 @@ export interface IFederatedReactionSnapshot {
     userGuids: GUID[];
   }[];
   users: IFederatedUser[];
-}
-
-export interface IFederatedServerInvite {
-  guid: GUID;
-  /** `banner` is absent from older owners; a copy then keeps whatever it has. */
-  server: { guid: GUID; name: string; icon: IFederatedMediaRef | null; banner?: IFederatedMediaRef | null };
-  inviterGuid: GUID;
-  inviteeGuid: GUID;
-  status: ServerInviteStatus;
-  updatedAt: TimeStampISO;
 }
 
 /** Who is in a call, for showing it on the instances of everyone who can see the channel. */
@@ -357,7 +345,6 @@ export interface IFederationActivityPayloads {
   "server.soundboard.updated": IFederatedSoundboard;
   /** these users left or were removed; null `userGuids` means the server is gone */
   "server.removed": { serverGuid: GUID; userGuids: GUID[] | null };
-  "server.invite.updated": { invite: IFederatedServerInvite };
   "channel.snapshot": { snapshot: IFederatedPrivateChannelSnapshot };
   /** these users left the conversation; null `userGuids` means it is gone */
   "channel.removed": { channelGuid: GUID; userGuids: GUID[] | null };
@@ -442,7 +429,6 @@ export const FEDERATION_ACTIVITY_TYPES = [
   "server.snapshot",
   "server.soundboard.updated",
   "server.removed",
-  "server.invite.updated",
   "channel.snapshot",
   "channel.removed",
   "channel.members.declined",
@@ -671,7 +657,6 @@ export interface IFederationSendMessageRequest {
   urgent?: boolean;
   /** uploaded to the sender's instance, which serves them by their GUIDs */
   attachments?: IFederatedMediaRef[];
-  inviteGuid?: GUID;
 }
 
 export interface IFederationMessageResponse {

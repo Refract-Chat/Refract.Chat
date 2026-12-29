@@ -354,7 +354,6 @@ describe("federation: what other instances may send", () => {
     const elsewhereFile = { guid: guid("media", OTHER), type: "MESSAGE_ATTACHMENT", extension: "png", size: 10 };
     const unusable = [
       message({ authorGuid: undefined }),
-      message({ authorGuid: null, invite: { guid: guid("invite") } }),
       message({ authorGuid: null, attachments: [elsewhereFile] }),
       message({ channelGuid: guid("channel", OTHER) }),
     ];
@@ -440,7 +439,6 @@ describe("federation: what other instances may send", () => {
       replyToGuid: undefined,
       urgent: undefined,
       attachments: undefined,
-      inviteGuid: undefined,
     });
   });
 

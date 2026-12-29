@@ -321,24 +321,13 @@ function messageItem(t, message, handlers = {}) {
     "./SwipeToReply": { SwipeToReply: "SwipeToReply" },
     "./Text": { Text: "Text" },
     "./UserPressable": { UserPressable: "UserPressable" },
-    "./ServerInviteCard": { ServerInviteCard: "ServerInviteCard" },
+    "./InviteLinkCard": { InviteLinkCard: "InviteLinkCard" },
   };
   ({ MessageItem } = evaluate("../src/components/MessageItem.tsx", modules));
   renderer.flush();
   t.after(() => renderer.unmount());
   return { renderer, displayName, findUser };
 }
-
-test("directed server invites render an actionable card rather than their notification fallback", (t) => {
-  const invite = { id: 701, serverId: 72, status: "pending", inviterId: 2, inviteeId: 10 };
-  const { renderer } = messageItem(t, { createdBy: 2, content: "Invited you to join Remote lounge", invite });
-  const nodes = visit(renderer.tree);
-  assert.equal(nodes.find((node) => node.type === "ServerInviteCard")?.props.invite, invite);
-  assert.equal(
-    nodes.some((node) => node.type === "Text" && node.props.children.includes("Invited you to join Remote lounge")),
-    false,
-  );
-});
 
 test("native welcome messages resolve the new member mention and expose no person or message actions", (t) => {
   const app = messageItem(t, { systemType: "member_joined", content: "Welcome <@user:10> to Community!" });

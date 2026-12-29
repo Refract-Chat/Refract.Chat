@@ -74,23 +74,6 @@ describe("server welcome messages", () => {
     assert.equal((await welcomes()).length, 1);
   });
 
-  it("waits for a DM invite to be accepted before welcoming the new member", async () => {
-    await configure();
-    await befriend(owner.id, alice.id);
-    const sent = await api(`/server/${serverId}/invites`, owner, "POST", { userGuid: alice.guid });
-    assert.equal(sent.res.status, 200, JSON.stringify(sent.json));
-    assert.equal((await welcomes()).length, 0);
-    const accept = `/server/invites/${sent.json.message.invite.id}/accept`;
-    assert.equal((await api(accept, alice, "POST", {})).res.status, 200);
-    assert.equal((await welcomes()).length, 1);
-    const retried = await api(accept, alice, "POST", {});
-    assert.equal(retried.res.status, 200, JSON.stringify(retried.json));
-    assert.equal(retried.json.serverId, serverId);
-    assert.equal(retried.json.invite.status, "accepted");
-    assert.equal(await database.ServerMember.count({ where: { serverId, userId: alice.id } }), 1);
-    assert.equal((await welcomes()).length, 1);
-  });
-
   it("stays silent while disabled, and welcomes a genuine rejoin", async () => {
     await add(alice);
     assert.equal((await welcomes()).length, 0);

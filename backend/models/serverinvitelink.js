@@ -3,7 +3,7 @@ const { Model } = require("sequelize");
 
 /**
  * A code anyone signed in can join a server with, until it expires or has been
- * used `maxUses` times. Unlike a ServerInvite it is not addressed to anyone.
+ * used `maxUses` times. Inviting a friend sends them a link for one use.
  */
 module.exports = (sequelize, DataTypes) => {
   class ServerInviteLink extends Model {

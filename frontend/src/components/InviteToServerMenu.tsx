@@ -6,19 +6,20 @@ import { api, describeServerInviteError } from "@refract-chat/sdk";
 import { ContextMenuItem, ContextMenuSub, ContextMenuSubContent, ContextMenuSubTrigger } from "./ui/context-menu";
 import { ServerGlyph } from "./ServerGlyph";
 import { useServers } from "../hooks/useServers";
+import { serverSiteUrl } from "../lib/invites";
 import type { ServerRecord } from "../lib/stores/serverStore";
 
 type InvitableState =
   | { status: "idle" | "loading" | "error" }
-  | { status: "ready"; serverIds: Set<number>; bannedServerIds: Set<number>; pendingServerIds: Set<number> };
+  | { status: "ready"; serverIds: Set<number>; bannedServerIds: Set<number> };
 
 /**
  * "Invite to server": the servers you could invite this friend to, one click
- * each. The invite reaches them as a direct message they accept or decline.
+ * each. The invite reaches them as a link in a direct message.
  *
  * Asked of the server every time it opens rather than worked out from what the
- * client holds. Whether you may invite there, whether they are already in,
- * banned or invited already are all the server's to say, and a list derived
+ * client holds. Whether you may invite there, and whether they are already
+ * in or banned, are the server's to say, and a list derived
  * here would be stale the moment anyone joined anything.
  */
 export function InviteToServerMenu({ userGuid, displayName }: { userGuid: string; displayName: string }) {
@@ -34,7 +35,6 @@ export function InviteToServerMenu({ userGuid, displayName }: { userGuid: string
         status: "ready",
         serverIds: new Set(res.serverIds ?? []),
         bannedServerIds: new Set(res.bannedServerIds ?? []),
-        pendingServerIds: new Set(res.pendingServerIds ?? []),
       });
     } catch (error) {
       console.debug("failed to load servers to invite to:", error);
@@ -44,22 +44,17 @@ export function InviteToServerMenu({ userGuid, displayName }: { userGuid: string
 
   const invite = async (server: ServerRecord) => {
     try {
-      await api.server.sendInvite(server.id, userGuid);
+      await api.server.sendInvite(server.id, userGuid, serverSiteUrl(server.instance));
       toast.success(`Invited ${displayName} to ${server.name}`);
     } catch (error) {
-      toast.error(describeServerInviteError(error, displayName, server.name));
+      toast.error(describeServerInviteError(error, server.name));
     }
   };
 
   // in the order of the server list, which is the order the user knows them in
   const choices =
     invitable.status === "ready"
-      ? servers.filter(
-          (server) =>
-            invitable.serverIds.has(server.id) ||
-            invitable.bannedServerIds.has(server.id) ||
-            invitable.pendingServerIds.has(server.id),
-        )
+      ? servers.filter((server) => invitable.serverIds.has(server.id) || invitable.bannedServerIds.has(server.id))
       : [];
 
   return (
@@ -87,20 +82,16 @@ export function InviteToServerMenu({ userGuid, displayName }: { userGuid: string
 
         {invitable.status === "ready" &&
           choices.map((server) => {
-            const note = invitable.bannedServerIds.has(server.id)
-              ? "Banned"
-              : invitable.pendingServerIds.has(server.id)
-                ? "Invited"
-                : null;
+            const banned = invitable.bannedServerIds.has(server.id);
             return (
               <ContextMenuItem
                 key={server.id}
-                disabled={note !== null}
+                disabled={banned}
                 onClick={() => void invite(server)}
                 className="cursor-pointer">
                 <ServerGlyph name={server.name} icon={server.icon} className="size-5 text-[9px]" />
                 <span className="min-w-0 flex-1 truncate">{server.name}</span>
-                {note && <span className="text-xs text-muted-foreground">{note}</span>}
+                {banned && <span className="text-xs text-muted-foreground">Banned</span>}
               </ContextMenuItem>
             );
           })}

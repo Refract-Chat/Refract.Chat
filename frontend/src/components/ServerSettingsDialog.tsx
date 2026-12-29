@@ -20,7 +20,7 @@ import {
   ScrollText,
   Crown,
   Award,
-  AudioLines,
+  Music2,
   Bot,
 } from "lucide-react";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
@@ -139,7 +139,7 @@ const TABS = [
   { id: "invites", label: "Invites", icon: Link2 },
   { id: "bans", label: "Bans", icon: Gavel },
   { id: "badges", label: "Badges", icon: Award },
-  { id: "soundboard", label: "Soundboard", icon: AudioLines },
+  { id: "soundboard", label: "Soundboard", icon: Music2 },
   { id: "bots", label: "Bots", icon: Bot },
   { id: "audit", label: "Audit Log", icon: ScrollText },
 ] as const;

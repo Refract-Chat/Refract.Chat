@@ -32,10 +32,14 @@
   outline: 2px solid var(--primary);
   outline-offset: 3px;
 }
-.modern-call-bar button[aria-pressed="true"] {
+/* a muted microphone or deafened sound is a warning; a camera that is on is not */
+.modern-call-media button[aria-pressed="true"] {
+  color: var(--primary);
+}
+.modern-call-primary button[aria-pressed="true"] {
   color: #dd9c8b;
 }
-[data-theme="light"] .modern-call-bar button[aria-pressed="true"] {
+[data-theme="light"] .modern-call-primary button[aria-pressed="true"] {
   color: #b4432f;
 }
 .modern-call-bar .modern-call-summary {
@@ -112,7 +116,7 @@
   color: #a83a2b !important;
 }
 /* The call panel, from the bottom up: its title, which it is dragged by; mute,
-   deafen and leave; then the media drawer. Docked, it sits above the
+   deafen and leave; then the media row. Docked, it sits above the
    navigation dock in the sidebar's column; floating, FloatingCallBar places it. */
 .modern-call-bar[data-layout="fusion"] {
   left: 12px;
@@ -135,16 +139,13 @@
   user-select: none;
   opacity: 0.92;
 }
-.modern-call-drawer,
+.modern-call-media,
 .modern-call-primary {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 3px;
 }
-.modern-call-drawer[hidden] {
-  display: none;
-}
-:is(.modern-call-drawer, .modern-call-primary) button {
+:is(.modern-call-media, .modern-call-primary) button {
   position: relative;
   display: flex;
   align-items: center;
@@ -156,22 +157,26 @@
   border-radius: 7px;
   background: color-mix(in srgb, var(--foreground) 3%, transparent);
 }
-:is(.modern-call-drawer, .modern-call-primary) button svg {
+/* a tooltip lies over the row above its button, which has to keep its clicks */
+[data-radix-popper-content-wrapper]:has(> .modern-call-tooltip) {
+  pointer-events: none;
+}
+:is(.modern-call-media, .modern-call-primary) button svg {
   flex-shrink: 0;
 }
-:is(.modern-call-drawer, .modern-call-primary) button:disabled {
+:is(.modern-call-media, .modern-call-primary) button:disabled {
   opacity: 0.45;
   cursor: not-allowed;
 }
-:is(.modern-call-drawer, .modern-call-primary) button:not(:disabled):hover {
+:is(.modern-call-media, .modern-call-primary) button:not(:disabled):hover {
   background: color-mix(in srgb, var(--primary) 15%, transparent);
 }
-/* full size: leave takes the room the drawer toggle has when compact */
-.modern-call-bar[data-call-size="full"] .modern-call-primary button.modern-call-disconnect {
+/* leave takes half the row */
+.modern-call-primary button.modern-call-disconnect {
   grid-column: span 2;
 }
-/* ending a stream gets a row of its own, wherever the drawer wraps */
-.modern-call-drawer button.modern-call-end-stream {
+/* ending a stream gets a row of its own, wherever the media row wraps */
+.modern-call-media button.modern-call-end-stream {
   grid-column: 1 / -1;
 }
 .modern-call-bar[data-layout="fusion"] button.modern-call-disconnect,
@@ -182,16 +187,6 @@
 .modern-call-bar[data-layout="fusion"] button.modern-call-disconnect:hover,
 .modern-call-bar[data-layout="fusion"] button.modern-call-end-stream:hover {
   background: #b9716455 !important;
-}
-/* sharing goes on while the drawer is shut: a dot on its toggle says so */
-.modern-call-live-dot {
-  position: absolute;
-  top: 5px;
-  right: 6px;
-  width: 6px;
-  height: 6px;
-  border-radius: 999px;
-  background: #df9a8e;
 }
 .modern-call-title {
   display: flex;
@@ -223,18 +218,6 @@
 }
 .modern-call-bar[data-layout="fusion"] .modern-call-summary strong {
   line-height: 16px;
-}
-/* compact: two slim rows, the media behind the drawer toggle */
-.modern-call-bar[data-call-size="compact"] {
-  gap: 2px;
-  padding: 4px;
-}
-.modern-call-bar[data-call-size="compact"] :is(.modern-call-drawer, .modern-call-primary) button {
-  min-height: 28px;
-  padding: 4px;
-}
-.modern-call-bar[data-call-size="compact"] .modern-call-title {
-  padding-top: 3px;
 }
 /* where the panel docks, shown while it is dragged; brighter once letting go would dock it */
 .modern-call-slot {
@@ -268,7 +251,7 @@
     left: 10px;
     width: calc(100vw - 20px);
   }
-  .modern-call-bar[data-layout="fusion"] :is(.modern-call-drawer, .modern-call-primary) button {
+  .modern-call-bar[data-layout="fusion"] :is(.modern-call-media, .modern-call-primary) button {
     min-height: 40px;
   }
 }

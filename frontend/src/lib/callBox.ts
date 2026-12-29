@@ -1,20 +1,16 @@
 /**
- * Where the call panel sits, and how big it is: plain helpers for
- * FloatingCallBar, kept free of React so they can be tested on their own.
+ * Where the call panel sits: plain helpers for FloatingCallBar, kept free of
+ * React so they can be tested on their own.
  *
  * The panel is docked in its slot at the bottom left, above the navigation
  * dock, until its title is dragged somewhere else; dropped back near the slot
- * it docks again. Its size follows the window unless the person picks one.
+ * it docks again.
  */
-
-/** automatic follows the window: compact in a small or windowed one */
-export type CallBoxSize = "auto" | "compact" | "full";
 
 export interface CallBoxPlacement {
   docked: boolean;
   /** its top left corner while it floats */
   position: { left: number; top: number } | null;
-  size: CallBoxSize;
   /** neither dragged nor moved by the keyboard until unlocked */
   locked: boolean;
 }
@@ -22,15 +18,11 @@ export interface CallBoxPlacement {
 type Box = { left: number; top: number; width: number; height: number };
 
 export const CALL_BOX_STORAGE_KEY = "refract:call-box";
-export const DEFAULT_CALL_BOX: CallBoxPlacement = { docked: true, position: null, size: "auto", locked: false };
-/** windowed and smaller screens get the compact panel, its media controls in a drawer */
-export const COMPACT_CALL_BOX_QUERY = "(max-height: 860px), (max-width: 900px)";
+export const DEFAULT_CALL_BOX: CallBoxPlacement = { docked: true, position: null, locked: false };
 /** how far from the window's edges a floating panel stays */
 export const CALL_BOX_MARGIN = 8;
 /** how near its slot the panel has to be dropped to dock there again */
 export const CALL_BOX_DOCK_DISTANCE = 64;
-
-const SIZES: CallBoxSize[] = ["auto", "compact", "full"];
 
 /** A placement saved earlier; anything unreadable is the default, docked one. */
 export function parseCallBoxPlacement(stored: string | null): CallBoxPlacement {
@@ -44,7 +36,6 @@ export function parseCallBoxPlacement(stored: string | null): CallBoxPlacement {
     return {
       docked: value.docked !== false || !position,
       position,
-      size: SIZES.includes(value.size as CallBoxSize) ? (value.size as CallBoxSize) : "auto",
       locked: value.locked === true,
     };
   } catch {

@@ -202,9 +202,11 @@ describe("dropping a call's window on a conversation", () => {
 });
 
 describe("call panel placement", () => {
-  it("reads back a saved placement, and anything unreadable as docked at its size to fit", () => {
-    const floating = { docked: false, position: { left: 300, top: 120 }, size: "compact", locked: true };
+  it("reads back a saved placement, and anything unreadable as docked", () => {
+    const floating = { docked: false, position: { left: 300, top: 120 }, locked: true };
     assert.deepEqual(parseCallBoxPlacement(JSON.stringify(floating)), floating);
+    // a size kept from when the panel had one is dropped
+    assert.deepEqual(parseCallBoxPlacement(JSON.stringify({ ...floating, size: "compact" })), floating);
     for (const stored of [null, "", "not json", "[]", "7", JSON.stringify({ size: "huge", docked: "yes" })]) {
       assert.deepEqual(parseCallBoxPlacement(stored), DEFAULT_CALL_BOX, String(stored));
     }

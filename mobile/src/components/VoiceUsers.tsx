@@ -22,6 +22,8 @@ export interface VoiceUser {
   name: string;
   user: IUserFull | null;
   isLocal: boolean;
+  /** inactive for the server's voice AFK timer */
+  afk: boolean;
   // only known for the call this device is in
   speaking: boolean;
   muted: boolean;
@@ -65,6 +67,7 @@ export function useVoiceUsers(channelId: number, serverId: number | null): Voice
               : participant.name,
           user,
           isLocal: participant.isLocal,
+          afk: !!voiceUser?.isAfk,
           speaking: participant.isSpeaking && !muted,
           muted,
           deafened,
@@ -81,6 +84,7 @@ export function useVoiceUsers(channelId: number, serverId: number | null): Voice
       name: displayName(entry.id, serverId, { username: entry.username }),
       user: findUser(entry.id, serverId),
       isLocal: false,
+      afk: !!entry.isAfk,
       speaking: false,
       muted: entry.isMuted,
       deafened: entry.isDeaf,
@@ -103,7 +107,7 @@ export function VoiceUserRow({ entry }: { entry: VoiceUser }) {
           : null
       }
       disabled={entry.userId === null}
-      style={styles.row}>
+      style={[styles.row, entry.afk && styles.rowAfk]}>
       <View style={[styles.ring, entry.speaking && styles.ringSpeaking]}>
         <Avatar
           name={entry.name}
@@ -113,6 +117,8 @@ export function VoiceUserRow({ entry }: { entry: VoiceUser }) {
           size={24}
         />
       </View>
+      {/* before the name, as on the web: it is why the person is faded */}
+      {entry.afk ? <Icon name="keyboard-off" size={13} color={colors.muted} /> : null}
       <Text style={[styles.name, entry.speaking && styles.nameSpeaking]} numberOfLines={1}>
         {entry.name}
       </Text>
@@ -191,6 +197,9 @@ const useStyles = makeStyles((colors) => ({
     minHeight: 34,
     paddingHorizontal: 6,
     borderRadius: radius.sm,
+  },
+  rowAfk: {
+    opacity: 0.45,
   },
   ring: {
     borderRadius: 14,

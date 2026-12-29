@@ -770,6 +770,16 @@ test("mobile shows remote deafen presence alongside LiveKit mute state in the jo
   visit(VoiceUserRow({ entry: unmuted }));
   assert.deepEqual(icons, ["volume-2"]);
 
+  presence[1].isAfk = true;
+  for (const status of ["connected", "idle"]) {
+    call.status = status;
+    const away = useVoiceUsers(7, 10)[1];
+    assert.equal(away.afk, true, "AFK shows in the joined call and from outside it");
+    icons.length = 0;
+    visit(VoiceUserRow({ entry: { ...away, speaking: false } }));
+    assert.deepEqual(icons, ["keyboard-off"]);
+  }
+
   // the web's order (VoiceStatusIcons): muted, deafened, speaking, camera, screen;
   // camera and screen take the row's colour, which is the accent only while speaking
   for (const [entry, expected] of [

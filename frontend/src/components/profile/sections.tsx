@@ -12,6 +12,7 @@ import { cn } from "../ui/utils";
 import { UserAvatar } from "../UserAvatar";
 import { TurboBadge } from "../TurboBadge";
 import { FederationPill } from "../FederationPill";
+import { StatusEmoji } from "../PortableEmoji";
 import { MobilePlatformIcon, mobilePlatformLabel } from "../MobilePlatformIcon";
 import { onlineMobilePlatform, presenceLabel } from "../../lib/presence";
 import { useProfileView, type ProfileTabId } from "./model";
@@ -98,7 +99,11 @@ function ProfileStatusBubble() {
 
   return (
     <div className="profile-status-bubble">
-      {status.statusEmoji && <span className="profile-status-emoji">{status.statusEmoji}</span>}
+      {status.statusEmoji && (
+        <span className="profile-status-emoji">
+          <StatusEmoji emoji={status.statusEmoji} />
+        </span>
+      )}
       {status.statusMessage && <span className="profile-status-text">{status.statusMessage}</span>}
     </div>
   );

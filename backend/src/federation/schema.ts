@@ -38,7 +38,6 @@ import {
   MAX_GROUP_CONVERSATION_MEMBERS,
   MAX_NAME_LENGTH,
   MAX_SERVER_NAME_LENGTH,
-  MAX_STATUS_EMOJI_LENGTH,
   MAX_STATUS_MESSAGE_LENGTH,
   MAX_BIO_LENGTH,
   MAX_PRONOUNS_LENGTH,
@@ -57,6 +56,7 @@ import {
   guidInstance,
   isInstanceDomain,
   isServerAfkTimeout,
+  isStatusEmoji,
   parseGuid,
 } from "@refract-chat/sdk";
 import { isPlausibleUnicodeEmoji } from "../lib/reactionEmoji";
@@ -507,6 +507,9 @@ export const conversationSnapshot: Check<IFederatedPrivateChannelSnapshot> = obj
   users: list(federatedUser, MAX_GROUP_CONVERSATION_MEMBERS),
 });
 
+const statusEmoji: Check<string> = (value, _context, path) =>
+  isStatusEmoji(value) ? value : fail(path, "must be a single emoji");
+
 const reactionEmoji = object(
   {
     guid: guid("emoji"),
@@ -808,7 +811,7 @@ const activityPayloads: { [K in FederationActivityType]: Check<IFederationActivi
       activeStatus: oneOf(USER_STATUSES),
       mobilePlatform: optional(nullable(oneOf(["ios", "android"] as const))),
       statusMessage: nullable(text(MAX_STATUS_MESSAGE_LENGTH)),
-      statusEmoji: nullable(text(MAX_STATUS_EMOJI_LENGTH)),
+      statusEmoji: nullable(statusEmoji),
       masks: list(object({ viewerGuid: local("user"), status: oneOf(USER_STATUSES) }), MAX_PEER_MASKS),
     },
     (payload, context, path) => isActor(payload.userGuid, context, at(path, "userGuid")),
@@ -970,7 +973,7 @@ export const responses = {
       activeStatus: oneOf(USER_STATUSES),
       mobilePlatform: optional(nullable(oneOf(["ios", "android"] as const))),
       statusMessage: nullable(text(MAX_STATUS_MESSAGE_LENGTH)),
-      statusEmoji: nullable(text(MAX_STATUS_EMOJI_LENGTH)),
+      statusEmoji: nullable(statusEmoji),
       masks: list(object({ viewerGuid: local("user"), status: oneOf(USER_STATUSES) }), MAX_PEER_MASKS),
     }),
   }),

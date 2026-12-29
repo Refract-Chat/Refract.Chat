@@ -37,8 +37,6 @@ interface EmojiPickerSheetProps {
   onClose: () => void;
   onPick: (emoji: PickedEmoji) => void;
   title?: string;
-  /** only emoji every device has, for places custom ones can't go (a status) */
-  standardOnly?: boolean;
 }
 
 /**
@@ -47,13 +45,12 @@ interface EmojiPickerSheetProps {
  * closing as it does there. Only the rows on screen are drawn, and the picker
  * is mounted only while open, so closing releases its images.
  */
-export function EmojiPickerSheet({ visible, onClose, onPick, title = "React", standardOnly }: EmojiPickerSheetProps) {
+export function EmojiPickerSheet({ visible, onClose, onPick, title = "React" }: EmojiPickerSheetProps) {
   const { height } = useWindowDimensions();
   return (
     <Sheet visible={visible} onClose={onClose} title={title} style={{ height: Math.min(height * 0.7, 560) }}>
       {visible ? (
         <EmojiPicker
-          standardOnly={standardOnly}
           onPick={(emoji) => {
             onPick(emoji);
             onClose();
@@ -64,7 +61,7 @@ export function EmojiPickerSheet({ visible, onClose, onPick, title = "React", st
   );
 }
 
-function EmojiPicker({ standardOnly, onPick }: Pick<EmojiPickerSheetProps, "standardOnly" | "onPick">) {
+function EmojiPicker({ onPick }: Pick<EmojiPickerSheetProps, "onPick">) {
   const styles = useStyles();
   const { colors } = useTheme();
   const { preferences, updatePreferences } = usePreferences();
@@ -78,12 +75,8 @@ function EmojiPicker({ standardOnly, onPick }: Pick<EmojiPickerSheetProps, "stan
   const cell = width / COLUMNS;
 
   const sections = useMemo(
-    () =>
-      orderEmojiSections(
-        standardOnly ? [] : enabledEmojiPacks(packs, preferences.disabledEmojiPacks),
-        preferences.emojiPackOrder,
-      ),
-    [standardOnly, packs, preferences.disabledEmojiPacks, preferences.emojiPackOrder],
+    () => orderEmojiSections(enabledEmojiPacks(packs, preferences.disabledEmojiPacks), preferences.emojiPackOrder),
+    [packs, preferences.disabledEmojiPacks, preferences.emojiPackOrder],
   );
   const results = useMemo(
     () => (searching ? searchEmoji(sections, standard, query) : null),

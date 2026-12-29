@@ -1,4 +1,4 @@
-import React from "react";
+import React, { type ReactNode } from "react";
 import { Pressable, StyleSheet, Switch, View } from "react-native";
 
 import { makeStyles, useTheme } from "../contexts/ThemeContext";
@@ -29,7 +29,7 @@ export function Hint({ children }: { children: React.ReactNode }) {
 
 interface RowProps {
   icon: IconName;
-  label: string;
+  label: ReactNode;
   value?: string;
   valueColor?: string;
   /** a row that opens something shows a chevron */

@@ -1,11 +1,14 @@
 import { useRef, useState } from "react";
 import { ChevronDown, LogOut, MessageSquareX, Settings, UserRound } from "lucide-react";
 import { toast } from "sonner";
-import { MAX_STATUS_EMOJI_LENGTH, MAX_STATUS_MESSAGE_LENGTH, type IUserStatus } from "@refract-chat/sdk";
+import { emojiToken, MAX_STATUS_MESSAGE_LENGTH, type IUserStatus } from "@refract-chat/sdk";
 import { useAuth } from "../../contexts/AuthContext";
 import { useAccountActions } from "../../hooks/useAccountActions";
 import { useUserLookup } from "../../hooks/useUsers";
 import { useCurrentUser, useOwnStatus } from "../../hooks/useCurrentUser";
+import { emojiStore } from "../../lib/stores/emojiStore";
+import type { EmojiSelection } from "../EmojiPickerPanel";
+import { StatusEmoji } from "../PortableEmoji";
 import { Button } from "../ui/button";
 import { UserAvatar } from "../UserAvatar";
 import { UserProfileDialog } from "../UserProfileDialog";
@@ -67,12 +70,11 @@ export function ShellProfileMenu() {
     }
   };
 
-  const selectStatusEmoji = (emoji: string) => {
-    if ((emoji.startsWith(":") && emoji.endsWith(":")) || emoji.length > MAX_STATUS_EMOJI_LENGTH) {
-      toast.error("Choose a standard emoji for your status.");
-      return;
-    }
-    setStatusEmoji(emoji);
+  const selectStatusEmoji = (_text: string, selection: EmojiSelection) => {
+    if ("emoji" in selection) return setStatusEmoji(selection.emoji);
+    const custom = emojiStore.byId(selection.customEmojiId);
+    if (!custom?.media) return;
+    setStatusEmoji(emojiToken({ name: custom.name, mediaGuid: custom.media.guid, extension: custom.media.extension }));
   };
 
   const statusDirty = statusMessage !== savedStatusMessage || statusEmoji !== savedStatusEmoji;
@@ -149,7 +151,10 @@ export function ShellProfileMenu() {
               </DropdownMenuRadioGroup>
               <DropdownMenuSeparator />
               <div className="flex items-center gap-2 p-1" onKeyDown={(event) => event.stopPropagation()}>
-                <EmojiPickerButton onEmojiClick={selectStatusEmoji} currentEmoji={statusEmoji} />
+                <EmojiPickerButton
+                  onEmojiClick={selectStatusEmoji}
+                  currentEmoji={statusEmoji && <StatusEmoji emoji={statusEmoji} />}
+                />
                 <Input
                   value={statusMessage}
                   onChange={(event) => setStatusMessage(event.target.value)}

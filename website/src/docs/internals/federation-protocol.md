@@ -78,7 +78,7 @@ Each instance publishes `GET /.well-known/refract.json`:
 
 ```json
 {
-  "version": "2.1.0",
+  "version": "2.3.0",
   "base_url": "dev.refract.chat",
   "federation_url": "https://dev.refract.chat/federation/v1",
   "livekit_url": "wss://livekit.dev.refract.chat",
@@ -375,6 +375,8 @@ Received GIFs display independently of the receiving instance's GIF search switc
 Custom emoji support PNG, JPEG, GIF and WebP; animation bytes are retained. Inline images use the receiving instance's existing media limits. Provider credentials are never sent to clients or peers. Code blocks and escaped tokens remain literal text.
 
 First-seen emoji metadata is resolved only from already trusted sources: at most 32 new references per message and four concurrent lookups per backend process, with a one-minute retry cooldown. Cached references need no new lookup. Unresolved images retain a readable label and do not prevent text delivery. Very long messages use labels where portable-token expansion would exceed the wire or database text-size limit.
+
+A custom emoji in a status is sent and resolved the same way, as one token in `statusEmoji`.
 
 A custom emoji from a message with no source identity shows as a label, never as a different local image with the same name. Receiving an image doesn't import its pack or turn on GIF search.
 

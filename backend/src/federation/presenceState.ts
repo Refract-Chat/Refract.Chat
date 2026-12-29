@@ -7,6 +7,7 @@ import UserService from "../services/user";
 import UserPeerSettingService from "../services/userPeerSetting";
 import SocketService from "../services/socket";
 import FederationShadows from "./shadows";
+import { fromFederatedEmojis } from "./emojis";
 import { withCopyLock } from "./locks";
 
 /** Apply presence and privacy masks together; older deliveries cannot restore stale availability or a phone badge. */
@@ -18,7 +19,7 @@ export async function applyFederatedPresence(
   const version = Date.parse(updatedAt);
   if (!Number.isFinite(version)) return false;
   return withCopyLock(`presence:${presence.userGuid}`, async () => {
-    const { userGuid, activeStatus, mobilePlatform, statusMessage, statusEmoji, masks } = presence;
+    const { userGuid, activeStatus, mobilePlatform, statusMessage, masks } = presence;
     const user = await database.User.findOne({ where: { guid: userGuid, instanceId: instance.id } });
     if (!user || version < (await storage.federation.presenceVersion(userGuid))) return false;
     const friendships = await database.Friendship.findAll({
@@ -37,6 +38,8 @@ export async function applyFederatedPresence(
       if (viewerId) statusFor.set(viewerId, mask.status);
     }
     UserPeerSettingService.forgetMasksFor(await storage.federation.setRemoteMasks(user.id, statusFor));
+    // stored for friends only, so a stranger's presence never has an image looked up
+    const statusEmoji = presence.statusEmoji && (await fromFederatedEmojis(presence.statusEmoji));
     await user.update({
       activeStatus,
       mobilePlatform: activeStatus === "online" ? (mobilePlatform ?? null) : null,

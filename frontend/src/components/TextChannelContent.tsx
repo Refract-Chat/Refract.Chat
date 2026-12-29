@@ -21,7 +21,6 @@ import { MessageReactions } from "./MessageReactions";
 import { MessageActions } from "./MessageActions";
 import { MessageMenu } from "./MessageMenu";
 import { MessageReferencePreview } from "./MessageReferencePreview";
-import { ServerInviteCard } from "./ServerInviteCard";
 import { PollCard } from "./polls/PollCard";
 import { CreatePollDialog } from "./polls/CreatePollDialog";
 import { ClickToReveal } from "./ClickToReveal";
@@ -113,6 +112,12 @@ function formatMessageDay(createdAtMs: number, today: number): string {
     day: "numeric",
     ...(new Date(createdAtMs).getFullYear() !== new Date(today).getFullYear() ? { year: "numeric" } : {}),
   }).format(createdAtMs);
+}
+
+/** The time, led by the day for anything not sent today. */
+function formatMessageStamp(createdAtMs: number, today: number): string {
+  const time = formatMessageTime(createdAtMs);
+  return !time || isSameCalendarDay(createdAtMs, today) ? time : `${formatMessageDay(createdAtMs, today)}, ${time}`;
 }
 
 function distanceFromBottom(container: HTMLElement): number {
@@ -1196,7 +1201,7 @@ export function TextChannelContent({
                   <time
                     dateTime={new Date(createdAtMs).toISOString()}
                     className="mt-0.5 shrink-0 text-[10px] tabular-nums text-foreground/40">
-                    {formatMessageTime(createdAtMs)}
+                    {formatMessageStamp(createdAtMs, today)}
                   </time>
                 )}
               </div>
@@ -1299,7 +1304,7 @@ export function TextChannelContent({
                           )}
                           <BotBadge isBot={message.author?.isBot} />
                           <span className="text-white/50 text-xs flex items-center gap-2">
-                            {formatMessageTime(createdAtMs)}
+                            {formatMessageStamp(createdAtMs, today)}
 
                             {/* for every message of the run, which say nothing of their own under it */}
                             <MessageRunSendStatus messages={row.run} />
@@ -1345,9 +1350,7 @@ export function TextChannelContent({
                           ) : (
                             <div
                               className={`text-foreground/90 text-sm [overflow-wrap:anywhere] whitespace-pre-wrap ${startsGroup ? "leading-relaxed" : "leading-normal"} ${message.isFailed ? "opacity-60 text-rose-400" : ""} ${message.isPending ? "opacity-70 italic" : ""}`}>
-                              {message.invite ? (
-                                <ServerInviteCard message={message} invite={message.invite} />
-                              ) : message.poll ? (
+                              {message.poll ? (
                                 <PollCard
                                   message={message}
                                   poll={message.poll}

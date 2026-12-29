@@ -1,14 +1,16 @@
-import { instanceWebUrl } from "./federationInstances.ts";
+import { instanceWebUrl, inviteLinkUrl, parseInviteLink, parseInviteUrl } from "@refract-chat/sdk";
+
 import { resolvePublicAppUrl } from "./storage.ts";
 
-/** the address someone opens to join with a link; the instance's web address, never the desktop app's file:// one */
-export const inviteLinkUrl = (code: string, base: string = resolvePublicAppUrl()) =>
-  `${base.replace(/\/+$/, "")}/invite/${encodeURIComponent(code)}`;
+/** Where a server's invites open: the instance that owns it; for this one its web address, never the desktop app's file:// one. */
+export const serverSiteUrl = (instance?: string | null) =>
+  instance ? instanceWebUrl(instance) : resolvePublicAppUrl();
 
-/**
- * The link to a server's invite. One for a server another instance owns opens
- * there, where its code is known: pasted into "Join a server" anywhere, that
- * address is what says which instance to ask.
- */
 export const serverInviteLinkUrl = (code: string, instance?: string | null) =>
-  inviteLinkUrl(code, instance ? instanceWebUrl(instance) : undefined);
+  inviteLinkUrl(code, serverSiteUrl(instance));
+
+/** the invite someone entered: a link, its path or its code */
+export const enteredInvite = (input: string) => parseInviteLink(input, resolvePublicAppUrl());
+
+/** the invite a link in a message is, if it is one */
+export const linkedInvite = (href: string) => parseInviteUrl(href, resolvePublicAppUrl());

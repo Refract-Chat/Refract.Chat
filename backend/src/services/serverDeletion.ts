@@ -5,7 +5,6 @@ import database from "../../models";
 import storage from "../redis/redis";
 import LivekitRoomService from "./livekitRoom";
 import MediaService from "./media";
-import ServerInviteService, { type ResolvedInvite } from "./serverInvite";
 import SocketService from "./socket";
 import MessageCleanupService from "./messageCleanup";
 import InviteLinkService from "./inviteLink";
@@ -49,8 +48,6 @@ export interface IDeletedServer {
   serverName: string;
   // everyone who was in it, to be told it is gone
   memberIds: number[];
-  // invite cards in direct messages that now read as cancelled
-  inviteCards: ResolvedInvite[];
 }
 
 /**
@@ -116,7 +113,6 @@ export default class ServerDeletionService {
         for (const profile of botProfiles) mediaIds.push(profile.icon, profile.banner, profile.background);
         await User.update({ icon: null, banner: null, background: null }, { where: { id: botUserIds }, transaction });
       }
-      const cancelled = await ServerInviteService.cancelForServer(serverId, transaction);
 
       if (doomedMessages) {
         // a forward outside the server still showing an attachment keeps it alive
@@ -170,7 +166,6 @@ export default class ServerDeletionService {
         botUserIds,
         media,
         endCalls,
-        inviteMessageIds: cancelled,
         name: currentServer.name,
       };
     });
@@ -199,24 +194,16 @@ export default class ServerDeletionService {
       serverId,
       serverName: deletion.name,
       memberIds: deletion.memberIds,
-      inviteCards: await ServerInviteService.cardsFor(deletion.inviteMessageIds),
     };
   }
 
-  /** tell everyone who was in it, and redraw the invite cards that pointed at it */
+  /** tell everyone who was in it */
   static async announce(deleted: IDeletedServer, deletedBy: { id: number; username: string } | null) {
     for (const userId of deleted.memberIds) {
       await SocketService.emitToUser(userId, SocketEventType.SERVER_DELETED, {
         serverId: deleted.serverId,
         serverName: deleted.serverName,
         deletedBy,
-      });
-    }
-    for (const { channelId, messageId, invite } of deleted.inviteCards) {
-      await SocketService.emitToChannel(channelId, SocketEventType.CHANNEL_MESSAGE_INVITE_UPDATED, {
-        channelId,
-        messageId,
-        invite,
       });
     }
   }

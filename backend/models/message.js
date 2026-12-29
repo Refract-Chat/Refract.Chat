@@ -115,19 +115,6 @@ module.exports = (sequelize, DataTypes) => {
         allowNull: true,
       },
 
-      // a server invite this message carries, kept after the invite is answered
-      inviteServerId: {
-        type: DataTypes.INTEGER,
-        allowNull: true,
-      },
-
-      // pending | accepted | declined | cancelled
-      inviteStatus: {
-        type: DataTypes.STRING(16),
-        allowNull: true,
-      },
-      inviteData: { type: DataTypes.TEXT("medium"), allowNull: true },
-
       createdAt: { type: DataTypes.DATE(3), allowNull: false },
       updatedAt: { type: DataTypes.DATE(3), allowNull: false },
     },

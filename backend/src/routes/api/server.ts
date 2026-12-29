@@ -19,10 +19,6 @@ serverRouter.get("/list", ensureRateLimit({ type: "read" }), ServerController.li
 // create a new server
 serverRouter.post("/", ensureRateLimit({ type: "write" }), ServerController.createServer);
 
-// answer an invite sent to you as a direct message
-serverRouter.post("/invites/:inviteId/accept", ensureRateLimit({ type: "write" }), ServerController.acceptInvite);
-serverRouter.post("/invites/:inviteId/decline", ensureRateLimit({ type: "write" }), ServerController.declineInvite);
-
 // servers the caller could invite a friend to (before /:serverId, which would not match it anyway)
 serverRouter.get("/invitable/:userGuid", ensureRateLimit({ type: "read" }), ServerController.listInvitableServers);
 
@@ -130,13 +126,4 @@ serverRouter.get(
   ensureRateLimit({ type: "read" }),
   requireServerMembership(),
   ServerController.searchMembers,
-);
-
-// invite a friend: they get a direct message they can accept or decline
-serverRouter.post(
-  "/:serverId/invites",
-  ensureRateLimit({ type: "write" }),
-  requireServerMembership("serverId", { allowRemote: true }),
-  serverPermissionsRequired(["create_invites"], "serverId", { allowRemote: true }),
-  ServerController.sendInvite,
 );

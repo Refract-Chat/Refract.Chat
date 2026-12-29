@@ -5,7 +5,6 @@ import {
   MESSAGE_EVENT_TYPES,
   parseMessageEvent,
   withEdit,
-  withInvite,
   withoutReactor,
   withPollTally,
   withReactor,
@@ -13,7 +12,7 @@ import {
   withVisibility,
   type MessageEventKind,
 } from "../src/messageEvents";
-import type { IMessage, IMessagePoll, IMessageReaction, IMessageServerInvite } from "../src/types/index";
+import type { IMessage, IMessagePoll, IMessageReaction } from "../src/types/index";
 
 const message = (fields: Partial<IMessage> = {}): IMessage => ({
   id: 1,
@@ -76,10 +75,9 @@ describe("message events", () => {
     assert.equal(parseMessageEvent("updated", { messageId: 4, content: "x", isEdited: false })?.isEdited, false);
   });
 
-  it("reads deletions, invites, pins and read positions", () => {
+  it("reads deletions, pins and read positions", () => {
     assert.deepEqual(parseMessageEvent("deleted", { messageId: 4 }), { messageId: 4, channelId: null });
     assert.deepEqual(parseMessageEvent("deleted", { messageId: 4, channelId: 10 }), { messageId: 4, channelId: 10 });
-    assert.equal(parseMessageEvent("inviteUpdated", { messageId: 4 }), null);
     assert.deepEqual(parseMessageEvent("pinned", { messageId: 4, channelId: 10, pinnedBy: 2 }), {
       channelId: 10,
       messageId: 4,
@@ -204,7 +202,7 @@ describe("applying message events", () => {
     );
   });
 
-  it("applies an edit and an invite's new state", () => {
+  it("applies an edit", () => {
     const edit = parseMessageEvent("updated", { messageId: 1, content: "new", mentionUserIds: [1] })!;
     assert.deepEqual(withEdit(message({ mentionEveryone: true }), edit), {
       ...message(),
@@ -215,8 +213,6 @@ describe("applying message events", () => {
       mentionEveryone: undefined,
       isEdited: true,
     });
-    const invite = { id: 1, serverId: 3, status: "accepted" } as IMessageServerInvite;
-    assert.equal(withInvite(message(), invite).inviteStatus, "accepted");
   });
 
   it("hides an author's messages from a moment on, and shows them again", () => {

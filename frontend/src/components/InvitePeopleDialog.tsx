@@ -4,6 +4,7 @@ import { Check, Loader2, Search } from "lucide-react";
 import { displayUserAddress, api, describeServerInviteError, IUserFull } from "@refract-chat/sdk";
 
 import { useServerMemberList } from "../hooks/useServers";
+import { serverSiteUrl } from "../lib/invites";
 import type { ServerRecord } from "../lib/stores/serverStore";
 import { InviteLinkCreator } from "./invites/InviteLinkCreator";
 import { UserAvatar } from "./UserAvatar";
@@ -20,10 +21,7 @@ import { useFriends } from "../hooks/useFriends";
 
 type FriendState = { status: "sending" } | { status: "sent" } | { status: "failed"; reason: string };
 
-/**
- * Invite people to a server: friends get an invite in a direct message that
- * they accept or decline. Anyone else joins with an invite link.
- */
+/** Invite people to a server: friends are sent an invite link in a direct message, and anyone else is given one. */
 export function InvitePeopleDialog({
   server,
   onOpenChange,
@@ -60,10 +58,10 @@ export function InvitePeopleDialog({
   const invite = async (user: IUserFull) => {
     setStates((current) => ({ ...current, [user.id]: { status: "sending" } }));
     try {
-      await api.server.sendInvite(server.id, user.guid);
+      await api.server.sendInvite(server.id, user.guid, serverSiteUrl(server.instance));
       setStates((current) => ({ ...current, [user.id]: { status: "sent" } }));
     } catch (error) {
-      const reason = describeServerInviteError(error, user.username, server.name);
+      const reason = describeServerInviteError(error, server.name);
       setStates((current) => ({ ...current, [user.id]: { status: "failed", reason } }));
     }
   };
@@ -76,7 +74,7 @@ export function InvitePeopleDialog({
           {/* a long server name wraps short of the close button, and breaks if it is one unbroken word */}
           <GlassModalTitle className="pr-6 break-words text-foreground">Invite people to {server.name}</GlassModalTitle>
           <GlassModalDescription>
-            Friends get an invite in your messages that they can accept or decline.
+            Friends get an invite in your messages, for them alone and good for 7 days.
           </GlassModalDescription>
         </GlassModalHeader>
 

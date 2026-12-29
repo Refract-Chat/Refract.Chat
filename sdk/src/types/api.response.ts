@@ -21,7 +21,6 @@ import {
   ICustomEmoji,
   IEmojiPack,
   IModerationNotice,
-  IMessageServerInvite,
   IServerBan,
   IServerNotificationSetting,
   IChannelNotificationSetting,
@@ -228,23 +227,6 @@ export interface IInvitableServersResponse extends IApiResponse {
   serverIds: number[];
   /** servers the caller could invite to, but the user is banned from */
   bannedServerIds: number[];
-  /** servers the caller has already invited the user to, still unanswered */
-  pendingServerIds: number[];
-}
-
-export interface ISendServerInviteResponse extends IApiResponse {
-  /** the direct message carrying the invite */
-  message: IMessage;
-}
-
-/** `invite` is the card as it now reads; null if the message carrying it is gone */
-export interface IAcceptServerInviteResponse extends IApiResponse {
-  serverId: number;
-  invite: IMessageServerInvite | null;
-}
-
-export interface IDeclineServerInviteResponse extends IApiResponse {
-  invite: IMessageServerInvite | null;
 }
 
 export interface IServerChannelsResponse extends IApiResponse {

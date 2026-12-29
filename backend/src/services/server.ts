@@ -25,8 +25,6 @@ const {
   ServerMember,
   ServerMemberRole,
   ServerBan,
-  ServerInvite,
-  Message,
   Channel,
   ChannelMember,
   ChannelCategory,
@@ -183,28 +181,21 @@ export default class ServerService {
    * The servers `inviterId` could invite `userId` to: ones they are in and may
    * invite to, and `userId` is not already in.
    *
-   * The ones `userId` is banned from, or already has an unanswered invite to
-   * from `inviterId`, come back separately rather than being left out: a server
-   * missing from the list for no visible reason reads as a bug.
+   * The ones `userId` is banned from come back separately rather than being
+   * left out: a server missing from the list for no visible reason reads as a bug.
    */
   static async listInvitableFor(
     inviterId: number,
     userId: number,
     inviterIsInstanceAdmin: boolean,
-  ): Promise<{ serverIds: number[]; bannedServerIds: number[]; pendingServerIds: number[] }> {
-    const [inviterMemberships, userMemberships, bans, pendingInvites] = await Promise.all([
+  ): Promise<{ serverIds: number[]; bannedServerIds: number[] }> {
+    const [inviterMemberships, userMemberships, bans] = await Promise.all([
       ServerMember.findAll({ where: { userId: inviterId }, attributes: ["serverId"] }),
       ServerMember.findAll({ where: { userId }, attributes: ["serverId"] }),
       // a temporary ban that has run out no longer counts
       ServerBan.findAll({
         where: { userId, [Op.or]: [{ expiresAt: null }, { expiresAt: { [Op.gt]: new Date() } }] },
         attributes: ["serverId"],
-      }),
-      // an invite whose message is gone cannot be answered, so it does not count
-      ServerInvite.findAll({
-        where: { inviterId, inviteeId: userId, status: "pending" },
-        attributes: ["serverId"],
-        include: [{ model: Message, as: "message", attributes: ["id"], required: true }],
       }),
     ]);
 
@@ -213,7 +204,7 @@ export default class ServerService {
       .map((membership) => membership.serverId)
       .filter((serverId) => !alreadyIn.has(serverId));
 
-    // the rule the invite route applies: instance admins, or `create_invites`,
+    // the rule the invite-links route applies: instance admins, or `create_invites`,
     // which `server_admin` implies
     const allowed = await Promise.all(
       candidates.map(
@@ -225,11 +216,9 @@ export default class ServerService {
     const invitable = candidates.filter((_serverId, index) => allowed[index]);
 
     const banned = new Set<number>(bans.map((ban) => ban.serverId));
-    const pending = new Set<number>(pendingInvites.map((invite) => invite.serverId));
     return {
-      serverIds: invitable.filter((serverId) => !banned.has(serverId) && !pending.has(serverId)),
+      serverIds: invitable.filter((serverId) => !banned.has(serverId)),
       bannedServerIds: invitable.filter((serverId) => banned.has(serverId)),
-      pendingServerIds: invitable.filter((serverId) => pending.has(serverId) && !banned.has(serverId)),
     };
   }
 

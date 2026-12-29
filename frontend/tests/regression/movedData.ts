@@ -49,7 +49,6 @@ export function useMovedData() {
     channelAccessDenied: entry.accessDenied,
     ...actions,
     retryChannelDataLoad: actions.retryLoad,
-    applyMessageInvite: messageActions.applyInvite,
     applyMessagePoll: messageActions.applyPoll,
     ...useUnreadOverview(),
     channelReadStateByChannel: useReadStates(),

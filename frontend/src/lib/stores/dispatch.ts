@@ -64,7 +64,6 @@ export const SOCKET_EVENT_OWNERS: Record<SocketEventValue, SocketEventOwner> = {
   [SocketEventType.CHANNEL_TYPING]: "stores",
   [SocketEventType.CHANNEL_MESSAGE_ADDED]: "stores",
   [SocketEventType.CHANNEL_MESSAGE_UPDATED]: "stores",
-  [SocketEventType.CHANNEL_MESSAGE_INVITE_UPDATED]: "stores",
   [SocketEventType.CHANNEL_MESSAGE_DELETED]: "stores",
   [SocketEventType.CHANNEL_MESSAGES_VISIBILITY_CHANGED]: "stores",
   [SocketEventType.CHANNEL_MESSAGE_PINNED]: "stores",

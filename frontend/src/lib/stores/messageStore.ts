@@ -8,7 +8,6 @@ import {
   toApiErrorResponse,
   isAffectedByVisibility,
   withEdit,
-  withInvite,
   withoutReactor,
   withPollTally,
   withQueuedMessage,
@@ -19,7 +18,6 @@ import {
   type IChannelPin,
   type IMessage,
   type IMessagePoll,
-  type IMessageServerInvite,
   type IQueuedMessage,
   type IQueuedMessageUpdate,
   type QueuedRow,
@@ -493,11 +491,6 @@ function events({ userId }: StoreSession) {
       const edit = parseMessageEvent("updated", payload);
       if (edit) changeMessage(edit.messageId, (message) => withEdit(message, edit));
     },
-    // a server invite in a conversation was accepted, declined or voided
-    [SocketEventType.CHANNEL_MESSAGE_INVITE_UPDATED]: (payload: unknown) => {
-      const event = parseMessageEvent("inviteUpdated", payload);
-      if (event) applyInvite(event.messageId, event.invite);
-    },
     // someone voted in a poll, or it was ended early. Counts only: which
     // answers are the viewer's own comes only on the copy sent to their devices
     [SocketEventType.CHANNEL_MESSAGE_POLL_UPDATED]: (payload: unknown) => {
@@ -577,11 +570,6 @@ function events({ userId }: StoreSession) {
   };
 }
 
-/** redraw a server invite card wherever its message is held */
-function applyInvite(messageId: number, invite: IMessageServerInvite) {
-  changeMessage(messageId, (message) => withInvite(message, invite));
-}
-
 /** redraw a poll card wherever its message is held */
 function applyPoll(messageId: number, poll: IMessagePoll) {
   changeMessage(messageId, (message) => (message.poll ? { ...message, poll } : message));
@@ -622,7 +610,6 @@ export const messageStore = {
   /** stop showing a channel's messages: access ended, or this user left the conversation */
   drop,
   refreshPins,
-  applyInvite,
   applyPoll,
 
   // for lib/messageActions, which changes messages on people's behalf

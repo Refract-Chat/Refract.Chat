@@ -26,10 +26,6 @@ type CreateMessageInput = {
   forwardedFromMessageId?: number | null;
   forwardedFromChannelId?: number | null;
   isUrgent?: boolean;
-  // a server invite the message carries
-  inviteServerId?: number | null;
-  inviteStatus?: string | null;
-  inviteData?: string | null;
   // a poll the message carries; `content` is then its fallback text
   poll?: IPollInput;
 };
@@ -335,9 +331,6 @@ export default class MessageService {
           replyToMessageId: payload.replyToMessageId ?? null,
           forwardedFromMessageId: payload.forwardedFromMessageId ?? null,
           forwardedFromChannelId: payload.forwardedFromChannelId ?? null,
-          inviteServerId: payload.inviteServerId ?? null,
-          inviteStatus: payload.inviteStatus ?? null,
-          inviteData: payload.inviteData ?? null,
         },
         { transaction },
       );
@@ -411,8 +404,6 @@ export default class MessageService {
   }
 
   static async delete(messageId: number) {
-    const ServerInviteService = require("./serverInvite").default as typeof import("./serverInvite").default;
-    await ServerInviteService.forgetMessage(messageId);
     const deleted = await runTransaction(async (transaction) => {
       const message = await Message.findByPk(messageId, { transaction, lock: transaction.LOCK.UPDATE });
       if (!message) return false;

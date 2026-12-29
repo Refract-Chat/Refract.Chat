@@ -261,7 +261,7 @@ test("native message rows include custom images inline and enlarge standalone em
     "./SwipeToReply": { SwipeToReply: "SwipeToReply" },
     "./Text": { Text: "Text" },
     "./UserPressable": {},
-    "./ServerInviteCard": { ServerInviteCard: "ServerInviteCard" },
+    "./InviteLinkCard": { InviteLinkCard: "InviteLinkCard" },
   });
   const allImages = (node) => {
     if (!node || typeof node !== "object") return [];

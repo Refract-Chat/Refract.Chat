@@ -5,7 +5,6 @@ import redisStorage from "../../redis/redis";
 import SocketService from "../../services/socket";
 import FederationServers from "../servers";
 import FederationSoundboard from "../soundboard";
-import ServerInviteService from "../../services/serverInvite";
 
 const { Server } = database;
 
@@ -13,9 +12,6 @@ const { Server } = database;
 export default {
   "server.soundboard.updated": async (activity: IFederationActivity<"server.soundboard.updated">, instance: any) => {
     await FederationSoundboard.apply(instance, activity.payload);
-  },
-  "server.invite.updated": async (activity: IFederationActivity<"server.invite.updated">, instance: any) => {
-    await ServerInviteService.applyUpdate(instance, activity.payload.invite);
   },
   /** an event in its calendar changed: our members' apps ask its owner for the calendar again */
   "server.calendar.updated": async (activity: IFederationActivity<"server.calendar.updated">, instance: any) => {

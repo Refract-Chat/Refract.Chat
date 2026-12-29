@@ -25,6 +25,7 @@ import { Input } from "../ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
 import { cn } from "../ui/utils";
 import { POLL_DURATION_PRESETS, secondsUntil, toDateTimeLocalValue } from "../../lib/polls";
+import { dateInputLang } from "../../lib/systemDateFormat";
 
 const CUSTOM_DURATION = "custom";
 const fieldLabel = "text-xs font-bold text-foreground/70 uppercase tracking-wide";
@@ -244,6 +245,7 @@ export function CreatePollDialog({
               {duration === CUSTOM_DURATION && (
                 <Input
                   type="datetime-local"
+                  lang={dateInputLang}
                   aria-label="Closing time"
                   value={customEnd}
                   min={toDateTimeLocalValue(now + MIN_POLL_DURATION_SECONDS * 1000)}

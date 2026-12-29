@@ -109,11 +109,16 @@ test("day separators distinguish local dates and refresh after midnight", async 
   });
   const separators = page.getByRole("separator");
   await expect(separators).toHaveText([labels[0], labels[1], "Yesterday", "Today"]);
+  // each run of messages says its own day, so there is no scrolling up to the separator for it
+  await expect(page.locator('[data-message-id="8001"]')).toContainText(`${labels[1]}, 12:00`);
+  await expect(page.locator('[data-message-id="8002"]')).toContainText("Yesterday, 12:00");
+  await expect(page.locator('[data-message-id="8003"]')).not.toContainText("Today");
   // Crossing midnight must start a fresh author group, while today's two messages stay grouped.
   await expect(page.locator('[data-message-id="8003"]')).toContainText("peer");
   await expect(page.locator('[data-message-id="8004"]')).not.toContainText("peer");
   await page.clock.fastForward(31_000);
   await expect(separators).toHaveText([labels[0], labels[1], labels[2], "Yesterday"]);
+  await expect(page.locator('[data-message-id="8003"]')).toContainText("Yesterday, 12:00");
 });
 
 test("read tracking finds the last eligible row without measuring the whole history", () => {

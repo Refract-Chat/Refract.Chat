@@ -70,8 +70,8 @@ function serialize(link: any): IServerInviteLink {
 }
 
 /**
- * Links that let anyone signed in join a server - unlike an invite sent to a
- * friend, not addressed to anyone. The code is the whole secret, so it is long
+ * Links that let anyone signed in join a server; an invite to a friend is one
+ * for a single use, sent to them. The code is the whole secret, so it is long
  * and random, and a link stops working once it expires or is used up.
  */
 export default class InviteLinkService {

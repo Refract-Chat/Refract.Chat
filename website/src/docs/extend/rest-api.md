@@ -224,10 +224,7 @@ Your own settings about other people ([People](../internals/features/people.md))
 | `DELETE` | `/api/v1/server/:serverId/leave`              | JWT  | Leave server (not the owner)                                                                                        |
 | `DELETE` | `/api/v1/server/:serverId/members/:userGuid`  | JWT  | `manage_members`                                                                                                    |
 | `GET`    | `/api/v1/server/:serverId/members/search`     | JWT  | Search members                                                                                                      |
-| `GET`    | `/api/v1/server/invitable/:userGuid`          | JWT  | Friends only: your servers you may invite them to, marking those they're banned from or already invited to          |
-| `POST`   | `/api/v1/server/:serverId/invites`            | JWT  | `create_invites`; body `userGuid`: send a friend an invite card                                                     |
-| `POST`   | `/api/v1/server/invites/:inviteId/accept`     | JWT  | Accept an invite card, joining the server                                                                           |
-| `POST`   | `/api/v1/server/invites/:inviteId/decline`    | JWT  | Decline it                                                                                                          |
+| `GET`    | `/api/v1/server/invitable/:userGuid`          | JWT  | Friends only: your servers you may invite them to, marking those they're banned from                                |
 | `POST`   | `/api/v1/server/:serverId/transfer`           | JWT  | Owner only; body `userGuid`. The previous owner gets Admin                                                          |
 | `PATCH`  | `/api/v1/server/:serverId/members/:userGuid`  | JWT  | Body `nickname` (null clears, 32 max). Your own: anyone. Someone else's: `manage_nicknames` and a role above theirs |
 | `POST`   | `/api/v1/server/:serverId/invite-links`       | JWT  | `create_invites`; body `expiresInSeconds`, `maxUses` (null = never / no limit)                                      |

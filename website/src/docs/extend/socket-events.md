@@ -82,7 +82,6 @@ A mobile client also sends `auth.mobilePlatform` (`ios` or `android`), which dec
 | `channel:private:visibility:changed`  | `{ channelId, … }`: you hid, showed or deleted a direct message; to your own devices                                                                       |
 | `channel:message:reaction:added`      | `{ channelId, messageId, userId, emojiKey, user, emoji, customEmojiId }`                                                                                   |
 | `channel:message:reaction:removed`    | `{ channelId, messageId, userId, emojiKey }`                                                                                                               |
-| `channel:message:invite:updated`      | A server invite card was accepted, declined or voided                                                                                                      |
 | `channel:messages:visibility:changed` | `{ channelId, authorId, since, hiddenReason }`: someone's messages were hidden by a ban, or shown again                                                    |
 | `channel:buzz`                        | `{ channelId, channelGuid, sender }`: `/buzz`, to the other members                                                                                        |
 | `channel:call:ringing`                | `{ channelId, channelGuid, caller }`: someone started a call in a private conversation                                                                     |

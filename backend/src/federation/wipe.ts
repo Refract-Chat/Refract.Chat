@@ -3,7 +3,7 @@ import { Op } from "sequelize";
 import { ChannelType, SocketEventType } from "@refract-chat/sdk";
 
 import database from "../../models";
-const { Instance, User, Server, Channel, ChannelMember, Message, Media, ServerInvite, Friendship } = database;
+const { Instance, User, Server, Channel, ChannelMember, Message, Media, Friendship } = database;
 
 import { appLogger } from "../middleware/logging";
 import { runTransaction } from "../lib/transaction";
@@ -120,7 +120,6 @@ export default class FederationWipe {
       result.messages++;
     }
 
-    await ServerInvite.destroy({ where: { instanceId } });
     if (mediaIds.size) {
       await MediaService.markMedia([...mediaIds], "removed");
       result.media = await MediaService.purgeRemoved([...mediaIds]);

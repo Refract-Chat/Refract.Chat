@@ -8,7 +8,7 @@ import {
   parseComposerInput,
   rankSlashCommands,
 } from "../../src/lib/slashCommands.ts";
-import { inviteLinkUrl } from "../../src/lib/invites.ts";
+import { serverInviteLinkUrl } from "../../src/lib/invites.ts";
 import { resolvePublicAppUrl } from "../../src/lib/storage.ts";
 import { keepsPickerOpen } from "../../src/lib/pickerSelection.ts";
 import { describeTimeLeft, pieSlices, pollResults, secondsUntil, toDateTimeLocalValue } from "../../src/lib/polls.ts";
@@ -297,7 +297,7 @@ describe("shareable invite links", () => {
   it("use the page's own address in a browser", () => {
     page("https://chat.example.test/channels/4");
     assert.equal(resolvePublicAppUrl(), "https://chat.example.test");
-    assert.equal(inviteLinkUrl("Ab3dE5gH7j"), "https://chat.example.test/invite/Ab3dE5gH7j");
+    assert.equal(serverInviteLinkUrl("Ab3dE5gH7j"), "https://chat.example.test/invite/Ab3dE5gH7j");
   });
 
   it("use the server the desktop app talks to, never its file:// address", () => {
@@ -306,18 +306,13 @@ describe("shareable invite links", () => {
       serverUrl: "https://chat.example.test/",
     });
     assert.equal(resolvePublicAppUrl(), "https://chat.example.test");
-    assert.equal(inviteLinkUrl("5WerpVUCEm"), "https://chat.example.test/invite/5WerpVUCEm");
-    assert.doesNotMatch(inviteLinkUrl("5WerpVUCEm"), /^file:/);
+    assert.equal(serverInviteLinkUrl("5WerpVUCEm"), "https://chat.example.test/invite/5WerpVUCEm");
+    assert.doesNotMatch(serverInviteLinkUrl("5WerpVUCEm"), /^file:/);
   });
 
   it("fall back to the desktop app's default server when none is set", () => {
     page("file:///C:/app/index.html", { electron: true });
-    assert.equal(inviteLinkUrl("abc123"), "https://app.refract.chat/invite/abc123");
-  });
-
-  it("never double the slash or leave a code unescaped", () => {
-    assert.equal(inviteLinkUrl("abc", "https://chat.example.test///"), "https://chat.example.test/invite/abc");
-    assert.equal(inviteLinkUrl("a/b?c", "https://x.test"), "https://x.test/invite/a%2Fb%3Fc");
+    assert.equal(serverInviteLinkUrl("abc123"), "https://app.refract.chat/invite/abc123");
   });
 });
 

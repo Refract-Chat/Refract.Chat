@@ -13,6 +13,7 @@ import { useServerChannels } from "../../hooks/useChannels";
 import { useCalendarAttendeeOptions } from "../../hooks/useCalendarAttendeeOptions";
 import { localDateValue, localTimeValue } from "../../lib/calendar";
 import { calendarStore } from "../../lib/stores/calendarStore";
+import { dateInputLang } from "../../lib/systemDateFormat";
 import { LocationPickerDialog } from "../LocationPickerDialog";
 import { LocationPreview } from "../LocationPreview";
 import { Button } from "../ui/button";
@@ -192,6 +193,7 @@ export function CalendarEventForm({
                 <input
                   aria-label="Event date"
                   type="date"
+                  lang={dateInputLang}
                   required
                   value={startDate}
                   onChange={(e) => setStartDate(e.target.value)}
@@ -203,6 +205,7 @@ export function CalendarEventForm({
                   <input
                     aria-label="Start time"
                     type="time"
+                    lang={dateInputLang}
                     required
                     value={startTime}
                     onChange={(e) => setStartTime(e.target.value)}
@@ -213,7 +216,13 @@ export function CalendarEventForm({
             <div className="calendar-form-columns">
               <label>
                 End date (same day if blank)
-                <input aria-label="End date" type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} />
+                <input
+                  aria-label="End date"
+                  type="date"
+                  lang={dateInputLang}
+                  value={endDate}
+                  onChange={(e) => setEndDate(e.target.value)}
+                />
               </label>
               {!allDay && (
                 <label>
@@ -221,6 +230,7 @@ export function CalendarEventForm({
                   <input
                     aria-label="End time"
                     type="time"
+                    lang={dateInputLang}
                     required
                     value={endTime}
                     onChange={(e) => setEndTime(e.target.value)}

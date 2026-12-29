@@ -5,16 +5,23 @@ import { runInThisContext } from "node:vm";
 import ts from "typescript";
 import * as sdk from "@refract-chat/sdk";
 import * as settings from "../src/lib/serverSettings.ts";
+import { createHookRenderer } from "./helpers/native-hooks.mjs";
 
-const evaluate = (filename) => {
-  const source = new URL(`../src/hooks/${filename}.ts`, import.meta.url);
+const evaluate = (path) => {
+  const source = new URL(`../src/${path}`, import.meta.url);
   const { outputText } = ts.transpileModule(readFileSync(source, "utf8"), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.React },
   });
   return runInThisContext(`(function(require, exports) { ${outputText}\n})`, { filename: source.pathname });
 };
-const serverHook = evaluate("useServerMenu");
-const channelHook = evaluate("useChannelMenu");
+const serverSheet = evaluate("components/ServerMenuSheet.tsx");
+const channelHook = evaluate("hooks/useChannelMenu.ts");
+const nodes = (tree) =>
+  Array.isArray(tree)
+    ? tree.flatMap(nodes)
+    : tree && typeof tree === "object"
+      ? [tree, ...nodes(tree.props?.children)]
+      : [];
 const role = (...grants) => ({
   serverPermissionMask: grants.reduce((mask, permission) => mask | sdk.serverPermissions[permission], 0n).toString(16),
 });
@@ -26,10 +33,26 @@ function app(grants = []) {
   const session = { user: { id: 10, instanceRole: "MEMBER" } };
   const data = {
     servers: [server],
+    unread: { servers: { 7: 3 }, mentions: { servers: {} } },
     markServerRead: async (id) => events.push(["readServer", id]),
     markChannelRead: async (id) => events.push(["readChannel", id]),
   };
+  // the server whose menu is open, and whether it offers the switcher
+  let open = null;
+  let canSwitch = false;
+  const serverExports = {};
+  const renderer = createHookRenderer(() =>
+    serverExports.ServerMenuSheet({
+      server: open,
+      onClose: () => {
+        events.push(["close"]);
+        open = null;
+      },
+      onSwitch: canSwitch ? () => events.push(["switch"]) : undefined,
+    }),
+  );
   const modules = {
+    react: renderer.react,
     "react-native": { Alert: { alert: (title, message, buttons) => alerts.push({ title, message, buttons }) } },
     "@react-navigation/native": {
       useNavigation: () => ({ navigate: (...args) => events.push(["navigate", ...args]) }),
@@ -37,22 +60,41 @@ function app(grants = []) {
     "@refract-chat/sdk": sdk,
     "../contexts/DataContext": { useData: () => data },
     "../contexts/SessionContext": { useSession: () => session },
+    "../contexts/ThemeContext": { useTheme: () => ({ colors: {} }) },
     "../lib/serverSettings": settings,
+    "./Icon": { Icon: "Icon" },
+    "./Sheet": { Sheet: "Sheet", SheetItem: "SheetItem", SheetScrollView: "Scroll" },
   };
   const require = (name) => {
     assert.ok(name in modules, `Unexpected dependency: ${name}`);
     return modules[name];
   };
-  const serverExports = {};
   const channelExports = {};
-  serverHook(require, serverExports);
+  serverSheet(require, serverExports);
   channelHook(require, channelExports);
   return {
     server,
     session,
+    data,
     events,
     alerts,
-    serverMenu: () => serverExports.useServerMenu(server, () => events.push(["closeSwitcher"])),
+    /** Opens the server's menu, and gives its rows. */
+    openServerMenu(options = {}) {
+      open = server;
+      canSwitch = !!options.canSwitch;
+      return nodes(renderer.flush()).filter((node) => node.type === "SheetItem");
+    },
+    get serverLabels() {
+      return this.openServerMenu().map((item) => item.props.label);
+    },
+    /** Presses a row; what it does waits for `dismiss`. */
+    press(items, label) {
+      const item = items.find((entry) => entry.props.label === label);
+      assert.ok(item, `Missing action: ${label}`);
+      item.props.onPress();
+      renderer.flush();
+    },
+    dismiss: () => renderer.tree.props.onDismiss(),
     channelMenu: (type) => channelExports.useChannelMenu({ id: 43, serverId: 7, name: "general", type }),
     get buttons() {
       return alerts.at(-1).buttons;
@@ -65,53 +107,56 @@ function app(grants = []) {
   };
 }
 
-test("server long press keeps mark-as-read and only opens permitted settings after closing the switcher", () => {
+test("the server menu marks as read and opens permitted settings once its sheet has gone", () => {
   const state = app();
-  state.serverMenu()();
-  assert.deepEqual(
-    state.buttons.map((button) => button.text),
-    ["Mark all as read", "Cancel"],
-  );
-  state.choose("Mark all as read");
-  assert.deepEqual(state.events, [["readServer", 7]]);
+  assert.deepEqual(state.serverLabels, ["Mark all as read"]);
+  state.press(state.openServerMenu(), "Mark all as read");
+  assert.deepEqual(state.events, [["close"]]);
+  state.dismiss();
+  state.dismiss();
+  assert.deepEqual(state.events, [["close"], ["readServer", 7]], "a second dismissal repeats nothing");
 
+  state.events.length = 0;
   state.server.members[0].roles = [role("manage_server")];
-  state.serverMenu()();
-  state.choose("Server settings");
-  assert.deepEqual(state.events.slice(1), [["closeSwitcher"], ["navigate", "ServerSettings", { serverId: 7 }]]);
-
-  state.server.members[0].roles = [];
-  state.serverMenu()();
-  assert.equal(
-    state.buttons.some((button) => button.text === "Server settings"),
-    false,
-  );
+  state.press(state.openServerMenu(), "Server settings");
+  assert.deepEqual(state.events, [["close"]]);
+  state.dismiss();
+  assert.deepEqual(state.events, [["close"], ["navigate", "ServerSettings", { serverId: 7 }]]);
 });
 
-test("server long press offers Invite people to those who may invite, there and on a copy held elsewhere", () => {
+test("the server menu can only mark as read a server with something unread", () => {
+  const state = app();
+  assert.equal(state.openServerMenu()[0].props.disabled, false);
+  state.data.unread = { servers: {}, mentions: { servers: { 7: 1 } } };
+  assert.equal(state.openServerMenu()[0].props.disabled, false);
+  state.data.unread = { servers: {}, mentions: { servers: {} } };
+  assert.equal(state.openServerMenu()[0].props.disabled, true);
+});
+
+test("the server menu offers the switcher only where it is given one", () => {
+  const state = app();
+  assert.equal(state.serverLabels.includes("Switch server"), false);
+  state.press(state.openServerMenu({ canSwitch: true }), "Switch server");
+  assert.deepEqual(state.events, [["close"]]);
+  state.dismiss();
+  assert.deepEqual(state.events, [["close"], ["switch"]]);
+});
+
+test("the server menu offers Invite people to those who may invite, there and on a copy held elsewhere", () => {
   const state = app(["create_invites"]);
-  state.serverMenu()();
-  assert.deepEqual(
-    state.buttons.map((button) => button.text),
-    ["Mark all as read", "Invite people", "Cancel"],
-  );
-  state.choose("Invite people");
-  assert.deepEqual(state.events, [["closeSwitcher"], ["navigate", "InvitePeople", { serverId: 7 }]]);
+  assert.deepEqual(state.serverLabels, ["Mark all as read", "Invite people"]);
+  state.press(state.openServerMenu(), "Invite people");
+  state.dismiss();
+  assert.deepEqual(state.events, [["close"], ["navigate", "InvitePeople", { serverId: 7 }]]);
 
   // the owner of a copy elsewhere decides, from the roles it gave this user
   state.server.instance = "remote.example";
-  state.serverMenu()();
-  assert.ok(state.buttons.some((button) => button.text === "Invite people"));
+  assert.ok(state.serverLabels.includes("Invite people"));
   state.server.members[0].roles = [];
   state.session.user.instanceRole = "ADMIN";
-  state.serverMenu()();
-  assert.equal(
-    state.buttons.some((button) => button.text === "Invite people"),
-    false,
-  );
+  assert.equal(state.serverLabels.includes("Invite people"), false);
   delete state.server.instance;
-  state.serverMenu()();
-  assert.ok(state.buttons.some((button) => button.text === "Invite people"));
+  assert.ok(state.serverLabels.includes("Invite people"));
 });
 
 test("text channel long press preserves read actions and passes both ids to channel settings", () => {
@@ -158,9 +203,5 @@ test("voice channel settings require channel permissions, in a copy of another i
   // and without them offers nothing to manage
   state.server.members[0].roles = [];
   assert.equal(state.channelMenu(sdk.ChannelType.SERVER_VOICE), undefined);
-  state.serverMenu()();
-  assert.deepEqual(
-    state.buttons.map((button) => button.text),
-    ["Mark all as read", "Cancel"],
-  );
+  assert.deepEqual(state.serverLabels, ["Mark all as read"]);
 });

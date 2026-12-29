@@ -4,7 +4,7 @@ import type { ImageURISource } from "react-native";
 import type { IMedia } from "@refract-chat/sdk";
 
 export type TabParamList = {
-  // the server you have open; others are a tap away in its header
+  // the server you have open; tapping its tab again switches to another
   Server: undefined;
   // direct messages and group chats, as the web dock's Friends
   Friends: undefined;

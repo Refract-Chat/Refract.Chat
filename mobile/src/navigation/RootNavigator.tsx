@@ -50,7 +50,7 @@ function MainTabs() {
   const directUnread = privateChannels.some(
     (channel) => (unread.channels[channel.id] ?? 0) > 0 || (unread.mentions.channels[channel.id] ?? 0) > 0,
   );
-  // any server, not just the open one: the others are a tap away in its switcher
+  // any server, not just the open one: tapping the tab again switches to the others
   const serverUnread = servers.some(
     (server) => (unread.servers[server.id] ?? 0) > 0 || (unread.mentions.servers[server.id] ?? 0) > 0,
   );

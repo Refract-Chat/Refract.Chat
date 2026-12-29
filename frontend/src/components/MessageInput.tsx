@@ -25,6 +25,7 @@ import {
   emojiInMessage,
   findCodeLanguage,
   findMentionQuery,
+  parseLinks,
   type IChannel,
   type IGifResult,
   type MessageMention,
@@ -61,7 +62,7 @@ import {
   setComposerCaret,
   setComposerSelection,
 } from "../lib/richComposer";
-import { canUnderlineMisspellings, setComposerMisspellings } from "../lib/spellchecker";
+import { canHighlightComposer, setComposerHighlight } from "../lib/composerHighlights";
 import { findCheckableWords, resolveSpellcheckLanguage } from "../lib/spelling";
 import {
   applyEmojiSuggestion,
@@ -863,12 +864,23 @@ export function MessageInput({
     pendingSelectionRef.current = null;
   }, [value, customEmojiByName, inputElementRef, mentionUsers, roles, currentChannel?.id]);
 
-  // underline misspellings once the text above is rendered; a rebuild replaces
-  // the nodes the old ranges were in, so they are measured afresh every time
+  // paint links and misspellings once the text above is rendered; a rebuild
+  // replaces the nodes the old ranges were in, so they are measured afresh every time
   useLayoutEffect(() => {
     const element = inputElementRef.current;
     if (!element) return;
-    setComposerMisspellings(
+    setComposerHighlight(
+      "composer-link",
+      element,
+      parseLinks(value).map((link) => composerRange(element, link.start, link.end)),
+    );
+  }, [value, customEmojiByName, inputElementRef, mentionUsers, roles]);
+
+  useLayoutEffect(() => {
+    const element = inputElementRef.current;
+    if (!element) return;
+    setComposerHighlight(
+      "composer-misspelling",
       element,
       underlined.map((word) => composerRange(element, word.start, word.end)),
     );
@@ -877,7 +889,9 @@ export function MessageInput({
   useEffect(() => {
     const element = inputElementRef.current;
     return () => {
-      if (element) setComposerMisspellings(element, []);
+      if (!element) return;
+      setComposerHighlight("composer-link", element, []);
+      setComposerHighlight("composer-misspelling", element, []);
     };
   }, [inputElementRef]);
 
@@ -1074,9 +1088,9 @@ export function MessageInput({
             data-placeholder={placeholder}
             contentEditable={!disabled}
             suppressContentEditableWarning
-            // the composer underlines its own misspellings (lib/spellchecker.ts);
+            // the composer underlines its own misspellings (lib/composerHighlights.ts);
             // the browser's are only wanted where that cannot be drawn
-            spellCheck={spellcheck && !canUnderlineMisspellings()}
+            spellCheck={spellcheck && !canHighlightComposer()}
             onFocus={() => setIsFocused(true)}
             onBlur={() => {
               setIsFocused(false);

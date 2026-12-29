@@ -322,7 +322,14 @@ select optgroup {
   color: var(--primary) !important;
 }
 
-/* misspelt words in the composer (lib/spellchecker.ts), drawn as browsers draw their own */
+/* links in the composer (lib/composerHighlights.ts), drawn as the sent message draws them */
+::highlight(composer-link) {
+  color: var(--primary);
+  text-decoration: underline color-mix(in srgb, var(--primary) 40%, transparent);
+  text-underline-offset: 2px;
+}
+
+/* misspelt words in the composer, drawn as browsers draw their own */
 ::highlight(composer-misspelling) {
   text-decoration: underline wavy var(--destructive);
   text-decoration-skip-ink: none;

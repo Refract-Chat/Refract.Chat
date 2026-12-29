@@ -303,7 +303,7 @@ function Stage({
           serverId={serverId}
           name={nameOf(focusedTile.participant)}
           user={focusedTile.participant.userId !== null ? findUser(focusedTile.participant.userId, serverId) : null}
-          deafened={!!voiceUsers.find((entry) => entry.key === focusedTile.participant.identity)?.deafened}
+          voiceUser={voiceUsers.find((entry) => entry.key === focusedTile.participant.identity)}
           mirror={focusedTile.participant.isLocal && !focusedTile.isScreen && mirrorSelf}
           width={full}
           height={focusedTile.isScreen ? (full * 9) / 16 : full}
@@ -318,7 +318,7 @@ function Stage({
             serverId={serverId}
             name={nameOf(tile.participant)}
             user={tile.participant.userId !== null ? findUser(tile.participant.userId, serverId) : null}
-            deafened={!!voiceUsers.find((entry) => entry.key === tile.participant.identity)?.deafened}
+            voiceUser={voiceUsers.find((entry) => entry.key === tile.participant.identity)}
             mirror={tile.participant.isLocal && !tile.isScreen && mirrorSelf}
             width={tile.isScreen ? full : half}
             height={tile.isScreen ? (full * 9) / 16 : half * 1.1}
@@ -335,7 +335,7 @@ function StageTile({
   serverId,
   name,
   user,
-  deafened,
+  voiceUser,
   mirror,
   width,
   height,
@@ -345,7 +345,7 @@ function StageTile({
   serverId: number | null;
   name: string;
   user: VoiceUser["user"];
-  deafened: boolean;
+  voiceUser: VoiceUser | undefined;
   mirror: boolean;
   width: number;
   height: number;
@@ -357,6 +357,8 @@ function StageTile({
   const { openProfile, openActions } = useUserProfile();
   const { channelId } = useCall();
   const target = participant.userId !== null && user ? { userId: participant.userId, serverId, channelId, user } : null;
+  const deafened = !!voiceUser?.deafened;
+  const afk = !!voiceUser?.afk && !isScreen;
   const speaking = participant.isSpeaking && participant.micOn && !deafened && !isScreen;
 
   // As the web's VoiceStatusIcons: muted, deafened, on camera and sharing are all
@@ -374,13 +376,13 @@ function StageTile({
       onPress={!video && target ? () => openProfile(target) : onPress}
       onLongPress={target ? () => openActions(target) : undefined}
       delayLongPress={350}
-      accessibilityLabel={`${name}, ${state.text}`}
+      accessibilityLabel={`${name}, ${afk ? "AFK, " : ""}${state.text}`}
       accessibilityHint="Tap the name for a profile, or hold for user actions"
       style={[styles.tile, { width, height }, speaking && styles.tileSpeaking]}>
       {video ? (
         <VideoTrack trackRef={video} style={styles.video} objectFit={isScreen ? "contain" : "cover"} mirror={mirror} />
       ) : (
-        <View style={styles.portrait}>
+        <View style={[styles.portrait, afk && styles.portraitAfk]}>
           <Avatar
             name={name}
             media={user?.icon}
@@ -395,6 +397,7 @@ function StageTile({
         disabled={participant.userId === null}
         style={[styles.caption, video && styles.captionOverVideo]}>
         {speaking ? <WaveBars active /> : null}
+        {afk ? <Icon name="keyboard-off" size={12} color={colors.muted} /> : null}
         <Text style={styles.captionName} numberOfLines={1}>
           {name}
           {participant.isLocal ? <Text style={styles.you}> you</Text> : null}
@@ -651,6 +654,9 @@ const useStyles = makeStyles((colors, type) => ({
     alignItems: "center",
     justifyContent: "center",
     paddingBottom: 28,
+  },
+  portraitAfk: {
+    opacity: 0.45,
   },
   caption: {
     flexDirection: "row",

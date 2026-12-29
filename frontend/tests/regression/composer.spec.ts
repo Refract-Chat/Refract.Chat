@@ -453,9 +453,26 @@ test("Backspace in an empty composer removes only its last attachment", async ({
   await expect(page.getByText("first.txt", { exact: true })).toHaveCount(0);
 });
 
-/** The words the composer currently underlines as misspelt. */
-const underlined = (page: Page) =>
-  page.evaluate(() => Array.from(CSS.highlights.get("composer-misspelling") ?? [], (range) => range.toString()));
+/** The text the composer currently paints under one of its highlights. */
+const highlighted = (page: Page, name: string) =>
+  page.evaluate((key) => Array.from(CSS.highlights.get(key) ?? [], (range) => range.toString()), name);
+
+const underlined = (page: Page) => highlighted(page, "composer-misspelling");
+
+test("links are highlighted as they are typed, but not inside code", async ({ page }) => {
+  await openChannel(page);
+  const input = page.getByRole("textbox", { name: "message #channel-10", exact: true });
+  await input.click();
+  await input.pressSequentially("see http://example.com, <@user:2> `http://code.example` https://example.org/a");
+  await expect.poll(() => highlighted(page, "composer-link")).toEqual(["http://example.com", "https://example.org/a"]);
+  await input.pressSequentially("bc");
+  await expect
+    .poll(() => highlighted(page, "composer-link"))
+    .toEqual(["http://example.com", "https://example.org/abc"]);
+  await input.press("Enter");
+  await expect(input).toBeEmpty();
+  await expect.poll(() => highlighted(page, "composer-link")).toEqual([]);
+});
 
 /** Right-click the middle of the nth underlined word. */
 async function rightClickMisspelling(page: Page, index: number) {

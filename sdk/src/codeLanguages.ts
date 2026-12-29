@@ -68,6 +68,23 @@ export function findCodeLanguage(name: string | null | undefined): ICodeLanguage
 
 const FENCE = "```";
 
+/**
+ * Regular expression source for the parts of a message that stay as typed, so
+ * nothing in them is a mention, link, mark or token: an escaped fence, a fenced
+ * block, inline code, and an escaped character. Put it before what is looked for.
+ */
+export const LITERAL_PATTERN_SOURCE = "\\\\```|```[\\s\\S]*?```|`[^`\\n]*`|\\\\[\\s\\S]";
+
+/** Where the next fence that can open a block starts, or -1: one after a backslash is only backticks. */
+export function findOpeningFence(content: string, from: number): number {
+  const pattern = /\\(?:```|[\s\S])|```/g;
+  pattern.lastIndex = from;
+  for (let match = pattern.exec(content); match; match = pattern.exec(content)) {
+    if (match[0] === FENCE) return match.index;
+  }
+  return -1;
+}
+
 /** what may follow an opening fence to name its language, as ```ts */
 export const CODE_FENCE_LANGUAGE = /^[a-zA-Z0-9+#.-]{1,24}$/;
 
@@ -85,7 +102,8 @@ export interface CodeFence {
 
 /**
  * The fenced code blocks in a message, as every client shows them. A fence
- * pairs with the next one; an opening fence nobody closes is only backticks.
+ * pairs with the next one; an opening fence nobody closes, or one escaped with
+ * a backslash, is only backticks. Inside a block a backslash is code.
  * A name on the opening line, alone, is the block's language. The newline
  * just before a block and just after it only separate it from the text
  * around it, and go with the block.
@@ -94,7 +112,7 @@ export function findCodeFences(content: string): CodeFence[] {
   const fences: CodeFence[] = [];
   let cursor = 0;
   while (cursor < content.length) {
-    const open = content.indexOf(FENCE, cursor);
+    const open = findOpeningFence(content, cursor);
     if (open === -1) break;
     const afterOpen = open + FENCE.length;
     const close = content.indexOf(FENCE, afterOpen);

@@ -126,6 +126,21 @@ describe("code fences", () => {
     ]);
   });
 
+  it("reads a fence after a backslash as only backticks, and a backslash inside a block as code", () => {
+    const escaped = lines("\\" + FENCE + "js", "x", "\\" + FENCE);
+    assert.deepEqual(findCodeFences(escaped), []);
+    assert.deepEqual(splitCodeFences(lines(escaped, FENCE + "ts", "y", FENCE)), [
+      { kind: "text", text: escaped },
+      { kind: "code", language: "ts", code: "y" },
+    ]);
+    // a pair of backslashes escapes itself, not the fence
+    assert.equal(findCodeFences("\\\\" + FENCE + "x" + FENCE).length, 1);
+    assert.deepEqual(
+      findCodeFences(lines(FENCE, "C:\\" + FENCE)).map((fence) => fence.code),
+      ["C:\\"],
+    );
+  });
+
   it("keeps a block's own blank lines, and a first line that is code rather than a name", () => {
     assert.deepEqual(splitCodeFences(lines(FENCE, "", "a", "", FENCE)), [
       { kind: "code", language: null, code: lines("", "a", "") },

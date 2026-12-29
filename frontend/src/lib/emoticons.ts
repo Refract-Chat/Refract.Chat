@@ -141,7 +141,7 @@ export function findEmoticons(text: string): { start: number; end: number; text:
     }
 
     if (text.charCodeAt(index) === BACKSLASH) {
-      index += 2;
+      index += text.startsWith("```", index + 1) ? 4 : 2;
       continue;
     }
 

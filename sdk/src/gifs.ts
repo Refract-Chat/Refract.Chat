@@ -25,6 +25,7 @@
  * loads, and the conversation does not jump as each GIF arrives.
  */
 
+import { LITERAL_PATTERN_SOURCE } from "./codeLanguages.js";
 import { isInstanceDomain } from "./guid.js";
 
 export type GifProvider = "klipy" | "gifgooder";
@@ -93,7 +94,7 @@ function validHost(provider: GifProvider, host: string | undefined): boolean {
 /** Code and escaped text stay literal, as they do for mentions. */
 export function parseGifs(content: string): MessageGif[] {
   const pattern = new RegExp(
-    "```[\\s\\S]*?```|`[^`\\n]*`|\\\\[\\s\\S]|" +
+    `${LITERAL_PATTERN_SOURCE}|` +
       `<gif:(${GIF_PROVIDERS.join("|")})(?:@([a-z0-9.:-]{1,196}))?\\/(${GIF_PATH_SOURCE}):(${GIF_DIMENSION_SOURCE})x(${GIF_DIMENSION_SOURCE})>`,
     "g",
   );

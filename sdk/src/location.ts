@@ -1,3 +1,4 @@
+import { LITERAL_PATTERN_SOURCE } from "./codeLanguages.js";
 import { parseLinks } from "./messageLinks.js";
 
 /** The latitude range represented by Web Mercator raster maps. */
@@ -222,11 +223,17 @@ export function parseOpenStreetMapLocation(value: string): SharedMapLocation | n
   return { marker, center, zoom, width, height, url: openStreetMapUrl(marker, center, zoom) };
 }
 
+const PROTECTED = new RegExp(
+  LITERAL_PATTERN_SOURCE + /|\|\|(?:\\[\s\S]|[^\\])+?\|\||!?\[[^\]\n]*\]\([^\n]*?\)/.source,
+  "g",
+);
+
 /** Bare map pins outside code, escapes, spoilers and labelled Markdown links. */
 export function parseMessageLocations(content: string): MessageLocation[] {
-  const protectedRanges = [
-    ...content.matchAll(/```[\s\S]*?```|`[^`\n]*`|\\[\s\S]|\|\|(?:\\[\s\S]|[^\\])+?\|\||!?\[[^\]\n]*\]\([^\n]*?\)/g),
-  ].map((match) => ({ start: match.index!, end: match.index! + match[0].length }));
+  const protectedRanges = [...content.matchAll(PROTECTED)].map((match) => ({
+    start: match.index!,
+    end: match.index! + match[0].length,
+  }));
   return parseLinks(content).flatMap((link) => {
     if (protectedRanges.some((range) => link.start < range.end && link.end > range.start)) return [];
     const location = parseOpenStreetMapLocation(link.href);

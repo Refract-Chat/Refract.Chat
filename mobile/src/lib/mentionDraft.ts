@@ -1,4 +1,10 @@
-import { mentionToken, parseMentions, type IUserSimple, type MentionType } from "@refract-chat/sdk";
+import {
+  LITERAL_PATTERN_SOURCE,
+  mentionToken,
+  parseMentions,
+  type IUserSimple,
+  type MentionType,
+} from "@refract-chat/sdk";
 
 /**
  * Something the composer offers after an `@`.
@@ -111,8 +117,6 @@ export function insertMention(
 }
 
 const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-// as in the SDK's parseMentions: code and escaped characters are left as typed
-const LITERAL = "```[\\s\\S]*?```|`[^`\\n]*`|\\\\[\\s\\S]";
 const NAME_BEFORE = /[\p{L}\p{N}_@]$/u;
 const NAME_AFTER = /^[\p{L}\p{N}_]/u;
 
@@ -124,7 +128,7 @@ export function draftToContent(text: string, mentions: ReadonlyMap<string, strin
     .sort((a, b) => b.length - a.length);
   if (names.length === 0) return text;
   const pattern = new RegExp(
-    `${LITERAL}|(?<![\\p{L}\\p{N}_@])(${names.map(escapeRegExp).join("|")})(?![\\p{L}\\p{N}_])`,
+    `${LITERAL_PATTERN_SOURCE}|(?<![\\p{L}\\p{N}_@])(${names.map(escapeRegExp).join("|")})(?![\\p{L}\\p{N}_])`,
     "gu",
   );
   return text.replace(pattern, (match, name: string | undefined) => (name ? mentions.get(name)! : match));

@@ -115,6 +115,12 @@ function formatMessageDay(createdAtMs: number, today: number): string {
   }).format(createdAtMs);
 }
 
+/** The time, led by the day for anything not sent today. */
+function formatMessageStamp(createdAtMs: number, today: number): string {
+  const time = formatMessageTime(createdAtMs);
+  return !time || isSameCalendarDay(createdAtMs, today) ? time : `${formatMessageDay(createdAtMs, today)}, ${time}`;
+}
+
 function distanceFromBottom(container: HTMLElement): number {
   return container.scrollHeight - container.scrollTop - container.clientHeight;
 }
@@ -1196,7 +1202,7 @@ export function TextChannelContent({
                   <time
                     dateTime={new Date(createdAtMs).toISOString()}
                     className="mt-0.5 shrink-0 text-[10px] tabular-nums text-foreground/40">
-                    {formatMessageTime(createdAtMs)}
+                    {formatMessageStamp(createdAtMs, today)}
                   </time>
                 )}
               </div>
@@ -1299,7 +1305,7 @@ export function TextChannelContent({
                           )}
                           <BotBadge isBot={message.author?.isBot} />
                           <span className="text-white/50 text-xs flex items-center gap-2">
-                            {formatMessageTime(createdAtMs)}
+                            {formatMessageStamp(createdAtMs, today)}
 
                             {/* for every message of the run, which say nothing of their own under it */}
                             <MessageRunSendStatus messages={row.run} />

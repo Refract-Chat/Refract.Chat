@@ -226,6 +226,8 @@ function createWindow() {
       backgroundThrottling: process.platform !== "win32",
       devTools: process.env.NODE_ENV != "production",
       additionalArguments: dateFormatArgument(DATE_FORMAT_ARG, systemDateFormat),
+      // date and time inputs follow their `lang`, which the page sets to the system's format
+      enableBlinkFeatures: "LangAttributeAwareFormControlUI",
     },
   });
 

@@ -109,11 +109,16 @@ test("day separators distinguish local dates and refresh after midnight", async 
   });
   const separators = page.getByRole("separator");
   await expect(separators).toHaveText([labels[0], labels[1], "Yesterday", "Today"]);
+  // each run of messages says its own day, so there is no scrolling up to the separator for it
+  await expect(page.locator('[data-message-id="8001"]')).toContainText(`${labels[1]}, 12:00`);
+  await expect(page.locator('[data-message-id="8002"]')).toContainText("Yesterday, 12:00");
+  await expect(page.locator('[data-message-id="8003"]')).not.toContainText("Today");
   // Crossing midnight must start a fresh author group, while today's two messages stay grouped.
   await expect(page.locator('[data-message-id="8003"]')).toContainText("peer");
   await expect(page.locator('[data-message-id="8004"]')).not.toContainText("peer");
   await page.clock.fastForward(31_000);
   await expect(separators).toHaveText([labels[0], labels[1], labels[2], "Yesterday"]);
+  await expect(page.locator('[data-message-id="8003"]')).toContainText("Yesterday, 12:00");
 });
 
 test("read tracking finds the last eligible row without measuring the whole history", () => {
@@ -204,7 +209,7 @@ for (const width of [360, 900]) {
   });
 }
 
-test("where a message stands at other instances sits in one column at the right of every message, on its text", async ({
+test("where a message stands at other instances sits in one column at the top right of every message, header or not", async ({
   page,
 }) => {
   await page.route("**/api/**", (route) => route.abort());
@@ -235,7 +240,7 @@ test("where a message stands at other instances sits in one column at the right 
     [8200, 8201, 8202, 8203].map((id) => {
       const row = document.querySelector<HTMLElement>(`[data-message-id="${id}"]`)!;
       const badge = row.querySelector<HTMLElement>("[data-federation-delivery]")!;
-      const content = badge.previousElementSibling!.firstElementChild as HTMLElement;
+      const content = row.querySelector<HTMLElement>(".whitespace-pre-wrap")!;
       const range = document.createRange();
       range.selectNodeContents(content);
       const [firstLine] = range.getClientRects();
@@ -246,6 +251,7 @@ test("where a message stands at other instances sits in one column at the right 
         right: at.right,
         fromRowRight: within.right - at.right,
         fromRowLeft: at.left - within.left,
+        fromRowTop: at.top - within.top,
         // its middle against the first line of the message's text
         aboveLine: firstLine.top - (at.top + at.height / 2),
         belowLine: at.top + at.height / 2 - firstLine.bottom,
@@ -264,9 +270,12 @@ test("where a message stands at other instances sits in one column at the right 
     expect(badge.fromRowRight).toBeGreaterThanOrEqual(0);
     expect(badge.fromRowRight).toBeLessThanOrEqual(12);
     expect(badge.fromRowLeft).toBeGreaterThan(200);
-    // level with the first line of the message it is about, wherever that line is in the row
-    expect(badge.aboveLine).toBeLessThanOrEqual(0);
-    expect(badge.belowLine).toBeLessThanOrEqual(0);
+    // the same corner of the row whether or not it has a header, level with a grouped message's first line
+    expect(Math.abs(badge.fromRowTop - placed[0].fromRowTop)).toBeLessThanOrEqual(0.5);
+    if (!badge.hasHeader) {
+      expect(badge.aboveLine).toBeLessThanOrEqual(0);
+      expect(badge.belowLine).toBeLessThanOrEqual(0);
+    }
     // and the text wraps before it rather than running under it
     expect(badge.clearOfText).toBeGreaterThanOrEqual(4);
   }
@@ -315,7 +324,7 @@ test("a pinned message keeps where it stands in the same column, with its pin be
     const edges = (id: number) => {
       const row = document.querySelector<HTMLElement>(`[data-message-id="${id}"]`)!;
       const badge = row.querySelector<HTMLElement>("[data-federation-delivery]")!.getBoundingClientRect();
-      const content = row.querySelector<HTMLElement>("[data-federation-delivery]")!.previousElementSibling!;
+      const content = row.querySelector<HTMLElement>(".whitespace-pre-wrap")!;
       const pin = row.querySelector<HTMLElement>('[title="Pinned message"]')?.getBoundingClientRect();
       return { badge, text: content.getBoundingClientRect(), pin };
     };

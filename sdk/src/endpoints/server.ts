@@ -6,9 +6,8 @@ import {
   IServerChannelsResponse,
   ILeaveServerResponse,
   IInvitableServersResponse,
-  ISendServerInviteResponse,
-  IAcceptServerInviteResponse,
-  IDeclineServerInviteResponse,
+  ICreateChannelResponse,
+  ISendMessageResponse,
   IUpdateServerResponse,
   IKickServerMemberResponse,
   IDeleteServerResponse,
@@ -21,6 +20,7 @@ import {
   IAuditLogResponse,
   AuditLogAction,
 } from "../types/index.js";
+import { INVITE_LINK_SECONDS, inviteLinkUrl } from "../serverInvites.js";
 
 export class ServerEndpoint {
   constructor(private client: RESTClient) {}
@@ -145,18 +145,16 @@ export class ServerEndpoint {
     return this.client.get<IInvitableServersResponse>(`/server/invitable/${encodeURIComponent(userGuid)}`);
   }
 
-  /** invite a friend: they get a direct message they can accept or decline */
-  async sendInvite(serverId: number, userGuid: string): Promise<ISendServerInviteResponse> {
-    return this.client.post<ISendServerInviteResponse>(`/server/${serverId}/invites`, { userGuid });
-  }
-
-  /** join the server an invite is for; only its recipient can */
-  async acceptInvite(inviteId: number): Promise<IAcceptServerInviteResponse> {
-    return this.client.post<IAcceptServerInviteResponse>(`/server/invites/${inviteId}/accept`, {});
-  }
-
-  /** turn an invite down, which deletes it */
-  async declineInvite(inviteId: number): Promise<IDeclineServerInviteResponse> {
-    return this.client.post<IDeclineServerInviteResponse>(`/server/invites/${inviteId}/decline`, {});
+  /**
+   * Invite a friend: a direct message with a new link that lets one person in.
+   * `siteUrl` is the address of the instance the server is on, where the link opens.
+   */
+  async sendInvite(serverId: number, userGuid: string, siteUrl: string): Promise<ISendMessageResponse> {
+    // first, so that someone who can't be messaged leaves no unused link behind
+    const { channel } = await this.client.post<ICreateChannelResponse>("/channel/private", { userGuids: [userGuid] });
+    const { link } = await this.createInviteLink(serverId, { expiresInSeconds: INVITE_LINK_SECONDS, maxUses: 1 });
+    return this.client.post<ISendMessageResponse>(`/message/channel/${channel.id}`, {
+      content: inviteLinkUrl(link.code, siteUrl),
+    });
   }
 }

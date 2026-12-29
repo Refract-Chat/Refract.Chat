@@ -5,12 +5,6 @@ type ListedInstance = Pick<
   "domain" | "trust" | "policy" | "status" | "pendingKey" | "lastSeenAt" | "copies"
 >;
 
-/** only an instance running on this machine, while developing, is reached without https */
-const LOCAL_INSTANCE = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;
-
-/** Where another instance's site is, from its domain as servers and people from it carry it. */
-export const instanceWebUrl = (instance: string) => `${LOCAL_INSTANCE.test(instance) ? "http" : "https"}://${instance}`;
-
 /**
  * Whether an admin has something to decide about an instance: it waits to be
  * let in, or shows a new key that waits to be accepted or refused.

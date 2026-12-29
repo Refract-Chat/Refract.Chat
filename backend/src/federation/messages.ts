@@ -29,7 +29,6 @@ import MediaService from "../services/media";
 import MessageService from "../services/message";
 import MessageReactionService from "../services/messageReaction";
 import MessageReferenceService from "../services/messageReference";
-import ServerInviteService from "../services/serverInvite";
 import MessageSearchIndexService from "../services/messageSearchIndex";
 import MentionService from "../services/mention";
 import ChannelMemberService from "../services/channelMember";
@@ -167,7 +166,6 @@ export default class FederationMessages {
         hiddenReason: message.hiddenReason ?? null,
         attachments: attachments.get(message.id) ?? [],
         reactions: await FederationReactions.snapshot(message),
-        invite: await ServerInviteService.wireForMessage(message),
         createdAt: iso(message.createdAt),
         updatedAt: iso(message.updatedAt),
       })),
@@ -234,7 +232,7 @@ export default class FederationMessages {
       if (!authorId) return null;
     }
 
-    let existing = await Message.findOne({ where: { guid: wire.guid } });
+    const existing = await Message.findOne({ where: { guid: wire.guid } });
     // a new message in a one-to-one conversation from someone ours wouldn't take one from: the
     // owner asked us before storing it, so this one skipped that, and it isn't kept here
     if (
@@ -245,24 +243,6 @@ export default class FederationMessages {
       (await ChannelService.messagingRefusal(channel.id, authorId))
     ) {
       throw new InboxRejection("the recipient does not take messages from its author");
-    }
-    const heldInvite = existing?.inviteData ? JSON.parse(existing.inviteData) : null;
-    if (heldInvite && wire.invite && heldInvite.guid !== wire.invite.guid)
-      throw new InboxRejection("a message cannot change the invitation it carries");
-    // A previously verified terminal card remains readable after its server is
-    // deleted or goes offline. Incoming metadata cannot reopen or replace it.
-    const answered = heldInvite && heldInvite.status !== "pending";
-    const invitation =
-      !answered && wire.invite && authorId !== null
-        ? await ServerInviteService.forMessage(instance, channel, authorId, wire.invite)
-        : null;
-    if (invitation?.invite.messageId && invitation.invite.messageId !== existing?.id) {
-      // Owner verification can make an HTTP request. While it was pending, the
-      // inbox or forwardSend reply may have stored and bound this same message.
-      const bound = await Message.findByPk(invitation.invite.messageId);
-      if (bound?.guid !== wire.guid || bound.channelId !== channel.id)
-        throw new InboxRejection("invitation already belongs to another message");
-      existing = bound;
     }
     const ours = !!wire.authorGuid && options.live && FederationPolicy.isLocal(guidInstance(wire.authorGuid));
     let content: string;
@@ -294,7 +274,6 @@ export default class FederationMessages {
       isUrgent: wire.isUrgent,
       hiddenReason: wire.hiddenReason,
       replyToMessageId: reply?.id ?? null,
-      ...(invitation ? invitation.columns : {}),
     };
     const version = new Date(wire.updatedAt);
 
@@ -311,7 +290,6 @@ export default class FederationMessages {
     if (existing) {
       const applied = await this.applyChanges(existing, channel.id, values, version);
       await FederationReactions.apply(instance, existing, wire.reactions);
-      if (invitation) await ServerInviteService.bindMessage(invitation.invite, existing.id);
       return applied;
     }
 
@@ -345,7 +323,6 @@ export default class FederationMessages {
       });
       MessageSearchIndexService.indexMessages([created.id]);
       await FederationReactions.apply(instance, created, wire.reactions);
-      if (invitation) await ServerInviteService.bindMessage(invitation.invite, created.id);
       return { id: created.id, channelId: channel.id, created: true, changed: true };
     } catch (error) {
       // the same message arrived twice at once: the owner's reply and its event
@@ -354,7 +331,6 @@ export default class FederationMessages {
       if (!row) throw error;
       const applied = await this.applyChanges(row, channel.id, values, version);
       await FederationReactions.apply(instance, row, wire.reactions);
-      if (invitation) await ServerInviteService.bindMessage(invitation.invite, row.id);
       return applied;
     }
   }
@@ -373,8 +349,7 @@ export default class FederationMessages {
     const changed =
       row.content !== values.content ||
       !!row.isEdited !== values.isEdited ||
-      (row.hiddenReason ?? null) !== values.hiddenReason ||
-      (values.inviteData !== undefined && row.inviteData !== values.inviteData);
+      (row.hiddenReason ?? null) !== values.hiddenReason;
     if (changed) {
       await row.update({ ...values, remoteVersion: version });
       MessageSearchIndexService.indexMessages([row.id]);
@@ -393,9 +368,7 @@ export default class FederationMessages {
   static async announce(applied: IAppliedMessage | null): Promise<void> {
     if (!applied) return;
     if (applied.created) {
-      const [message] = await ServerInviteService.attachToMessages([
-        await MessageReferenceService.attachToMessage(await MessageService.getByIdWithAuthor(applied.id)),
-      ]);
+      const message = await MessageReferenceService.attachToMessage(await MessageService.getByIdWithAuthor(applied.id));
       message.reactions = await MessageReactionService.listForMessage(applied.id, 0);
       await SocketService.emitToChannel(applied.channelId, SocketEventType.CHANNEL_MESSAGE_ADDED, { message });
       // Calendar history must not bypass the attendee's personal reminder settings.
@@ -408,8 +381,6 @@ export default class FederationMessages {
           SocketEventType.CHANNEL_MESSAGE_UPDATED,
           MessageService.updatedEvent(updated),
         );
-        for (const card of await ServerInviteService.cardsFor([applied.id]))
-          await SocketService.emitToChannel(applied.channelId, SocketEventType.CHANNEL_MESSAGE_INVITE_UPDATED, card);
       }
     }
   }
@@ -450,13 +421,8 @@ export default class FederationMessages {
    * once. Should the answer never come, the owner's event about the message
    * is taken in its place (see `apply`).
    */
-  static async forwardSend(
-    user: any,
-    channel: any,
-    body: any,
-    trusted: { inviteGuid?: string; messageGuid?: string } = {},
-  ) {
-    return (await this.forward(user, channel, body, trusted, false)).message;
+  static async forwardSend(user: any, channel: any, body: any) {
+    return (await this.forward(user, channel, body, false)).message;
   }
 
   /**
@@ -470,14 +436,13 @@ export default class FederationMessages {
     channel: any,
     body: any,
   ): Promise<{ message: any; queued?: undefined } | { message?: undefined; queued: IQueuedMessage }> {
-    return this.forward(user, channel, body, {}, true);
+    return this.forward(user, channel, body, true);
   }
 
   private static async forward(
     user: any,
     channel: any,
     body: any,
-    trusted: { inviteGuid?: string; messageGuid?: string },
     mayHold: boolean,
   ): Promise<{ message: any; queued?: undefined } | { message?: undefined; queued: IQueuedMessage }> {
     if (body.content !== undefined && typeof body.content !== "string") {
@@ -486,11 +451,9 @@ export default class FederationMessages {
     const refusal = await ChannelService.messagingRefusal(channel.id, user.id);
     if (refusal) throw new ApplicationError(refusal, API_ERROR_MESSAGES[refusal], 403);
     const nonce = typeof body.nonce === "string" && /^[A-Za-z0-9-]{8,64}$/.test(body.nonce) ? body.nonce : null;
-    const guid =
-      trusted.messageGuid ??
-      (nonce
-        ? await redisStorage.federation.messageGuidFor(user.id, nonce, generateGuid("message"))
-        : generateGuid("message"));
+    const guid = nonce
+      ? await redisStorage.federation.messageGuidFor(user.id, nonce, generateGuid("message"))
+      : generateGuid("message");
     // a held message is found again by its nonce, so one sent without can only be sent now
     const holdable = mayHold && !!nonce;
     if (holdable) {
@@ -541,7 +504,7 @@ export default class FederationMessages {
       message = await this.storeAtOwner(
         sender,
         channel,
-        { guid, content, replyToGuid, urgent, files, inviteGuid: trusted.inviteGuid },
+        { guid, content, replyToGuid, urgent, files },
         { again: true },
       );
     } catch (error) {
@@ -603,7 +566,6 @@ export default class FederationMessages {
       replyToGuid: string | null;
       urgent: boolean;
       files: any[];
-      inviteGuid?: string;
     },
     options: { again: boolean },
   ) {
@@ -618,7 +580,6 @@ export default class FederationMessages {
           replyToGuid: wire.replyToGuid,
           urgent: wire.urgent,
           attachments: wire.files.map((file: any) => FederationMedia.toRef(file)),
-          ...(wire.inviteGuid ? { inviteGuid: wire.inviteGuid } : {}),
         },
         expect: "message",
       });
@@ -654,12 +615,9 @@ export default class FederationMessages {
     return { ...projected, delivery: await FederationDelivery.taken(subject, domain) };
   }
 
-  /** A message held here as its writer's client gets it: with its author, what it replies to and any invitation. */
+  /** A message held here as its writer's client gets it: with its author and what it replies to. */
   static async projected(messageId: number) {
-    const [projected] = await ServerInviteService.attachToMessages([
-      await MessageReferenceService.attachToMessage(await MessageService.getByIdWithAuthor(messageId)),
-    ]);
-    return projected;
+    return MessageReferenceService.attachToMessage(await MessageService.getByIdWithAuthor(messageId));
   }
 
   /** A user's uploads for a message to another instance's channel, checked as for one here. */

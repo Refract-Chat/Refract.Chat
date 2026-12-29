@@ -4,6 +4,7 @@ import { useNavigation } from "@react-navigation/native";
 
 import {
   api,
+  emojiToken,
   MAX_SOUND_VOLUME_PERCENT,
   MIN_VOLUME_PERCENT,
   soundVolumePercent,
@@ -19,6 +20,7 @@ import { Icon } from "../components/Icon";
 import { Screen } from "../components/Screen";
 import { ScreenHeader } from "../components/ScreenHeader";
 import { Card, Hint, Row, SectionLabel, StepperRow, SwitchRow } from "../components/SettingsRows";
+import { CustomStatus } from "../components/StatusEmoji";
 import { PRESENCES, StatusSheet, type StatusDraft } from "../components/StatusSheet";
 import { Text } from "../components/Text";
 import { ThemePicker } from "../components/ThemePicker";
@@ -26,6 +28,7 @@ import { usePreferences } from "../contexts/PreferencesContext";
 import { useSession } from "../contexts/SessionContext";
 import { makeStyles, useTheme } from "../contexts/ThemeContext";
 import { useAppUpdate } from "../hooks/useAppUpdate";
+import { useCustomEmoji } from "../hooks/useCustomEmoji";
 import { userDisplayName } from "../lib/format";
 import { instanceHost } from "../lib/instance";
 import type { RootNavigation } from "../navigation/types";
@@ -41,6 +44,7 @@ export function SettingsScreen() {
   const { user, token, instanceUrl, logout, updateUser } = useSession();
   const { preferences, updatePreferences } = usePreferences();
   const { state: update } = useAppUpdate();
+  const { byId: customEmojiById } = useCustomEmoji();
   const clearance = useDockClearance();
   const [statusOpen, setStatusOpen] = useState(false);
   const [pickingEmoji, setPickingEmoji] = useState(false);
@@ -69,7 +73,10 @@ export function SettingsScreen() {
     dnd: colors.dnd,
     offline: colors.offline,
   }[presence.value];
-  const customStatus = [user.statusEmoji, user.statusMessage].filter(Boolean).join(" ");
+  const customStatus = (size: number) =>
+    user.statusEmoji || user.statusMessage ? (
+      <CustomStatus emoji={user.statusEmoji} message={user.statusMessage} size={size} />
+    ) : null;
   const soundboardVolume = soundVolumePercent(preferences.soundboardVolume);
 
   const openStatus = () => {
@@ -145,7 +152,7 @@ export function SettingsScreen() {
               @{user.username}
             </Text>
             <Text style={styles.status} numberOfLines={2}>
-              {customStatus || presence.label}
+              {customStatus(18) ?? presence.label}
             </Text>
           </View>
           <Icon name="pencil" size={16} color={colors.faint} />
@@ -164,7 +171,7 @@ export function SettingsScreen() {
             accessory={<View style={[styles.dot, { backgroundColor: presenceColor }]} />}
             onPress={openStatus}
           />
-          <Row icon="smile" label={customStatus || "Set a custom status"} onPress={openStatus} last />
+          <Row icon="smile" label={customStatus(20) ?? "Set a custom status"} onPress={openStatus} last />
         </Card>
 
         <SectionLabel>Appearance</SectionLabel>
@@ -255,10 +262,17 @@ export function SettingsScreen() {
       <EmojiPickerSheet
         visible={pickingEmoji}
         title="Status emoji"
-        standardOnly
         onClose={backToStatus}
         onPick={(picked) => {
-          if ("emoji" in picked) setDraft((previous) => ({ ...previous, emoji: picked.emoji }));
+          if ("emoji" in picked) return setDraft((previous) => ({ ...previous, emoji: picked.emoji }));
+          const custom = customEmojiById.get(picked.customEmojiId);
+          if (!custom?.media) return;
+          const emoji = emojiToken({
+            name: custom.name,
+            mediaGuid: custom.media.guid,
+            extension: custom.media.extension,
+          });
+          setDraft((previous) => ({ ...previous, emoji }));
         }}
       />
     </Screen>

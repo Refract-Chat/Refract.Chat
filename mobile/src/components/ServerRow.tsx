@@ -6,7 +6,6 @@ import type { IServer } from "@refract-chat/sdk";
 import { useData } from "../contexts/DataContext";
 import { useLivePresence } from "../contexts/LivePresenceContext";
 import { makeStyles, useTheme } from "../contexts/ThemeContext";
-import { useServerMenu } from "../hooks/useServerMenu";
 import { alpha, radius } from "../theme";
 import { Avatar } from "./Avatar";
 import { Icon } from "./Icon";
@@ -14,27 +13,26 @@ import { Text } from "./Text";
 import { Badges } from "./UnreadBadge";
 import { VoiceFaces } from "./VoiceUsers";
 
-/** A joined server and its activity, shared by Home and the quick switcher. */
+/** A joined server and its activity, in the switcher. */
 export function ServerRow({
   server,
   selected,
   unread,
   mentions,
   onPress,
-  beforeSettings,
+  onLongPress,
 }: {
   server: IServer;
   selected: boolean;
   unread: number;
   mentions: number;
   onPress: () => void;
-  beforeSettings?: () => void;
+  onLongPress: () => void;
 }) {
   const styles = useStyles();
   const { colors } = useTheme();
   const { serverLiveUsers } = useLivePresence();
   const { displayName, findUser } = useData();
-  const openMenu = useServerMenu(server, beforeSettings);
   const inCalls = serverLiveUsers(server.id).map((entry) => ({
     key: entry.guid ?? String(entry.id),
     name: displayName(entry.id, server.id, { username: entry.username }),
@@ -50,7 +48,7 @@ export function ServerRow({
   return (
     <Pressable
       onPress={onPress}
-      onLongPress={openMenu}
+      onLongPress={onLongPress}
       accessibilityRole="button"
       accessibilityLabel={`${server.name}, ${activity}${mentions > 0 ? `, ${mentions} mentions` : ""}`}
       accessibilityHint="Opens this server's channels. Touch and hold for server options."

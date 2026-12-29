@@ -10,11 +10,10 @@ const { outputText } = ts.transpileModule(source, {
 });
 const evaluate = runInThisContext(`(function(require, exports) { ${outputText}\n})`);
 
-function loadModule(platform, native) {
+function loadModule(native) {
   const requests = [];
   const exports = {};
   const modules = {
-    "react-native": { Platform: { OS: platform } },
     expo: {
       requireOptionalNativeModule: (name) => {
         requests.push(name);
@@ -29,8 +28,8 @@ function loadModule(platform, native) {
   return { exports, requests };
 }
 
-test("existing iOS native builds without the paste module retain the clipboard fallback", async () => {
-  const { exports, requests } = loadModule("ios", null);
+test("existing native builds without the paste module retain the clipboard fallback", async () => {
+  const { exports, requests } = loadModule(null);
   assert.deepEqual(requests, ["RefractNativeImagePaste"]);
   assert.equal(exports.hasNativeImagePaste, false);
   await exports.bindNativeImagePaste(12);
@@ -39,14 +38,6 @@ test("existing iOS native builds without the paste module retain the clipboard f
     exports.addNativeImagePasteListener(() => assert.fail()),
     undefined,
   );
-});
-
-test("Android does not request or register the iOS paste module", async () => {
-  const { exports, requests } = loadModule("android", {});
-  assert.deepEqual(requests, []);
-  assert.equal(exports.hasNativeImagePaste, false);
-  await exports.bindNativeImagePaste(12);
-  await exports.unbindNativeImagePaste(12);
 });
 
 test("binding, delivery, and unbinding preserve the input tag and native listener lifecycle", async () => {
@@ -61,7 +52,7 @@ test("binding, delivery, and unbinding preserve the input tag and native listene
       return { remove: () => calls.push(["remove"]) };
     },
   };
-  const { exports } = loadModule("ios", native);
+  const { exports } = loadModule(native);
   assert.equal(exports.hasNativeImagePaste, true);
   const events = [];
   const listener = exports.addNativeImagePasteListener((event) => events.push(event));
@@ -78,7 +69,7 @@ test("binding, delivery, and unbinding preserve the input tag and native listene
 });
 
 test("native binding errors remain observable so the composer can retain its paste fallback", async () => {
-  const { exports } = loadModule("ios", {
+  const { exports } = loadModule({
     bind: async () => {
       throw new Error("input not mounted");
     },

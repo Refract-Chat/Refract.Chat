@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 
 import { setupSocketTest, waitForEvent } from "../socket-helpers";
 
-import { MAX_STATUS_EMOJI_LENGTH, MAX_STATUS_MESSAGE_LENGTH, SocketEventType } from "@refract-chat/sdk";
+import { emojiToken, MAX_STATUS_EMOJI_LENGTH, MAX_STATUS_MESSAGE_LENGTH, SocketEventType } from "@refract-chat/sdk";
 import { apiFetch, befriend } from "../helpers";
 import SocketController from "../../src/controllers/socket";
 
@@ -146,6 +146,11 @@ describe("socket - user status broadcasts", () => {
     const set = await setStatus({ statusMessage: "x".repeat(MAX_STATUS_MESSAGE_LENGTH), statusEmoji: "🎉" });
     assert.equal(set.res.status, 200);
     assert.equal(set.json.statusEmoji, "🎉");
+
+    const mediaGuid = "media:localhost:11111111-1111-4111-8111-111111111111";
+    const custom = emojiToken({ name: "party", mediaGuid, extension: "gif" });
+    assert.equal((await setStatus({ statusEmoji: custom })).json.statusEmoji, custom);
+    assert.equal((await setStatus({ statusEmoji: `${custom}${custom}` })).res.status, 400);
 
     const cleared = await setStatus({ statusMessage: null, statusEmoji: null });
     assert.equal(cleared.res.status, 200);

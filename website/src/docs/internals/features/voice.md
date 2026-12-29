@@ -31,4 +31,4 @@ The microphone chain is `frontend/src/lib/micPipeline.ts` and `micProcessor.ts` 
 
 ## The call panel
 
-The panel holds the call's title, mute, deafen and leave, and a drawer for camera, soundboard, screen share and activities. It turns compact on windows under 860 px tall or 900 px wide. It can be dragged loose, docked again and locked, and its placement is kept on the device (`frontend/src/lib/callBox.ts`). Right-clicking it, or yourself in a call, gives the devices, volumes and input mode.
+The panel holds the call's title, mute, deafen and leave, and a row for camera, soundboard, screen share and activities. It can be dragged loose, docked again and locked, and its placement is kept on the device (`frontend/src/lib/callBox.ts`). Right-clicking it, or yourself in a call, gives the devices, volumes and input mode.

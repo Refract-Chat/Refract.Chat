@@ -15,7 +15,6 @@ import { toEpochMs } from "../lib/utils";
 import ConfigLibrary from "../lib/config";
 import MessageReactionService from "../services/messageReaction";
 import MessageReferenceService from "../services/messageReference";
-import ServerInviteService from "../services/serverInvite";
 import PermissionService from "../services/permission";
 import PollService from "../services/poll";
 import ChannelMemberService from "../services/channelMember";
@@ -46,8 +45,7 @@ import database from "../../models";
 
 /**
  * Fold the aggregated reaction bar, any replied-to or forwarded-from
- * references, and any server invite or poll a message carries, into a page of
- * messages.
+ * references, and any poll a message carries, into a page of messages.
  *
  * One query for the whole page rather than per message - the list loads 50 at
  * a time, and reactions are wanted on every one of them.
@@ -69,10 +67,7 @@ async function attachReactions(
     reactions: reactionsByMessage[message.id] ?? [],
   }));
 
-  const withInvites = await ServerInviteService.attachToMessages(
-    await MessageReferenceService.attachToMessages(withReactions, deleted),
-  );
-  return PollService.attachToMessages(withInvites, viewerId);
+  return PollService.attachToMessages(await MessageReferenceService.attachToMessages(withReactions, deleted), viewerId);
 }
 
 /** Where a message's delivery to other instances stands is for whoever sent it, and instance admins. */
@@ -115,15 +110,6 @@ export default class MessageController {
     options: {
       guid?: string;
       remoteMediaIds?: number[];
-      invitation?: {
-        invite: any;
-        wire: import("@refract-chat/sdk").IFederatedServerInvite;
-        columns: {
-          inviteServerId: number;
-          inviteStatus: import("@refract-chat/sdk").ServerInviteStatus;
-          inviteData: string;
-        };
-      };
     } = {},
   ): Promise<ActionResult<any>> {
     const { content, mediaIds: mediaIdParams, replyToMessageId: replyToParam, urgent } = body ?? {};
@@ -236,14 +222,12 @@ export default class MessageController {
       mediaIds,
       replyToMessageId,
       isUrgent: urgent === true,
-      ...(options.invitation?.columns ?? {}),
     });
 
     // get message with author details and media for socket emit
-    if (options.invitation) await ServerInviteService.bindMessage(options.invitation.invite, message.id);
-    const [messageWithAuthor] = await ServerInviteService.attachToMessages([
-      await MessageReferenceService.attachToMessage(await MessageService.getByIdWithAuthor(message.id)),
-    ]);
+    const messageWithAuthor = await MessageReferenceService.attachToMessage(
+      await MessageService.getByIdWithAuthor(message.id),
+    );
 
     // emit new message to all users who have access to this channel
     await SocketService.emitToChannel(channelId, SocketEventType.CHANNEL_MESSAGE_ADDED, {
@@ -489,12 +473,7 @@ export default class MessageController {
       return refuse("insufficient_permissions", undefined, 403);
     }
 
-    // an invite's text only stands in for its card
-    if (message.inviteServerId) {
-      return refuse("insufficient_permissions", "an invite cannot be edited", 403);
-    }
-
-    // nor can a poll's: people may already have voted on what it asks
+    // people may already have voted on what a poll asks
     if (await PollService.getByMessageId(message.id)) {
       return refuse("insufficient_permissions", "a poll cannot be edited", 403);
     }

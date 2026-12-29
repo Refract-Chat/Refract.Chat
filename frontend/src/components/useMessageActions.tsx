@@ -102,7 +102,7 @@ export function useMessageActions(
 
     const actions: MessageAction[] = [];
 
-    if (message.content?.trim() && !message.invite && !message.inviteServerId && !message.poll) {
+    if (message.content?.trim() && !message.poll) {
       actions.push({
         id: "copy",
         label: "Copy message",
@@ -148,9 +148,9 @@ export function useMessageActions(
 
     // editing is not gated on send_messages - you may still fix a typo in a
     // server channel you have since lost posting rights in - but in a blocked
-    // conversation an edit would be new words reaching the other person. An
-    // invite's or poll's text only stands in for its card, so there is nothing to edit.
-    if (isSettled && isOwn && !messagingBlocked && !message.inviteServerId && !message.poll) {
+    // conversation an edit would be new words reaching the other person. A
+    // poll's text only stands in for its card, so there is nothing to edit.
+    if (isSettled && isOwn && !messagingBlocked && !message.poll) {
       actions.push({
         id: "edit",
         label: "Edit Message",

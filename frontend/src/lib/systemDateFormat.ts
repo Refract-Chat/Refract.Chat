@@ -60,4 +60,12 @@ export function applySystemDateFormat(format: SystemDateFormat | null | undefine
   };
 }
 
-if (typeof window !== "undefined") applySystemDateFormat(window.electronAPI?.dateFormat);
+const systemFormat = typeof window === "undefined" ? null : window.electronAPI?.dateFormat;
+
+/**
+ * The `lang` for every date and time input. The browser draws those itself, in
+ * its own language; the desktop app has them follow `lang` instead (main.ts).
+ */
+export const dateInputLang = systemLocaleTag(systemFormat) ?? undefined;
+
+applySystemDateFormat(systemFormat);

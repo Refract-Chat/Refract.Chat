@@ -7,7 +7,7 @@ What happens in a conversation: messages, mentions, commands, polls and GIFs. Wh
 - **Reactions**: unicode or custom emoji, with `add_reactions`. A message holds up to `servers.maxDistinctReactions` different ones (20 by default).
 - **Replies and forwards** point at another message. A reply whose original is deleted says so. A forward copies the content and attachments, and needs the destination channel's permissions.
 - **Edits and deletes**: the author edits; the author or anyone with `manage_messages` deletes. Pinning needs `manage_pins`.
-- **Markdown** is a subset (code, bold, italic, underline, strikethrough, spoilers, quotes), rendered as React elements, never HTML (`frontend/src/lib/messageMarkdown.ts`).
+- **Markdown** is a subset (code, bold, italic, underline, strikethrough, spoilers, quotes), rendered as React elements, never HTML (`frontend/src/lib/messageMarkdown.ts`). A backslash keeps a mark, or a whole code fence, as typed; an escaped block needs one before each of its two fences.
 - **Attachments** play in place when the browser can decode them (`frontend/src/components/media/`). What may be uploaded is `uploads.attachmentExtensions`.
 - **After a reconnect**, open conversations fetch their newest page and fold in what changed meanwhile (`frontend/src/lib/messageCatchUp.ts`).
 

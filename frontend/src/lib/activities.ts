@@ -1,6 +1,4 @@
-import type { IActivitySession } from "@refract-chat/sdk";
-
-import { instanceWebUrl } from "./federationInstances.ts";
+import { instanceWebUrl, type IActivitySession } from "@refract-chat/sdk";
 
 /**
  * The activity open in each call this client has looked at, shared by every

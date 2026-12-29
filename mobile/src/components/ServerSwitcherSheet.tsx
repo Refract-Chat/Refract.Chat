@@ -1,50 +1,50 @@
-import React from "react";
-import { Pressable, View } from "react-native";
+import React, { useEffect, useRef } from "react";
+import { View } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 
+import type { IServer } from "@refract-chat/sdk";
+
 import { useData } from "../contexts/DataContext";
-import { makeStyles, useTheme } from "../contexts/ThemeContext";
+import { makeStyles } from "../contexts/ThemeContext";
 import type { RootNavigation } from "../navigation/types";
-import { alpha, radius } from "../theme";
-import { Icon } from "./Icon";
+import { MarkAllReadButton } from "./MarkAllReadButton";
 import { ServerRow } from "./ServerRow";
 import { Sheet, SheetScrollView } from "./Sheet";
 import { Text } from "./Text";
-import { Badges } from "./UnreadBadge";
+
+interface ServerSwitcherSheetProps {
+  visible: boolean;
+  onClose: () => void;
+  /** a server was held: called once this sheet has gone, so its menu can open */
+  onOpenMenu: (server: IServer) => void;
+}
 
 /** Every server you're in, with what's new in each; picking one opens it. */
-export function ServerSwitcherSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+export function ServerSwitcherSheet({ visible, onClose, onOpenMenu }: ServerSwitcherSheetProps) {
   const styles = useStyles();
-  const { colors } = useTheme();
   const navigation = useNavigation<RootNavigation>();
-  const { servers, selectedServerId, selectServer, privateChannels, unread } = useData();
+  const { servers, selectedServerId, selectServer, unread } = useData();
+  const held = useRef<IServer | null>(null);
 
-  const directUnread = privateChannels.reduce((total, channel) => total + (unread.channels[channel.id] ?? 0), 0);
-  const directMentions = privateChannels.reduce(
-    (total, channel) => total + (unread.mentions.channels[channel.id] ?? 0),
-    0,
-  );
+  useEffect(() => {
+    if (visible) held.current = null;
+  }, [visible]);
 
   return (
-    <Sheet visible={visible} onClose={onClose} title="Switch to">
+    <Sheet
+      visible={visible}
+      onClose={onClose}
+      onDismiss={() => {
+        const server = held.current;
+        held.current = null;
+        if (server) onOpenMenu(server);
+      }}
+      title="Switch server">
       <SheetScrollView contentContainerStyle={styles.list}>
-        <Pressable
-          onPress={() => {
-            onClose();
-            navigation.navigate("Main", { screen: "Friends" });
-          }}
-          style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}>
-          <View style={styles.friendsIcon}>
-            <Icon name="users" size={20} color={colors.accent} />
-          </View>
-          <View style={styles.text}>
-            <Text style={styles.name}>Friends</Text>
-            <Text style={styles.meta}>Direct messages and group chats</Text>
-          </View>
-          <Badges unread={directUnread} mentions={directMentions} />
-        </Pressable>
-
-        <Text style={styles.heading}>Servers</Text>
+        <View style={styles.header}>
+          <Text style={styles.heading}>Servers</Text>
+          <MarkAllReadButton serverIds={servers.map((server) => server.id)} label="Mark all servers as read" />
+        </View>
         {servers.map((server) => (
           <ServerRow
             key={server.id}
@@ -52,11 +52,14 @@ export function ServerSwitcherSheet({ visible, onClose }: { visible: boolean; on
             selected={server.id === selectedServerId}
             unread={unread.servers[server.id] ?? 0}
             mentions={unread.mentions.servers[server.id] ?? 0}
-            beforeSettings={onClose}
             onPress={() => {
               selectServer(server.id);
               onClose();
               navigation.navigate("Main", { screen: "Server" });
+            }}
+            onLongPress={() => {
+              held.current = server;
+              onClose();
             }}
           />
         ))}
@@ -65,50 +68,18 @@ export function ServerSwitcherSheet({ visible, onClose }: { visible: boolean; on
   );
 }
 
-const useStyles = makeStyles((colors, type) => ({
+const useStyles = makeStyles((_colors, type) => ({
   list: {
     paddingBottom: 8,
     gap: 4,
   },
-  heading: {
-    ...type.label,
-    paddingHorizontal: 8,
-    paddingTop: 14,
-    paddingBottom: 6,
-  },
-  row: {
+  header: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
-    minHeight: 60,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    borderRadius: radius.xl,
-    borderWidth: 1,
-    borderColor: "transparent",
+    justifyContent: "space-between",
+    paddingLeft: 8,
   },
-  rowPressed: {
-    backgroundColor: colors.surface,
-  },
-  friendsIcon: {
-    width: 42,
-    height: 42,
-    borderRadius: 13,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: alpha(colors.accent, 0.14),
-  },
-  text: {
-    flex: 1,
-    minWidth: 0,
-    gap: 2,
-  },
-  name: {
-    color: colors.text,
-    fontSize: 15,
-    fontWeight: "600",
-  },
-  meta: {
-    ...type.tiny,
+  heading: {
+    ...type.label,
   },
 }));

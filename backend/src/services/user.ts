@@ -884,18 +884,6 @@ export default class UserService {
       transaction,
     });
     await database.MessageReaction.destroy({ where: { createdBy: userId }, transaction });
-    const invites = await database.ServerInvite.findAll({
-      where: { [Op.or]: [{ inviterId: userId }, { inviteeId: userId }] },
-      transaction,
-    });
-    const inviteMessageIds = invites.map((invite) => invite.messageId).filter(Boolean);
-    if (inviteMessageIds.length) {
-      await database.Message.update({ inviteStatus: "cancelled" }, { where: { id: inviteMessageIds }, transaction });
-    }
-    await database.ServerInvite.destroy({
-      where: { [Op.or]: [{ inviterId: userId }, { inviteeId: userId }] },
-      transaction,
-    });
 
     // Shared content survives with no author, including attachments, emoji,
     // polls and pins. Never transfer authorship to the deleting administrator.

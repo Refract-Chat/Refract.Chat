@@ -111,7 +111,7 @@ export function configureReview(control: any) {
     { id: 11, initiatorId: 2, recipientId: 1, status: "PENDING", user: { id: 2, guid: "peer", username: "peer" } },
   ];
   Object.assign(api.friends, { getIncomingFriendRequests: async () => ({ requests: control.incomingRequests }) });
-  // friends for the invite dialog to list; each already has an invite waiting, so another is refused
+  // friends for the invite dialog to list; the first invite to each is refused, and the next is sent
   control.befriendInvited = async (users: { id: number; username: string }[]) => {
     const friendships = users.map((user) => ({
       id: user.id,
@@ -121,9 +121,13 @@ export function configureReview(control: any) {
       user,
     }));
     Object.assign(api.friends, { getFriends: async () => ({ friendships }) });
+    control.invites = [];
     Object.assign(api.server, {
-      sendInvite: async () => {
-        throw { response: { status: 409, data: { success: false, error: { code: "invite_already_sent" } } } };
+      sendInvite: async (...invite: unknown[]) => {
+        control.invites.push(invite);
+        if (control.invites.length > 1) return {};
+        const error = { code: "messaging_not_allowed", message: `${users[0].username} takes no messages from you.` };
+        throw { response: { status: 403, data: { success: false, error } } };
       },
     });
     await friendStore.refreshFriends();

@@ -22,6 +22,7 @@
  */
 
 import {
+  LITERAL_PATTERN_SOURCE,
   parseEmojis,
   parseGifs,
   parseLinks,
@@ -54,7 +55,6 @@ export type BlockNode =
 
 // longest markers first so `**` is not mistaken for two `*`
 const INLINE_MARKERS: { marker: string; type: InlineNode["type"] }[] = [
-  { marker: "```", type: "code" },
   { marker: "***", type: "bold" },
   { marker: "**", type: "bold" },
   { marker: "__", type: "underline" },
@@ -63,6 +63,10 @@ const INLINE_MARKERS: { marker: string; type: InlineNode["type"] }[] = [
   { marker: "*", type: "italic" },
   { marker: "_", type: "italic" },
 ];
+
+// blocks are taken out before inline text is read, so a fence left in it is
+// escaped or unclosed: three literal backticks
+const FENCE = "```";
 
 // what the marks are written with
 const MARK_CHARACTERS = "*_~|`";
@@ -83,8 +87,8 @@ function pairableMarks(text: string): ReadonlySet<string> {
  *
  * A backslash is an escape only in front of something it stops being read as
  * formatting: a mark's character, a mention, emoji or GIF token, a link, or a
- * quote's `>`. Anywhere else it is a backslash and shows as typed, however
- * many there are, so `C:\Users\name` and `\\server\share` keep every one.
+ * quote's `>`. One escapes a whole ``` fence. Anywhere else it is a backslash
+ * and shows as typed, however many there are, so `C:\Users\name` and `\\server\share` keep every one.
  */
 export function parseInline(text: string): InlineNode[] {
   return parseRun(text, pairableMarks(text), false);
@@ -105,8 +109,8 @@ function parseRun(text: string, pairable: ReadonlySet<string>, closed: boolean):
   // a GIF's path or a url can hold `_` or `*`, which must never close a mark
   // opened outside it
   // nor can inline code, which stays literal: `a || b` inside a spoiler keeps it open
-  const codeSpans = Array.from(text.matchAll(/\\[\s\S]|`[^`]+`/g))
-    .filter((match) => match[0].startsWith("`"))
+  const codeSpans = Array.from(text.matchAll(/\\(?:```|[\s\S])|```|`[^`]+`/g))
+    .filter((match) => match[0].startsWith("`") && match[0] !== FENCE)
     .map((match) => ({ start: match.index!, end: match.index! + match[0].length }));
   const tokens = [...gifs.values(), ...emojis.values(), ...links.values(), ...codeSpans];
   const isInsideToken = (position: number) => tokens.some((token) => position >= token.start && position < token.end);
@@ -213,9 +217,16 @@ function parseRun(text: string, pairable: ReadonlySet<string>, closed: boolean):
       } else {
         // read in pairs: each pair is one backslash, and one left over makes the next character literal
         buffer += "\\".repeat(Math.floor(backslashes / 2));
-        if (backslashes % 2 === 1) buffer += text[next];
-        index = next + (backslashes % 2);
+        const escaped = backslashes % 2 === 0 ? "" : text.startsWith(FENCE, next) ? FENCE : text[next];
+        buffer += escaped;
+        index = next + escaped.length;
       }
+      continue;
+    }
+
+    if (text.startsWith(FENCE, index)) {
+      buffer += FENCE;
+      index += FENCE.length;
       continue;
     }
 
@@ -231,9 +242,7 @@ function parseRun(text: string, pairable: ReadonlySet<string>, closed: boolean):
       }
     }
 
-    let marker = INLINE_MARKERS.find(
-      (candidate) => candidate.marker !== "```" && text.startsWith(candidate.marker, index),
-    );
+    let marker = INLINE_MARKERS.find((candidate) => text.startsWith(candidate.marker, index));
 
     if (marker?.marker === "***") {
       const boldClose = findClose("**", index + 3);
@@ -281,21 +290,20 @@ function parseRun(text: string, pairable: ReadonlySet<string>, closed: boolean):
   return nodes;
 }
 
-// code, which keeps its characters literally
-const CODE_PATTERN = /```[\s\S]*?```|`[^`\n]*`/g;
+const LITERAL_PATTERN = new RegExp(LITERAL_PATTERN_SOURCE, "g");
 
 /**
  * Hide `text` behind a spoiler, as `/spoiler` and the composer's menu do.
  *
  * A pipe inside would otherwise close the spoiler early and show the rest, so
- * every pipe outside code is escaped. Backslashes at the very end are doubled:
- * the closing mark reads them in pairs, and an odd one would escape it.
+ * every pipe outside code is escaped, unless it already is. Backslashes at the
+ * very end are doubled: the closing mark reads them in pairs, and an odd one would escape it.
  */
 export function wrapSpoiler(text: string): string {
   let escaped = "";
   let cursor = 0;
   const escapeProse = (prose: string) => prose.replace(/\|/g, "\\|");
-  for (const match of text.matchAll(CODE_PATTERN)) {
+  for (const match of text.matchAll(LITERAL_PATTERN)) {
     escaped += escapeProse(text.slice(cursor, match.index)) + match[0];
     cursor = match.index! + match[0].length;
   }

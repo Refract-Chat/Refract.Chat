@@ -21,7 +21,6 @@ import {
 import database from "../../models";
 const {
   Server,
-  ServerInvite,
   ServerRole,
   ServerMember,
   ServerMemberRole,
@@ -803,10 +802,7 @@ export default class FederationServers {
   }
 
   /** Forget a copied server entirely, telling whoever of ours was still in it. */
-  static async dropCopy(serverId: number, removed = false) {
-    // Keep the local numeric server/invitation identities for DM history and
-    // answer retries after leaving. They grant no membership or channel access.
-    if (!removed && (await ServerInvite.count({ where: { serverId } }))) return;
+  static async dropCopy(serverId: number) {
     const deleted = await ServerDeletionService.deleteServer(serverId);
     if (deleted) await ServerDeletionService.announce(deleted, null);
   }
@@ -822,7 +818,7 @@ export default class FederationServers {
   private static async removeMembersNow(instance: any, serverGuid: GUID, userGuids: GUID[] | null) {
     const server = await Server.findOne({ where: { guid: serverGuid, instanceId: instance.id } });
     if (!server) return;
-    if (userGuids === null) return this.dropCopy(server.id, true);
+    if (userGuids === null) return this.dropCopy(server.id);
 
     const ids = [...(await FederationShadows.userIdsByGuid(userGuids)).values()];
     for (const userId of ids) {

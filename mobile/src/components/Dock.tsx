@@ -14,7 +14,6 @@ import { Icon, type IconName } from "./Icon";
 import { Text } from "./Text";
 
 const ICONS: Record<keyof TabParamList, IconName> = {
-  Home: "home",
   Server: "layout-grid",
   Friends: "users",
   Settings: "settings",
@@ -60,17 +59,27 @@ export function Dock({ state, descriptors, navigation }: BottomTabBarProps) {
             if (!focused && !event.defaultPrevented) navigation.navigate(route.name, route.params);
           };
 
+          // tapped again, the server tab opens the switcher (ServerScreen)
+          const switches = route.name === "Server" && focused && servers.length > 1;
+
           // the server tab wears the open server's glyph
           const glyph =
             route.name === "Server" && tabServer ? (
-              <View style={[styles.glyph, callServer && styles.glyphLive]}>
-                <Avatar
-                  name={tabServer.name}
-                  media={tabServer.icon}
-                  color={tabServer.color}
-                  shape="rounded"
-                  size={21}
-                />
+              <View>
+                <View style={[styles.glyph, callServer && styles.glyphLive]}>
+                  <Avatar
+                    name={tabServer.name}
+                    media={tabServer.icon}
+                    color={tabServer.color}
+                    shape="rounded"
+                    size={21}
+                  />
+                </View>
+                {switches ? (
+                  <View style={styles.switches}>
+                    <Icon name="chevrons-up-down" size={12} color={tint} />
+                  </View>
+                ) : null}
               </View>
             ) : (
               <Icon name={ICONS[route.name as keyof TabParamList] ?? "layout-grid"} size={19} color={tint} />
@@ -84,6 +93,7 @@ export function Dock({ state, descriptors, navigation }: BottomTabBarProps) {
               accessibilityRole="tab"
               accessibilityState={{ selected: focused }}
               accessibilityLabel={label}
+              accessibilityHint={switches ? "Switches server" : undefined}
               style={({ pressed }) => [
                 styles.item,
                 focused && styles.itemActive,
@@ -123,6 +133,15 @@ const useStyles = makeStyles((colors) => ({
   },
   glyphLive: {
     borderColor: colors.online,
+  },
+  // beside the glyph without moving it off centre; on its left, as the unread badge is on the right
+  switches: {
+    position: "absolute",
+    top: 0,
+    bottom: 0,
+    right: "100%",
+    marginRight: 3,
+    justifyContent: "center",
   },
   dock: {
     flexDirection: "row",

@@ -37,8 +37,3 @@ export function mentionLabel(
   if (mention.type === "user") return userName(mention.id!) ?? `user-${mention.id}`;
   return roles.find((role) => role.id === mention.id)?.name ?? `role-${mention.id}`;
 }
-export function findMentionQuery(text: string, caret: number) {
-  const match = /(?:^|\s)@([^@\n<>]*)$/.exec(text.slice(0, caret));
-  if (!match || match[1].length > 60) return null;
-  return { term: match[1].toLowerCase(), start: caret - match[1].length - 1, end: caret };
-}

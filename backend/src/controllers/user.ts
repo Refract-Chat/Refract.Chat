@@ -16,7 +16,7 @@ import {
   MAX_ENTRANCE_SOUNDS,
   isHotkeyBindings,
   MAX_PINNED_REACTIONS,
-  MAX_STATUS_EMOJI_LENGTH,
+  isStatusEmoji,
   MAX_STATUS_MESSAGE_LENGTH,
   SPELLCHECK_LANGUAGES,
   PUSH_IDLE_MINUTE_CHOICES,
@@ -341,11 +341,7 @@ export default class UserController {
           `statusMessage must be text of at most ${MAX_STATUS_MESSAGE_LENGTH} characters`,
         );
       }
-      if (
-        statusEmoji !== undefined &&
-        statusEmoji !== null &&
-        (typeof statusEmoji !== "string" || statusEmoji.length > MAX_STATUS_EMOJI_LENGTH)
-      ) {
+      if (statusEmoji !== undefined && statusEmoji !== null && !isStatusEmoji(statusEmoji)) {
         return sendError(response, "invalid_parameters", "statusEmoji must be a single emoji");
       }
 

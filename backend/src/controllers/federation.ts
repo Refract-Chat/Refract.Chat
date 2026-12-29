@@ -28,7 +28,6 @@ import TokenService from "../services/token";
 import { announceMemberJoined } from "./server";
 import InviteLinkService, { InviteLinkError } from "../services/inviteLink";
 import ServerMemberService from "../services/serverMember";
-import ServerInviteService from "../services/serverInvite";
 import PermissionService from "../services/permission";
 import AuditLogService from "../services/auditLog";
 import SocketService from "../services/socket";
@@ -143,80 +142,6 @@ export default class FederationController {
     }
   };
 
-  static issueDirectedInvite = async (request: Request, response: Response, next: NextFunction) => {
-    try {
-      const user = actor(request, response);
-      if (!user) return;
-      const server = await Server.findOne({ where: { guid: String(request.params.guid), instanceId: null } });
-      if (!server) return sendError(response, "server_not_found", undefined, 404);
-      const invitee = await FederationShadows.resolveUser(request.federation!.instance, request.body.inviteeGuid);
-      if (!invitee) return sendError(response, "user_not_found", undefined, 404);
-      const issued = await ServerInviteService.issue(server.id, user.id, invitee.id, request.body.requestId);
-      if ("problem" in issued)
-        return sendError(response, issued.problem.code, issued.problem.message, issued.problem.status);
-      response.json({ invite: issued.wire });
-    } catch (error) {
-      next(error);
-    }
-  };
-
-  static readDirectedInvite = async (request: Request, response: Response, next: NextFunction) => {
-    try {
-      const user = actor(request, response);
-      if (!user) return;
-      const invite = await ServerInviteService.readOwn(String(request.params.guid), user.id);
-      if (!invite) return sendError(response, "invite_not_found", undefined, 404);
-      response.json({ invite: await ServerInviteService.toWire(invite) });
-    } catch (error) {
-      next(error);
-    }
-  };
-
-  static answerDirectedInvite = async (request: Request, response: Response, next: NextFunction) => {
-    try {
-      const user = actor(request, response);
-      if (!user) return;
-      const invite = await ServerInviteService.readOwn(String(request.params.guid), user.id);
-      if (!invite || invite.inviteeId !== user.id) return sendError(response, "invite_not_found", undefined, 404);
-      const accepted = request.params.action === "accept";
-      const result = accepted
-        ? await ServerInviteService.accept(invite.id, user.id)
-        : await ServerInviteService.decline(invite.id, user.id);
-      for (const card of result.resolved ?? [])
-        await SocketService.emitToChannel(card.channelId, SocketEventType.CHANNEL_MESSAGE_INVITE_UPDATED, card);
-      if ("problem" in result)
-        return sendError(response, result.problem.code, result.problem.message, result.problem.status);
-      if (accepted && result.joined) {
-        const member = await ServerMemberService.checkMembership(result.serverId, user.id);
-        await announceMemberJoined(result.serverId, member, UserService.transformToStandard(user));
-      }
-      await invite.reload();
-      const described = accepted
-        ? await FederationServers.describeFor(invite.serverId, request.federation!.instance.baseUrl)
-        : null;
-      if (accepted && !described) return sendError(response, "server_not_found", undefined, 404);
-      response.json({ invite: await ServerInviteService.toWire(invite), ...(described ?? {}) });
-    } catch (error) {
-      next(error);
-    }
-  };
-
-  static cancelDirectedInvite = async (request: Request, response: Response, next: NextFunction) => {
-    try {
-      const user = actor(request, response);
-      if (!user) return;
-      const invite = await ServerInviteService.readOwn(String(request.params.guid), user.id);
-      if (!invite || invite.inviterId !== user.id) return sendError(response, "invite_not_found", undefined, 404);
-      const result = await ServerInviteService.cancel(invite.id, user.id);
-      if ("problem" in result)
-        return sendError(response, result.problem.code, result.problem.message, result.problem.status);
-      for (const card of result.resolved)
-        await SocketService.emitToChannel(card.channelId, SocketEventType.CHANNEL_MESSAGE_INVITE_UPDATED, card);
-      response.json({ invite: await ServerInviteService.toWire(result.invite) });
-    } catch (error) {
-      next(error);
-    }
-  };
   /** `/.well-known/refract.json`: who we are, where to reach us, and the key we sign with. */
   static wellKnown = async (request: Request, response: Response, next: NextFunction) => {
     try {
@@ -670,7 +595,7 @@ export default class FederationController {
       const channel = await ownChannel(String(request.params.guid));
       const permissions = channel ? await channelAccess(channel, user.id) : null;
       if (!channel || permissions === null) return sendError(response, "channel_not_found", undefined, 404);
-      const { guid, content, replyToGuid, urgent, attachments, inviteGuid } = request.body;
+      const { guid, content, replyToGuid, urgent, attachments } = request.body;
       const stored = async () => {
         const existing = await Message.findOne({ where: { guid } });
         if (!existing) return null;
@@ -684,12 +609,6 @@ export default class FederationController {
       if (!hasChannelPermission(permissions, "send_messages")) {
         return sendError(response, "insufficient_permissions", undefined, 403);
       }
-      const invitation = inviteGuid
-        ? await ServerInviteService.forMessage(request.federation!.instance, channel, user.id, inviteGuid)
-        : undefined;
-      if (invitation && invitation.wire.status !== "pending")
-        return sendError(response, "invite_not_found", undefined, 404);
-      if (invitation?.invite.messageId) return sendError(response, "invite_already_sent", undefined, 409);
       const reply = replyToGuid
         ? await Message.findOne({ where: { guid: replyToGuid, channelId: channel.id }, attributes: ["id"] })
         : null;
@@ -708,7 +627,7 @@ export default class FederationController {
             replyToMessageId: reply?.id ?? null,
             urgent,
           },
-          { guid, remoteMediaIds: files.map((file) => file.id), invitation },
+          { guid, remoteMediaIds: files.map((file) => file.id) },
         );
       } catch (error) {
         // the same message twice at once: the other try stored it

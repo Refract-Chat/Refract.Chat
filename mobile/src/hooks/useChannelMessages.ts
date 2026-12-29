@@ -6,11 +6,9 @@ import {
   createTypingTracker,
   foldQueuedMessages,
   MESSAGE_PAGE_SIZE,
-  parseMessageEvent,
   queuedMessageRow,
   SocketEventType,
   toApiErrorResponse,
-  withInvite,
   withQueuedMessage,
   withQueuedMessageUpdate,
   withReactionViewer,
@@ -383,14 +381,6 @@ export function useChannelMessages(
           );
         },
       ),
-
-      socket.on(SocketEventType.CHANNEL_MESSAGE_INVITE_UPDATED, (payload: unknown) => {
-        const event = parseMessageEvent("inviteUpdated", payload);
-        if (!event || (event.channelId !== null && !here(event.channelId))) return;
-        setMessages((previous) =>
-          previous.map((message) => (message.id === event.messageId ? withInvite(message, event.invite) : message)),
-        );
-      }),
 
       socket.on(SocketEventType.CHANNEL_MESSAGE_DELETED, (payload: { channelId?: number; messageId?: number }) => {
         if (payload?.channelId !== undefined && !here(payload.channelId)) return;

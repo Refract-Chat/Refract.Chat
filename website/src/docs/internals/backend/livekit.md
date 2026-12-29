@@ -53,7 +53,7 @@ A deafened person always shows as muted too. Bots may use the same route in thei
 
 ## Voice AFK indicator
 
-Server Settings → Overview has a Voice AFK timer: Off, 1, 5 (default), 10, 15, 30 or 60 minutes (`afkTimeoutSeconds`). Web and desktop clients report `isAfk` through `PATCH /api/v1/livekit/afk/:channelId`; it shows as an icon beside mute and deafen, survives reconciliation, and clears when the timer is off. Keyboard, pointer, touch, wheel and microphone activity in Refract resets it. AFK doesn't move, mute or change anyone's status. Private calls use five minutes.
+Server Settings → Overview has a Voice AFK timer: Off, 1, 5 (default), 10, 15, 30 or 60 minutes (`afkTimeoutSeconds`). Web and desktop clients report `isAfk` through `PATCH /api/v1/livekit/afk/:channelId`; every app, mobile included, shows it as a faded person with an icon before the name. It survives reconciliation, and clears when the timer is off. Keyboard, pointer, touch, wheel and microphone activity in Refract resets it. AFK doesn't move, mute or change anyone's status. Private calls use five minutes.
 
 ## Soundboard
 

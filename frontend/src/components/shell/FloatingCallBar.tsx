@@ -5,13 +5,11 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type ComponentProps,
   type CSSProperties,
   type PointerEvent,
 } from "react";
 import {
-  AudioLines,
-  ChevronDown,
-  ChevronUp,
   CornerDownLeft,
   Gamepad2,
   GripVertical,
@@ -21,11 +19,12 @@ import {
   LockOpen,
   Mic,
   MicOff,
+  MonitorCog,
   MonitorUp,
   MonitorX,
+  Music2,
   PanelBottom,
   PhoneOff,
-  Settings,
   SignalHigh,
   SignalLow,
   SignalMedium,
@@ -41,12 +40,10 @@ import { useOpenConversation } from "../../hooks/useOpenConversation";
 import { useLiveChannel } from "../../hooks/useLiveChannels";
 import {
   CALL_BOX_STORAGE_KEY,
-  COMPACT_CALL_BOX_QUERY,
   fitCallBox,
   isNearCallBoxSlot,
   parseCallBoxPlacement,
   type CallBoxPlacement,
-  type CallBoxSize,
 } from "../../lib/callBox";
 import { callName, callStatus, callTitle, canUseCallSoundboard, hasCall } from "../../lib/callBar";
 import { callBarAnchor } from "../../lib/floatingPlayer";
@@ -63,14 +60,13 @@ import {
   ContextMenu,
   ContextMenuContent,
   ContextMenuItem,
-  ContextMenuRadioGroup,
-  ContextMenuRadioItem,
   ContextMenuSeparator,
   ContextMenuSub,
   ContextMenuSubContent,
   ContextMenuSubTrigger,
   ContextMenuTrigger,
 } from "../ui/context-menu";
+import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 import { useChannel } from "../../hooks/useChannels";
 import { useConversations } from "../../hooks/useConversations";
 import { usePermissions } from "../../hooks/usePermissions";
@@ -95,15 +91,38 @@ function savePlacement(placement: CallBoxPlacement) {
   }
 }
 
-function subscribeCompact(onChange: () => void) {
-  const media = window.matchMedia(COMPACT_CALL_BOX_QUERY);
-  media.addEventListener("change", onChange);
-  return () => media.removeEventListener("change", onChange);
-}
-
 function subscribeFullscreen(onChange: () => void) {
   document.addEventListener("fullscreenchange", onChange);
   return () => document.removeEventListener("fullscreenchange", onChange);
+}
+
+/**
+ * One of the panel's icon buttons, named by a tooltip. The rest of its props
+ * go to the button, so a popover or menu can use it as its trigger.
+ */
+function CallButton({
+  label,
+  tooltip = label,
+  ...props
+}: Omit<ComponentProps<"button">, "aria-label" | "title"> & {
+  label: string;
+  /** what the tooltip says, where that is more than the button's name */
+  tooltip?: string;
+}) {
+  return (
+    <Tooltip delayDuration={200} disableHoverableContent>
+      <TooltipTrigger asChild>
+        {/* a disabled button gets no pointer events, so the browser shows its title instead */}
+        <button type="button" {...props} aria-label={label} title={props.disabled ? tooltip : undefined} />
+      </TooltipTrigger>
+      <TooltipContent
+        side="top"
+        sideOffset={5}
+        className="modern-call-tooltip border border-border bg-popover text-popover-foreground">
+        {tooltip}
+      </TooltipContent>
+    </Tooltip>
+  );
 }
 
 /**
@@ -111,9 +130,8 @@ function subscribeFullscreen(onChange: () => void) {
  * CallRoom (components/LiveKitBridge).
  *
  * From the bottom up: the call's title, which returns to it when clicked and
- * moves the panel when dragged; mute, deafen and leave; then the media
- * drawer - camera, soundboard, screen and activities. Compact, for windowed
- * and small screens, keeps the drawer shut until asked for.
+ * moves the panel when dragged; mute, deafen and leave; then the media row:
+ * camera, soundboard, screen and activities.
  *
  * The panel docks in its slot above the navigation dock. Dragged by its title
  * it floats wherever it is dropped, and docks again when dropped near the
@@ -122,7 +140,7 @@ function subscribeFullscreen(onChange: () => void) {
  * conversation and stays where it was.
  *
  * Right-clicking it gives the call's devices and volumes, and the panel's own
- * options (its lock and size) in a submenu. Right-clicked on the microphone,
+ * options (its lock and docking) in a submenu. Right-clicked on the microphone,
  * the menu also switches between voice activity and push to talk.
  */
 export function FloatingCallBar() {
@@ -178,14 +196,12 @@ export function FloatingCallBar() {
     () => document.fullscreenElement !== null,
     () => false,
   );
-  const compactWindow = useSyncExternalStore(subscribeCompact, () => window.matchMedia(COMPACT_CALL_BOX_QUERY).matches);
   const [audioMenuOpen, setAudioMenuOpen] = useState(false);
   // whether the right-click that opened the menu was on the microphone
   const [menuOnMicrophone, setMenuOnMicrophone] = useState(false);
   const microphoneRef = useRef<HTMLButtonElement>(null);
   const [placement, setPlacement] = useState(readPlacement);
   const current = useRef(placement);
-  const [drawerOpen, setDrawerOpen] = useState(false);
   // while dragging: where the panel is, and whether letting go docks it
   const [dragging, setDraggingState] = useState<{ position: Position; docking: boolean } | null>(null);
   const draggingNow = useRef(dragging);
@@ -207,8 +223,6 @@ export function FloatingCallBar() {
   const keyboardOrigin = useRef<CallBoxPlacement | null>(null);
   const lastName = useRef<{ id: number; name: string } | null>(null);
 
-  const compact = placement.size === "compact" || (placement.size === "auto" && compactWindow);
-  const showDrawer = !compact || drawerOpen;
   const floating = dragging !== null || !placement.docked;
   const position = dragging?.position ?? (placement.docked ? null : placement.position);
 
@@ -418,7 +432,6 @@ export function FloatingCallBar() {
     const from = measuredPosition();
     update({ ...current.current, docked: false, position: fit({ left: from.left + dx, top: from.top + dy }) });
   };
-  const setSize = (size: CallBoxSize) => update({ ...current.current, size });
 
   const style: CSSProperties | undefined = position
     ? { left: position.left, top: position.top, bottom: "auto" }
@@ -429,27 +442,22 @@ export function FloatingCallBar() {
       serverId={callSoundboard.serverId}
       align="start"
       trigger={
-        <button
-          type="button"
-          disabled={!canUseCallSoundboard(callSoundboard, isConnected)}
-          aria-label="Soundboard"
-          title="Soundboard">
-          <AudioLines size={15} />
-        </button>
+        <CallButton label="Soundboard" disabled={!canUseCallSoundboard(callSoundboard, isConnected)}>
+          <Music2 size={15} />
+        </CallButton>
       }
     />
   ) : (
-    <button
-      type="button"
+    <CallButton
+      label="Soundboard"
       disabled
-      aria-label="Soundboard"
-      title={
+      tooltip={
         callSoundboard
           ? "You can't use the soundboard in this channel"
           : "The soundboard is only in server voice channels"
       }>
-      <AudioLines size={15} />
-    </button>
+      <Music2 size={15} />
+    </CallButton>
   );
 
   return (
@@ -461,7 +469,6 @@ export function FloatingCallBar() {
             className="modern-call-bar"
             data-layout="fusion"
             data-floating-call-bar
-            data-call-size={compact ? "compact" : "full"}
             data-call-docked={!floating}
             data-dragging={dragging ? true : undefined}
             data-dock-hover={anchor.hover || undefined}
@@ -481,36 +488,24 @@ export function FloatingCallBar() {
                     event.clientY <= bounds.bottom),
               );
             }}>
-            {/* the media drawer: inline when the panel is full size, behind the toggle when compact */}
-            <div
-              id="call-media-drawer"
-              className="modern-call-drawer"
-              role="group"
-              aria-label="Media"
-              hidden={!showDrawer}>
-              <button
-                type="button"
+            <div className="modern-call-media" role="group" aria-label="Media">
+              <CallButton
+                label={isCameraEnabled ? "Turn camera off" : "Turn camera on"}
                 // The camera pipeline requests focus after publication succeeds.
                 onClick={() => void toggleCamera()}
                 disabled={!isConnected}
-                aria-pressed={isCameraEnabled}
-                aria-label={isCameraEnabled ? "Turn camera off" : "Turn camera on"}
-                title={isCameraEnabled ? "Turn camera off" : "Turn camera on"}>
-                {isCameraEnabled ? <VideoOff size={15} /> : <Video size={15} />}
-              </button>
+                aria-pressed={isCameraEnabled}>
+                {isCameraEnabled ? <Video size={15} /> : <VideoOff size={15} />}
+              </CallButton>
               {soundboardButton}
               <ScreenShareSettingsPopover
                 isSharing={isScreenSharing}
                 onStarted={focusCall}
                 align="start"
                 trigger={
-                  <button
-                    type="button"
-                    disabled={!isConnected}
-                    aria-label={isScreenSharing ? "Stream settings" : "Share screen"}
-                    title={isScreenSharing ? "Stream settings" : "Share screen"}>
-                    {isScreenSharing ? <Settings size={15} /> : <MonitorUp size={15} />}
-                  </button>
+                  <CallButton label={isScreenSharing ? "Stream settings" : "Share screen"} disabled={!isConnected}>
+                    {isScreenSharing ? <MonitorCog size={15} /> : <MonitorUp size={15} />}
+                  </CallButton>
                 }
               />
               {connectedChannelId != null && isConnected ? (
@@ -518,77 +513,45 @@ export function FloatingCallBar() {
                   channelId={connectedChannelId}
                   onStarted={focusCall}
                   trigger={
-                    <button type="button" aria-label="Activities" title="Activities">
+                    <CallButton label="Activities">
                       <Gamepad2 size={15} />
-                    </button>
+                    </CallButton>
                   }
                 />
               ) : (
-                <button type="button" disabled aria-label="Activities" title="Activities">
+                <CallButton label="Activities" disabled>
                   <Gamepad2 size={15} />
-                </button>
+                </CallButton>
               )}
               {/* a full-width row of its own, so the grid above stays even */}
               {isScreenSharing && (
                 <ScreenShareContextMenu>
-                  <button
-                    type="button"
+                  <CallButton
+                    label="End stream"
                     className="modern-call-end-stream"
-                    onClick={() => void stopScreenShare()}
-                    aria-label="End stream"
-                    title="End stream">
+                    onClick={() => void stopScreenShare()}>
                     <MonitorX size={15} />
-                  </button>
+                  </CallButton>
                 </ScreenShareContextMenu>
               )}
             </div>
             <div className="modern-call-primary" role="group" aria-label="Call">
-              <button
+              <CallButton
                 ref={microphoneRef}
-                type="button"
+                label={isMicrophoneEnabled ? "Mute microphone" : "Unmute microphone"}
+                tooltip={heldMute ? "Muted while you hold your push to mute key" : undefined}
                 onClick={() => void toggleMicrophone()}
                 disabled={!isConnected}
                 aria-pressed={!isMicrophoneEnabled}
-                aria-label={isMicrophoneEnabled ? "Mute microphone" : "Unmute microphone"}
-                data-held-mute={heldMute ? "" : undefined}
-                title={
-                  heldMute
-                    ? "Muted while you hold your push to mute key"
-                    : isMicrophoneEnabled
-                      ? "Mute microphone"
-                      : "Unmute microphone"
-                }>
+                data-held-mute={heldMute ? "" : undefined}>
                 {isMicrophoneEnabled && !heldMute ? <Mic size={15} /> : <MicOff size={15} />}
-              </button>
-              <button
-                type="button"
-                onClick={toggleDeafen}
-                aria-pressed={isDeafened}
-                aria-label={isDeafened ? "Undeafen" : "Deafen"}
-                title={isDeafened ? "Undeafen" : "Deafen"}>
+              </CallButton>
+              <CallButton label={isDeafened ? "Undeafen" : "Deafen"} onClick={toggleDeafen} aria-pressed={isDeafened}>
                 {isDeafened ? <HeadphoneOff size={15} /> : <Headphones size={15} />}
-              </button>
-              {compact && (
-                <button
-                  type="button"
-                  className="modern-call-drawer-toggle"
-                  onClick={() => setDrawerOpen((open) => !open)}
-                  aria-expanded={drawerOpen}
-                  aria-controls="call-media-drawer"
-                  aria-label={drawerOpen ? "Fewer call controls" : "More call controls"}
-                  title={drawerOpen ? "Fewer call controls" : "Camera, soundboard, screen and activities"}>
-                  {drawerOpen ? <ChevronDown size={15} /> : <ChevronUp size={15} />}
-                  {isScreenSharing && !drawerOpen && <i className="modern-call-live-dot" aria-hidden="true" />}
-                </button>
-              )}
-              <button
-                type="button"
-                className="modern-call-disconnect"
-                onClick={leaveRTC}
-                aria-label="Disconnect"
-                title="Leave call">
+              </CallButton>
+              <CallButton label="Disconnect" tooltip="Leave call" className="modern-call-disconnect" onClick={leaveRTC}>
                 <PhoneOff size={15} />
-              </button>
+              </CallButton>
             </div>
             {/* the title at the bottom of the stack: what the call is, and the handle the panel moves by */}
             <div className="modern-call-title">
@@ -703,20 +666,6 @@ export function FloatingCallBar() {
                       Dock in the corner
                     </ContextMenuItem>
                   )}
-                  <ContextMenuSeparator />
-                  <ContextMenuRadioGroup
-                    value={placement.size}
-                    onValueChange={(value) => setSize(value as CallBoxSize)}>
-                    <ContextMenuRadioItem value="auto" className="cursor-pointer">
-                      Size to fit the window
-                    </ContextMenuRadioItem>
-                    <ContextMenuRadioItem value="compact" className="cursor-pointer">
-                      Compact
-                    </ContextMenuRadioItem>
-                    <ContextMenuRadioItem value="full" className="cursor-pointer">
-                      Full
-                    </ContextMenuRadioItem>
-                  </ContextMenuRadioGroup>
                 </ContextMenuSubContent>
               </ContextMenuSub>
             </>

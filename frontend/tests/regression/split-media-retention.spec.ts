@@ -27,8 +27,6 @@ test("a media handover keeps the right server conversation mounted while its own
   // must now load without replacing the mounted reader with a loading screen.
   await page.evaluate(() => (window as any).shellHarness.deferServerChannels(1));
   const controls = page.getByRole("region", { name: "Persistent call controls" });
-  const more = controls.getByRole("button", { name: "More call controls", exact: true });
-  if (await more.isVisible()) await more.click();
   await controls.getByRole("button", { name: "Turn camera on", exact: true }).click();
   await expect
     .poll(() =>

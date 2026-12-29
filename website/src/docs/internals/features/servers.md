@@ -13,8 +13,8 @@ Roles, channels, joining, and moderation in a server. The permission model itsel
 
 ## Joining
 
-- **Invite cards**: a member with `create_invites` sends a friend a card in a direct message, which they accept or decline (`backend/src/services/serverInvite.ts`).
 - **Invite links** have an optional expiry and use limit, and a 10-character code opened at `/invite/:code` (`backend/src/services/inviteLink.ts`). Anyone with a link can join, friend or not. People see their own links; `manage_invites` sees and revokes everyone's.
+- **Inviting a friend** (`create_invites`) sends them a direct message with a new link for one use, good for 7 days (`sendInvite` in the SDK). Any invite link in a message is drawn as a card with a join button. One to an instance you have no server or friend on is looked up only when you ask, since that tells the instance who did.
 - Nobody is put in a server without choosing to join, except into the instance's default server when they sign up (`servers.joinDefault`).
 
 ## Owning and leaving

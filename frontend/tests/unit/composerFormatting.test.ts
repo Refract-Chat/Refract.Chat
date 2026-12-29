@@ -193,6 +193,10 @@ describe("composer code blocks", () => {
     assert.equal(codeBlockAt(text, text.indexOf("x()") + 1)?.language, "js");
     assert.equal(codeBlockAt(text, close)?.language, "js");
     assert.equal(codeBlockAt(text, close + 3), null);
+    // escaped fences open nothing, so Enter sends
+    const escaped = lines("\\" + FENCE + "js", "x()", "\\" + FENCE);
+    assert.equal(codeBlockAt(escaped, escaped.indexOf("x()")), null);
+    assert.equal(codeBlockAt(escaped, escaped.length), null);
     // an unclosed block is still being written, up to the end
     assert.equal(codeBlockAt(FENCE + "py", 5)?.language, null);
     assert.equal(codeBlockAt(lines(FENCE + "py", "print()"), 9)?.language, "py");

@@ -78,7 +78,7 @@ Each instance publishes `GET /.well-known/refract.json`:
 
 ```json
 {
-  "version": "2.1.0",
+  "version": "2.3.0",
   "base_url": "dev.refract.chat",
   "federation_url": "https://dev.refract.chat/federation/v1",
   "livekit_url": "wss://livekit.dev.refract.chat",
@@ -240,11 +240,6 @@ All of it is in Redis, as the queues are.
 | `GET /emoji/:guid`                                   |       | source-verified custom reaction identity and media                                                                                               |
 | `GET /invites/:code`                                 | opt.  | what an invite leads to                                                                                                                          |
 | `POST /invites/:code/join`                           | yes   | join; answers with the server snapshot and recent messages                                                                                       |
-| `POST /servers/:guid/directed-invites`               | yes   | issue a private invitation for one recipient                                                                                                     |
-| `GET /directed-invites/:guid`                        | yes   | read an invitation as its sender or recipient                                                                                                    |
-| `POST /directed-invites/:guid/accept`                | yes   | accept as its recipient; returns server snapshot and history                                                                                     |
-| `POST /directed-invites/:guid/decline`               | yes   | decline as its recipient                                                                                                                         |
-| `POST /directed-invites/:guid/cancel`                | yes   | withdraw as its sender after deletion or failed delivery                                                                                         |
 | `GET /servers/:guid`                                 | yes   | a fresh snapshot, for catching up                                                                                                                |
 | `POST /servers/:guid/leave`                          | yes   | leave                                                                                                                                            |
 | `POST /servers/:guid/manage`                         | yes   | a change to the server, or a read of what only we keep, as the actor's roles allow                                                               |
@@ -274,7 +269,6 @@ All of it is in Redis, as the queues are.
 | `server.snapshot`                                       | server owner           | the whole server as the receiving instance should see it            |
 | `server.soundboard.updated`                             | server owner           | the complete current soundboard, with a monotonic snapshot version  |
 | `server.removed`                                        | server owner           | these members left or were removed, or (null) the server is gone    |
-| `server.invite.updated`                                 | server owner           | a directed invitation was accepted, declined or cancelled           |
 | `channel.snapshot`, `channel.removed`                   | conversation owner     | the same for DMs and group chats                                    |
 | `channel.members.declined`                              | a member's home        | it won't have these people of its own in a conversation             |
 | `message.created`, `message.updated`, `message.deleted` | channel owner          | messages, sent to the instances of everyone who can see the channel |
@@ -298,7 +292,7 @@ The last eleven are ephemeral; see [Queues](#queues).
 
 **Joining a server elsewhere.** A pasted invite link (`https://b.example/invite/CODE`) joins with `instance: "b.example"`. The owner adds the user's copy as a member and answers with a snapshot and recent messages, which the home keeps as a copy. From then on the owner sends a fresh snapshot to every instance with members whenever the server's details, layout, roles, overrides or members change (bursts within two seconds coalesced), each instance getting only the channels its members can see.
 
-**Inviting a friend.** The server's owner checks the sender's membership and `create_invites`, and issues a recipient-bound `invite:<owner>:<uuid>`, sent through the DM's owner. Accepting or declining goes through the recipient's home to the server owner, which checks again and admits the recipient only on that explicit acceptance; `server.invite.updated` keeps both people's cards in step. The sender keeps a stable request ID, so a lost reply is retried without a second invite.
+**Inviting a friend.** An invite is an ordinary direct message holding a new single-use invite link from the server's owner, made through `manage` when that is another instance. The recipient's app draws the link as a card and joins as above.
 
 **Writing in a channel elsewhere.**
 
@@ -381,6 +375,8 @@ Received GIFs display independently of the receiving instance's GIF search switc
 Custom emoji support PNG, JPEG, GIF and WebP; animation bytes are retained. Inline images use the receiving instance's existing media limits. Provider credentials are never sent to clients or peers. Code blocks and escaped tokens remain literal text.
 
 First-seen emoji metadata is resolved only from already trusted sources: at most 32 new references per message and four concurrent lookups per backend process, with a one-minute retry cooldown. Cached references need no new lookup. Unresolved images retain a readable label and do not prevent text delivery. Very long messages use labels where portable-token expansion would exceed the wire or database text-size limit.
+
+A custom emoji in a status is sent and resolved the same way, as one token in `statusEmoji`.
 
 A custom emoji from a message with no source identity shows as a label, never as a different local image with the same name. Receiving an image doesn't import its pack or turn on GIF search.
 

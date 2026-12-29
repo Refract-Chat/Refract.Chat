@@ -138,7 +138,7 @@ export function MessageReactions({ reactions, canReact, serverId, onAdd, onToggl
               type="button"
               title="add reaction"
               aria-label="add reaction"
-              className="inline-flex h-8 items-center rounded-md border border-foreground/15 bg-foreground/5 px-2 text-foreground/50 opacity-0 transition-all hover:bg-foreground/10 hover:text-foreground group-hover:opacity-100">
+              className="inline-flex h-8 items-center rounded-md border border-foreground/15 bg-foreground/5 px-2 text-foreground/50 opacity-0 transition-all hover:bg-foreground/10 hover:text-foreground group-hover:opacity-100 data-[state=open]:opacity-100">
               <SmilePlus size={18} />
             </button>
           }

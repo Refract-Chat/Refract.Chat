@@ -11,16 +11,18 @@ import { useMentionLabel } from "../hooks/useMentionLabel";
 import { useCustomEmoji } from "../hooks/useCustomEmoji";
 import { formatDay, formatTime } from "../lib/format";
 import { openExternalUrl } from "../lib/links";
-import { formatBytes, isAudioMedia, isImageMedia, isVideoMedia, mediaSource } from "../lib/media";
+import { isAudioMedia, isImageMedia, isVideoMedia, mediaSource } from "../lib/media";
 import { contentRuns, previewText, splitContent, type ContentPart } from "../lib/messageContent";
 import { messageSendStatus } from "../lib/messageRows";
 import { alpha, radius } from "../theme";
+import { AttachmentFile } from "./AttachmentFile";
 import { AttachmentImage } from "./AttachmentImage";
 import { AttachmentVideo } from "./AttachmentVideo";
 import { Avatar } from "./Avatar";
 import { BotBadge } from "./BotBadge";
 import { CodeBlock } from "./CodeBlock";
 import { DeliveryMark } from "./DeliveryMark";
+import { InviteLinkCard } from "./InviteLinkCard";
 import { MediaImage } from "./MediaImage";
 import { Icon } from "./Icon";
 import { MessageGif } from "./MessageGif";
@@ -28,7 +30,6 @@ import { LocationPreview } from "./LocationPreview";
 import { SwipeToReply } from "./SwipeToReply";
 import { Text } from "./Text";
 import { UserPressable } from "./UserPressable";
-import { ServerInviteCard } from "./ServerInviteCard";
 
 const AVATAR_SIZE = 28;
 const MAX_MEDIA_WIDTH = 360;
@@ -88,13 +89,17 @@ export const MessageItem = memo(function MessageItem({
   const [brokenImages, setBrokenImages] = useState<ReadonlySet<string>>(() => new Set());
   const [revealed, setRevealed] = useState(false);
 
-  const content = useMemo(() => splitContent(message.content ?? "", emojiByName), [message.content, emojiByName]);
+  const content = useMemo(
+    () => splitContent(message.content ?? "", emojiByName, instanceUrl),
+    [message.content, emojiByName, instanceUrl],
+  );
   const emojiCount = content.parts.filter((part) => part.kind === "emoji").length;
   const jumboEmoji =
     emojiCount > 0 &&
     emojiCount <= 2 &&
     content.gifs.length === 0 &&
     content.locations.length === 0 &&
+    content.invites.length === 0 &&
     content.parts.every((part) => part.kind === "emoji" || (part.kind === "text" && !part.text.trim()));
   const emojiSize = jumboEmoji ? (emojiCount === 1 ? 48 : 40) : 22;
   const mentionsMe = !!user && (message.mentionUserIds?.includes(user.id) ?? false);
@@ -335,9 +340,7 @@ export const MessageItem = memo(function MessageItem({
                   </Pressable>
                 ) : (
                   <>
-                    {message.invite ? (
-                      <ServerInviteCard message={message} invite={message.invite} />
-                    ) : content.parts.length > 0 ? (
+                    {content.parts.length > 0 ? (
                       <>
                         {contentRuns(content.parts).map((part, runIndex, runs) =>
                           part.kind === "code" ? (
@@ -361,11 +364,14 @@ export const MessageItem = memo(function MessageItem({
                         start: location.start,
                         location,
                       })),
+                      ...content.invites.map((invite) => ({ kind: "invite" as const, start: invite.start, invite })),
                     ]
                       .sort((a, b) => a.start - b.start)
                       .map((embed) =>
                         embed.kind === "gif" ? (
                           <MessageGif key={`gif-${embed.start}`} gif={embed.gif} onLongPress={onHold} />
+                        ) : embed.kind === "invite" ? (
+                          <InviteLinkCard key={`invite-${embed.start}`} link={embed.invite} />
                         ) : (
                           <LocationPreview
                             key={`location-${embed.start}-${embed.location.text}`}
@@ -404,34 +410,17 @@ export const MessageItem = memo(function MessageItem({
                         );
                       }
                       // a picture that wouldn't load is still offered as its file, to save or try elsewhere
+                      const kind = broken ? "broken" : audio ? "audio" : video ? "video" : "file";
                       return (
-                        <Pressable
+                        <AttachmentFile
                           key={`${media.url}-${index}`}
-                          onPress={() => onOpenFile(media)}
+                          media={media}
+                          kind={kind}
+                          // a file is saved from the instance, which has it only once it is sent
+                          onOpen={audio || video || settled ? () => onOpenFile(media) : undefined}
                           onLongPress={onHold}
-                          style={({ pressed }) => [styles.file, pressed && styles.filePressed]}>
-                          <Icon
-                            name={broken ? "image-off" : audio ? "headphones" : video ? "video" : "file"}
-                            size={18}
-                            color={broken ? colors.faint : colors.muted}
-                          />
-                          <View style={styles.fileText}>
-                            <Text style={styles.fileName} numberOfLines={1}>
-                              {media.filename ?? "Attachment"}
-                            </Text>
-                            {broken ? (
-                              <Text style={styles.fileSize}>This image couldn't be shown</Text>
-                            ) : video || audio ? (
-                              <Text style={styles.fileSize}>
-                                Play {audio ? "audio" : "video"}
-                                {media.size ? ` · ${formatBytes(media.size)}` : ""}
-                              </Text>
-                            ) : media.size ? (
-                              <Text style={styles.fileSize}>{formatBytes(media.size)}</Text>
-                            ) : null}
-                          </View>
-                          <Icon name={video || audio ? "chevron-right" : "download"} size={16} color={colors.faint} />
-                        </Pressable>
+                          maxWidth={MAX_MEDIA_WIDTH + 40}
+                        />
                       );
                     })}
                   </>
@@ -639,33 +628,6 @@ const useStyles = makeStyles((colors, type) => ({
     marginTop: 4,
     borderRadius: radius.xl,
     backgroundColor: colors.panel,
-  },
-  file: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    marginTop: 4,
-    padding: 12,
-    maxWidth: MAX_MEDIA_WIDTH + 40,
-    borderRadius: radius.xl,
-    borderWidth: 1,
-    borderColor: colors.line,
-    backgroundColor: colors.panel,
-  },
-  filePressed: {
-    backgroundColor: colors.surface,
-  },
-  fileText: {
-    flex: 1,
-    minWidth: 0,
-  },
-  fileName: {
-    color: colors.text,
-    fontSize: 14,
-    fontWeight: "500",
-  },
-  fileSize: {
-    ...type.tiny,
   },
   reactions: {
     flexDirection: "row",

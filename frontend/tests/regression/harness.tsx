@@ -564,28 +564,32 @@ Object.assign(api.server, {
     const entries = auditEntries.filter((entry) => !params.action || entry.action === params.action);
     return { entries, hasMore: false };
   },
-  getInviteLink: async (code: string) => ({
-    invite: {
-      code,
-      server: {
-        id: 2,
-        name: "Server 2",
-        description: "Where the peer hangs out",
-        icon: null,
-        banner: null,
-        memberCount: 3,
+  getInviteLink: async (code: string, instance: string | null = null) => {
+    invitePreviews.push([code, instance]);
+    return {
+      invite: {
+        code,
+        server: {
+          id: 2,
+          name: "Server 2",
+          description: "Where the peer hangs out",
+          icon: null,
+          banner: null,
+          memberCount: 3,
+        },
+        inviter: peers[1],
+        expiresAt: null,
+        isMember: false,
       },
-      inviter: peers[1],
-      expiresAt: null,
-      isMember: false,
-    },
-  }),
+    };
+  },
   joinWithInviteLink: async (code: string) => {
     serverActions.push(["join-link", code]);
     return { serverId: 2, alreadyMember: false };
   },
 });
 const inviteLinks: any[] = [];
+const invitePreviews: [string, string | null][] = [];
 const auditEntries = [
   {
     id: 2,
@@ -1154,47 +1158,7 @@ Object.assign(api.message, {
 const control = {
   // the app's own instance, for specs that call it; a built fixture has no /src to import from
   showConversationOnScreen,
-  directedInviteAnswers: [] as string[],
-  directedInviteRefreshes: 0,
-  directedInviteFailure: false,
-  releaseDirectedInvite: null as (() => void) | null,
-  directedInvite(inviteeId = 1, id: number | null = 701, bannerUrl: string | null = null) {
-    const invite = {
-      id,
-      serverId: 72,
-      serverName: "Remote lounge",
-      serverIcon: null,
-      serverBanner: bannerUrl ? ({ id: 9701, url: bannerUrl } as IMedia) : null,
-      status: "pending" as const,
-      inviterId: 2,
-      inviteeId,
-    };
-    let joined = false;
-    const list = api.server.getUserServers.bind(api.server);
-    api.server.getUserServers = async () => {
-      control.directedInviteRefreshes++;
-      const result = await list();
-      return joined
-        ? { ...result, servers: [...result.servers, { ...result.servers[0], id: 72, name: "Remote lounge" }] }
-        : result;
-    };
-    const answer = async (choice: "accepted" | "declined") => {
-      control.directedInviteAnswers.push(choice);
-      await new Promise<void>((resolve) => (control.releaseDirectedInvite = resolve));
-      if (control.directedInviteFailure)
-        throw { code: "federation_instance_unreachable", message: "Remote instance unavailable. Try again." };
-      joined = choice === "accepted";
-      return { serverId: 72, invite: { ...invite, id: null, status: choice } };
-    };
-    api.server.acceptInvite = async () => answer("accepted");
-    api.server.declineInvite = async () => answer("declined");
-    control.emit(3901, 30, 2, undefined, {
-      content: "Invited you to join Remote lounge",
-      inviteServerId: 72,
-      inviteStatus: "pending",
-      invite,
-    });
-  },
+  invitePreviews,
   delayNextServerSave() {
     delayNextServerSave = true;
   },

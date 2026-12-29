@@ -3,9 +3,7 @@ import { Check, Copy } from "lucide-react";
 import {
   CUSTOM_EMOJI_TOKEN_PATTERN_SOURCE,
   ICustomEmoji,
-  emojiMedia,
   findCodeLanguage,
-  type MessageEmoji,
   parseOpenStreetMapLocation,
   type MessageMention,
 } from "@refract-chat/sdk";
@@ -15,9 +13,12 @@ import { useHighlightedCode } from "../hooks/useHighlightedCode";
 import { useDisplayName } from "../hooks/useDisplayName";
 import { useServerRoles } from "../hooks/useServers";
 import { mentionLabel } from "../lib/mentions";
+import { linkedInvite } from "../lib/invites";
 import { messageGuidFromLink, messageLinks } from "../lib/messageLinks";
+import { InviteLinkCard } from "./invites/InviteLinkCard";
 import { GifLabel, InlineGif } from "./InlineGif";
 import { LocationPreview } from "./LocationPreview";
+import { PortableEmoji } from "./PortableEmoji";
 
 import { getAssetUrl } from "../lib/media";
 import { parseMessageMarkdown, type BlockNode, type InlineNode } from "../lib/messageMarkdown";
@@ -212,16 +213,6 @@ function SpoilerText({ children }: { children: (revealed: boolean) => ReactNode 
   );
 }
 
-function PortableEmoji({ emoji, className }: { emoji: MessageEmoji; className: string }) {
-  const [failedUrl, setFailedUrl] = useState<string | null>(null);
-  const src = getAssetUrl(emojiMedia(emoji));
-  const label = `:${emoji.name}:`;
-  if (!src || failedUrl === src) return <span>{label}</span>;
-  return (
-    <img src={src} alt={label} title={label} loading="lazy" className={className} onError={() => setFailedUrl(src)} />
-  );
-}
-
 // each kind's colour is a palette variable (styles/theme.css), so colour themes and a person's own CSS restyle it
 const CODE_TOKEN_CLASSES: Record<CodeTokenKind, string> = {
   keyword: "text-[var(--code-keyword)]",
@@ -319,7 +310,7 @@ function renderInline(
   sizes: EmojiSizes,
   keyPrefix: string,
   compact: boolean,
-  allowLocationPreviews = true,
+  allowPreviews = true,
 ): ReactNode[] {
   return nodes.map((node, index) => {
     const key = `${keyPrefix}-${index}`;
@@ -340,24 +331,26 @@ function renderInline(
       case "text":
         return <Fragment key={key}>{renderTextWithEmoji(node.value, customEmojiByName, sizes, key)}</Fragment>;
 
-      // A shared pin carries its viewport in the URL. Other links stay text;
-      // compact references never mount a map or nest an anchor in their button.
+      // A shared pin carries its viewport in the URL, and an invite is drawn as
+      // its server. Other links stay text; compact references never mount a
+      // preview or nest an anchor in their button.
       case "link": {
         const previous = nodes[index - 1];
         const next = nodes[index + 1];
         const isLabeled =
           (previous?.type === "text" && /\]\(\s*<?$/.test(previous.value)) ||
           (next?.type === "text" && /^\]\(/.test(next.value));
-        const location =
-          !compact && !isLabeled && allowLocationPreviews && /^https?:\/\//i.test(node.text)
-            ? parseOpenStreetMapLocation(node.href)
-            : null;
+        const previewed = !compact && !isLabeled && allowPreviews && /^https?:\/\//i.test(node.text);
+        const location = previewed ? parseOpenStreetMapLocation(node.href) : null;
         if (location) return <LocationPreview key={key} location={location} />;
-        return compact ? (
-          <span key={key} className="text-primary">
-            {node.text}
-          </span>
-        ) : (
+        if (compact) {
+          return (
+            <span key={key} className="text-primary">
+              {node.text}
+            </span>
+          );
+        }
+        const anchor = (
           <a
             key={key}
             href={node.href}
@@ -376,6 +369,14 @@ function renderInline(
             {node.text}
           </a>
         );
+        const invite = previewed ? linkedInvite(node.href) : null;
+        return invite ? (
+          <InviteLinkCard key={key} link={invite}>
+            {anchor}
+          </InviteLinkCard>
+        ) : (
+          anchor
+        );
       }
 
       // code is literal: no emoji substitution, no nested marks
@@ -389,28 +390,24 @@ function renderInline(
       case "bold":
         return (
           <strong key={key} className="font-semibold">
-            {renderInline(node.children, customEmojiByName, sizes, key, compact, allowLocationPreviews)}
+            {renderInline(node.children, customEmojiByName, sizes, key, compact, allowPreviews)}
           </strong>
         );
 
       case "italic":
-        return (
-          <em key={key}>
-            {renderInline(node.children, customEmojiByName, sizes, key, compact, allowLocationPreviews)}
-          </em>
-        );
+        return <em key={key}>{renderInline(node.children, customEmojiByName, sizes, key, compact, allowPreviews)}</em>;
 
       case "underline":
         return (
           <span key={key} className="underline">
-            {renderInline(node.children, customEmojiByName, sizes, key, compact, allowLocationPreviews)}
+            {renderInline(node.children, customEmojiByName, sizes, key, compact, allowPreviews)}
           </span>
         );
 
       case "strike":
         return (
           <span key={key} className="line-through">
-            {renderInline(node.children, customEmojiByName, sizes, key, compact, allowLocationPreviews)}
+            {renderInline(node.children, customEmojiByName, sizes, key, compact, allowPreviews)}
           </span>
         );
 
@@ -422,7 +419,7 @@ function renderInline(
         ) : (
           <SpoilerText key={key}>
             {(revealed) =>
-              renderInline(node.children, customEmojiByName, sizes, key, compact, allowLocationPreviews && revealed)
+              renderInline(node.children, customEmojiByName, sizes, key, compact, allowPreviews && revealed)
             }
           </SpoilerText>
         );

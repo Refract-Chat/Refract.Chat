@@ -1,5 +1,6 @@
-import React, { useCallback, useMemo, useState } from "react";
-import { ActivityIndicator, Pressable, RefreshControl, SectionList, StyleSheet, View } from "react-native";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, SectionList, StyleSheet, View } from "react-native";
+import type { BottomTabNavigationProp } from "@react-navigation/bottom-tabs";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Defs, RadialGradient, Rect, Stop } from "react-native-svg";
@@ -8,12 +9,14 @@ import { ChannelType, arrangeServerChannels, type IChannel, type IServer } from 
 
 import { Avatar } from "../components/Avatar";
 import { ChannelActivityIndicator } from "../components/ActivityIndicator";
+import { EventInvitationsRow } from "../components/calendar/EventInvitations";
 import { useDockClearance } from "../components/Dock";
 import { Icon } from "../components/Icon";
 import { MediaImage } from "../components/MediaImage";
 import { MarkAllReadButton } from "../components/MarkAllReadButton";
 import { ConnectionPill } from "../components/ScreenHeader";
 import { Screen } from "../components/Screen";
+import { ServerMenuSheet } from "../components/ServerMenuSheet";
 import { ServerSwitcherSheet } from "../components/ServerSwitcherSheet";
 import { Text } from "../components/Text";
 import { Badges, UnreadBadge } from "../components/UnreadBadge";
@@ -24,10 +27,9 @@ import { useSession } from "../contexts/SessionContext";
 import { makeStyles, useTheme } from "../contexts/ThemeContext";
 import { useChannelMenu } from "../hooks/useChannelMenu";
 import { useCalendarUnread } from "../hooks/useServerCalendar";
-import { useServerMenu } from "../hooks/useServerMenu";
 import { serverHasCalendar } from "../lib/calendar";
 import { mediaSource } from "../lib/media";
-import type { RootNavigation } from "../navigation/types";
+import type { RootNavigation, TabParamList } from "../navigation/types";
 import { alpha, radius } from "../theme";
 
 interface ChannelSection {
@@ -57,20 +59,32 @@ function toSections(entry: ServerChannels | undefined): ChannelSection[] {
     }));
 }
 
-/** The server you have open: its banner, then its channels. Other servers are in the banner's switcher. */
+/** The server you have open: its banner, then its channels. Tapping the Server tab again switches to another. */
 export function ServerScreen() {
   const styles = useStyles();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<RootNavigation>();
+  const tab = useNavigation<BottomTabNavigationProp<TabParamList, "Server">>();
   const clearance = useDockClearance();
   const { servers, serversLoaded, selectedServerId, channelsByServer, unread, loadServerChannels, refresh } = useData();
 
   const [refreshing, setRefreshing] = useState(false);
   const [switching, setSwitching] = useState(false);
+  const [menu, setMenu] = useState<{ server: IServer; canSwitch: boolean } | null>(null);
+  const hasOthers = servers.length > 1;
   const server = servers.find((entry) => entry.id === selectedServerId) ?? null;
   const channels = server ? channelsByServer[server.id] : undefined;
   const sections = useMemo(() => toSections(channels), [channels]);
+
+  useEffect(
+    () =>
+      tab.addListener("tabPress", () => {
+        // coming from another tab, this one isn't focused yet
+        if (hasOthers && tab.isFocused()) setSwitching(true);
+      }),
+    [tab, hasOthers],
+  );
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -87,12 +101,27 @@ export function ServerScreen() {
     }
   };
 
+  const refreshControl = (
+    <RefreshControl
+      refreshing={refreshing}
+      onRefresh={onRefresh}
+      tintColor={colors.accent}
+      colors={[colors.accent]}
+      progressBackgroundColor={colors.panel}
+    />
+  );
+
   if (serversLoaded && servers.length === 0) {
     return (
-      <Screen style={[styles.center, { paddingTop: insets.top }]}>
-        <Icon name="layout-grid" size={28} color={colors.faint} />
-        <Text style={styles.emptyTitle}>No servers yet</Text>
-        <Text style={styles.emptyText}>Servers you join on this instance show up here.</Text>
+      <Screen>
+        <ScrollView
+          contentContainerStyle={[styles.center, { paddingTop: insets.top, paddingBottom: clearance }]}
+          refreshControl={refreshControl}>
+          <ConnectionPill />
+          <Icon name="layout-grid" size={28} color={colors.faint} />
+          <Text style={styles.emptyTitle}>No servers yet</Text>
+          <Text style={styles.emptyText}>Servers you join on this instance show up here.</Text>
+        </ScrollView>
       </Screen>
     );
   }
@@ -107,7 +136,8 @@ export function ServerScreen() {
           contentContainerStyle={[styles.content, { paddingTop: insets.top + 10, paddingBottom: clearance }]}
           ListHeaderComponent={
             <>
-              <ServerHeader server={server} onSwitch={() => setSwitching(true)} />
+              <ServerHeader server={server} onOpenMenu={() => setMenu({ server, canSwitch: hasOthers })} />
+              <EventInvitationsRow />
               <EventsRow server={server} />
             </>
           }
@@ -133,15 +163,7 @@ export function ServerScreen() {
               />
             )
           }
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={onRefresh}
-              tintColor={colors.accent}
-              colors={[colors.accent]}
-              progressBackgroundColor={colors.panel}
-            />
-          }
+          refreshControl={refreshControl}
           ListEmptyComponent={
             channels ? (
               <Text style={styles.emptyChannels}>No channels you can see here yet.</Text>
@@ -154,17 +176,25 @@ export function ServerScreen() {
         <ActivityIndicator color={colors.accent} style={[styles.loading, { marginTop: insets.top + 60 }]} />
       )}
 
-      <ServerSwitcherSheet visible={switching} onClose={() => setSwitching(false)} />
+      <ServerSwitcherSheet
+        visible={switching}
+        onClose={() => setSwitching(false)}
+        onOpenMenu={(held) => setMenu({ server: held, canSwitch: false })}
+      />
+      <ServerMenuSheet
+        server={menu?.server ?? null}
+        onClose={() => setMenu(null)}
+        onSwitch={menu?.canSwitch ? () => setSwitching(true) : undefined}
+      />
     </Screen>
   );
 }
 
-/** The web's FusionServerHeader: the banner, with the server's name over it opening the switcher. */
-function ServerHeader({ server, onSwitch }: { server: IServer; onSwitch: () => void }) {
+/** The web's FusionServerHeader: the banner, with the server's name over it opening its menu. */
+function ServerHeader({ server, onOpenMenu }: { server: IServer; onOpenMenu: () => void }) {
   const styles = useStyles();
   const { colors } = useTheme();
   const { instanceUrl, token } = useSession();
-  const openMenu = useServerMenu(server);
   // a video banner's still frame stands in for it
   const picture = server.banner?.posterUrl ? { url: server.banner.posterUrl } : server.banner;
   const banner = instanceUrl ? mediaSource(instanceUrl, token, picture) : null;
@@ -178,11 +208,9 @@ function ServerHeader({ server, onSwitch }: { server: IServer; onSwitch: () => v
         <MarkAllReadButton serverIds={[server.id]} label="Mark all messages in this server as read" />
       </View>
       <Pressable
-        onPress={onSwitch}
-        onLongPress={openMenu}
+        onPress={onOpenMenu}
         accessibilityRole="button"
-        accessibilityLabel={`${server.name}, switch server`}
-        accessibilityHint="Touch and hold for server options"
+        accessibilityLabel={`${server.name}, server options`}
         style={({ pressed }) => [styles.nameplate, pressed && styles.nameplatePressed]}>
         <Avatar name={server.name} media={server.icon} color={server.color} shape="rounded" size={42} />
         <View style={styles.nameText}>
@@ -326,6 +354,7 @@ function VoiceChannelRow({ channel, onPress }: { channel: IChannel; onPress: () 
 
 const useStyles = makeStyles((colors, type) => ({
   center: {
+    flexGrow: 1,
     alignItems: "center",
     justifyContent: "center",
     gap: 10,

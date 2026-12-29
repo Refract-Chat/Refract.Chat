@@ -34,7 +34,8 @@ function loadStandardEmoji() {
 }
 
 const EMOJI_GRID_CLASS = "grid grid-cols-8 gap-1 p-2";
-const EMOJI_BUTTON_CLASS = "flex h-8 w-8 items-center justify-center rounded transition-colors hover:bg-foreground/10";
+const EMOJI_BUTTON_CLASS =
+  "flex h-8 w-8 cursor-pointer items-center justify-center rounded transition-colors hover:bg-foreground/10";
 
 export type EmojiSelection = { emoji: string } | { customEmojiId: number; name: string };
 
@@ -116,7 +117,7 @@ export function EmojiPickerPanel({
   };
 
   return (
-    <div className="flex max-h-[26rem] w-full flex-col">
+    <div className="flex max-h-[min(26rem,var(--radix-popover-content-available-height,26rem))] w-full flex-col">
       <div className="flex items-center gap-2 border-b border-foreground/10 px-3 py-2">
         <Search size={14} className="shrink-0 text-foreground/40" />
         <input
@@ -205,7 +206,7 @@ function SectionHeader({
     <button
       type="button"
       onClick={onToggle}
-      className="sticky top-0 z-10 flex w-full items-center gap-2 border-b border-foreground/5 bg-popover/95 px-3 py-2 text-left transition-colors hover:bg-foreground/5">
+      className="sticky top-0 z-10 flex w-full cursor-pointer items-center gap-2 border-b border-foreground/5 bg-popover/95 px-3 py-2 text-left transition-colors hover:bg-foreground/5">
       <ChevronDown
         size={14}
         className={`shrink-0 text-foreground/40 transition-transform ${isOpen ? "" : "-rotate-90"}`}

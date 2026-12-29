@@ -24,7 +24,6 @@ import { ChatsScreen } from "../screens/ChatsScreen";
 import { DeviceSettingsScreen } from "../screens/DeviceSettingsScreen";
 import { EmojiSettingsScreen } from "../screens/EmojiSettingsScreen";
 import { StorageSettingsScreen } from "../screens/StorageSettingsScreen";
-import { HomeScreen } from "../screens/HomeScreen";
 import { NotificationSettingsScreen } from "../screens/NotificationSettingsScreen";
 import { ImageViewerScreen } from "../screens/ImageViewerScreen";
 import { InstanceScreen } from "../screens/InstanceScreen";
@@ -47,22 +46,19 @@ const Tabs = createBottomTabNavigator<TabParamList>();
 
 function MainTabs() {
   const { colors } = useTheme();
-  const { privateChannels, servers, selectedServerId, unread } = useData();
+  const { privateChannels, servers, unread } = useData();
   const directUnread = privateChannels.some(
     (channel) => (unread.channels[channel.id] ?? 0) > 0 || (unread.mentions.channels[channel.id] ?? 0) > 0,
   );
-  const allServersUnread = servers.some(
+  // any server, not just the open one: tapping the tab again switches to the others
+  const serverUnread = servers.some(
     (server) => (unread.servers[server.id] ?? 0) > 0 || (unread.mentions.servers[server.id] ?? 0) > 0,
   );
-  const serverUnread =
-    selectedServerId !== null &&
-    ((unread.servers[selectedServerId] ?? 0) > 0 || (unread.mentions.servers[selectedServerId] ?? 0) > 0);
 
   return (
     <Tabs.Navigator
       tabBar={(props) => <Dock {...props} />}
       screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.bg } }}>
-      <Tabs.Screen name="Home" component={HomeScreen} options={{ tabBarBadge: allServersUnread ? "" : undefined }} />
       <Tabs.Screen name="Server" component={ServerScreen} options={{ tabBarBadge: serverUnread ? "" : undefined }} />
       <Tabs.Screen
         name="Friends"

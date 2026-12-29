@@ -13,7 +13,6 @@ import {
   IFederatedMessage,
   IFederatedReactionSnapshot,
   CUSTOM_EMOJI_NAME_PATTERN,
-  IFederatedServerInvite,
   IFederatedPrivateChannelSnapshot,
   IFederatedServerSnapshot,
   IFederatedSoundboard,
@@ -39,7 +38,6 @@ import {
   MAX_GROUP_CONVERSATION_MEMBERS,
   MAX_NAME_LENGTH,
   MAX_SERVER_NAME_LENGTH,
-  MAX_STATUS_EMOJI_LENGTH,
   MAX_STATUS_MESSAGE_LENGTH,
   MAX_BIO_LENGTH,
   MAX_PRONOUNS_LENGTH,
@@ -58,6 +56,7 @@ import {
   guidInstance,
   isInstanceDomain,
   isServerAfkTimeout,
+  isStatusEmoji,
   parseGuid,
 } from "@refract-chat/sdk";
 import { isPlausibleUnicodeEmoji } from "../lib/reactionEmoji";
@@ -508,41 +507,8 @@ export const conversationSnapshot: Check<IFederatedPrivateChannelSnapshot> = obj
   users: list(federatedUser, MAX_GROUP_CONVERSATION_MEMBERS),
 });
 
-/**
- * A message as its channel's owner stored it. Its GUID was minted by that
- * owner, or by the instance of the person who wrote it.
- */
-export const directedInvite: Check<IFederatedServerInvite> = object(
-  {
-    guid: guid("invite"),
-    server: object({
-      guid: guid("server"),
-      name: text(MAX_SERVER_NAME_LENGTH, 1),
-      icon: nullable(mediaRef(MediaType.SERVER_ICON, guid("media"))),
-      // older owners don't send it
-      banner: optional(nullable(mediaRef(MediaType.SERVER_BANNER, guid("media")))),
-    }),
-    inviterGuid: guid("user"),
-    inviteeGuid: guid("user"),
-    status: oneOf(["pending", "accepted", "declined", "cancelled"] as const),
-    updatedAt: iso,
-  },
-  (invite, _context, path) => {
-    if (guidInstance(invite.guid) !== guidInstance(invite.server.guid))
-      fail(path, "an invitation belongs to its server owner");
-    if (invite.server.icon && guidInstance(invite.server.icon.guid) !== guidInstance(invite.server.guid))
-      fail(path, "the server owner holds its icon");
-    if (invite.server.banner && guidInstance(invite.server.banner.guid) !== guidInstance(invite.server.guid))
-      fail(path, "the server owner holds its banner");
-    if (invite.inviterGuid === invite.inviteeGuid) fail(path, "an invitation must name another recipient");
-  },
-);
-const ownDirectedInvite: Check<IFederatedServerInvite> = (value, context, path) => {
-  const invite = directedInvite(value, context, path);
-  if (guidInstance(invite.guid) !== context.origin)
-    fail(path, "only the server owner may issue or resolve an invitation");
-  return invite;
-};
+const statusEmoji: Check<string> = (value, _context, path) =>
+  isStatusEmoji(value) ? value : fail(path, "must be a single emoji");
 
 const reactionEmoji = object(
   {
@@ -584,6 +550,10 @@ const reactionSnapshot: Check<IFederatedReactionSnapshot> = object(
   },
 );
 
+/**
+ * A message as its channel's owner stored it. Its GUID was minted by that
+ * owner, or by the instance of the person who wrote it.
+ */
 export const federatedMessage: Check<IFederatedMessage> = object(
   {
     guid: guid("message"),
@@ -601,7 +571,6 @@ export const federatedMessage: Check<IFederatedMessage> = object(
     hiddenReason: nullable(text(16)),
     attachments: list(mediaRef(MediaType.MESSAGE_ATTACHMENT, guid("media")), MAX_ATTACHMENTS),
     reactions: optional(reactionSnapshot),
-    invite: optional(nullable(directedInvite)),
     createdAt: iso,
     updatedAt: iso,
   },
@@ -614,8 +583,7 @@ export const federatedMessage: Check<IFederatedMessage> = object(
         message.attachments.length ||
         message.replyToGuid ||
         message.isEdited ||
-        message.isUrgent ||
-        message.invite
+        message.isUrgent
       ) {
         fail(path, "a server event must be authored only by its channel owner, without user content");
       }
@@ -624,7 +592,6 @@ export const federatedMessage: Check<IFederatedMessage> = object(
     if (message.authorGuid === null) {
       // the channel owner's record of a message whose author has deleted their account: kept as
       // written, by nobody, with only files the owner or the message's minter holds
-      if (message.invite) fail(at(path, "invite"), "must be sent by its inviter");
       message.attachments.forEach((ref, index) => {
         if (ref && guidInstance(ref.guid) !== context.origin && guidInstance(ref.guid) !== minter)
           fail(at(path, `attachments.${index}.guid`), "must be held by the channel's owner or the message's minter");
@@ -632,8 +599,6 @@ export const federatedMessage: Check<IFederatedMessage> = object(
       return;
     }
     const authorGuid = message.authorGuid;
-    if (message.invite && message.invite.inviterGuid !== authorGuid)
-      fail(at(path, "invite.inviterGuid"), "must be the message author");
     if (minter !== context.origin && minter !== guidInstance(message.authorGuid)) {
       fail(at(path, "guid"), "must be minted by the channel's owner or its author's instance");
     }
@@ -768,7 +733,6 @@ const soundboard: Check<IFederatedSoundboard> = object(
 // ==================== Activities ====================
 
 const activityPayloads: { [K in FederationActivityType]: Check<IFederationActivityPayloads[K]> } = {
-  "server.invite.updated": object({ invite: ownDirectedInvite }),
   "user.updated": object({ user: ownUser }, (payload, context, path) =>
     isActor(payload.user.guid, context, at(path, "user.guid")),
   ),
@@ -847,7 +811,7 @@ const activityPayloads: { [K in FederationActivityType]: Check<IFederationActivi
       activeStatus: oneOf(USER_STATUSES),
       mobilePlatform: optional(nullable(oneOf(["ios", "android"] as const))),
       statusMessage: nullable(text(MAX_STATUS_MESSAGE_LENGTH)),
-      statusEmoji: nullable(text(MAX_STATUS_EMOJI_LENGTH)),
+      statusEmoji: nullable(statusEmoji),
       masks: list(object({ viewerGuid: local("user"), status: oneOf(USER_STATUSES) }), MAX_PEER_MASKS),
     },
     (payload, context, path) => isActor(payload.userGuid, context, at(path, "userGuid")),
@@ -897,7 +861,6 @@ export const requestBodies = {
   ),
   inbox: object({ activities: list(anything, MAX_ACTIVITIES_PER_DELIVERY, 1) }),
   conversationMembers: object({ userGuids: list(guid("user"), MAX_GROUP_CONVERSATION_MEMBERS, 1) }),
-  issueServerInvite: object({ inviteeGuid: guid("user"), requestId: owned("message") }),
   sendMessage: object({
     // the writer's own instance names their message
     guid: owned("message"),
@@ -905,7 +868,6 @@ export const requestBodies = {
     replyToGuid: optional(nullable(guid("message"))),
     urgent: optional(bool),
     attachments: optional(list(mediaRef(MediaType.MESSAGE_ATTACHMENT, owned("media")), MAX_ATTACHMENTS)),
-    inviteGuid: optional(guid("invite")),
   }),
   editMessage: object({ content: text(MAX_MESSAGE_CONTENT_LENGTH, 1) }),
   // one of the sender's users opening, joining, leaving or closing the activity of a call of ours
@@ -1011,7 +973,7 @@ export const responses = {
       activeStatus: oneOf(USER_STATUSES),
       mobilePlatform: optional(nullable(oneOf(["ios", "android"] as const))),
       statusMessage: nullable(text(MAX_STATUS_MESSAGE_LENGTH)),
-      statusEmoji: nullable(text(MAX_STATUS_EMOJI_LENGTH)),
+      statusEmoji: nullable(statusEmoji),
       masks: list(object({ viewerGuid: local("user"), status: oneOf(USER_STATUSES) }), MAX_PEER_MASKS),
     }),
   }),
@@ -1020,28 +982,6 @@ export const responses = {
   }),
   reactions: object({ messageGuid: guid("message"), channelGuid: owned("channel"), reactions: reactionSnapshot }),
   emojiMedia: object({ media: mediaRef(MediaType.CUSTOM_EMOJI, owned("media")) }),
-  directedInvite: object({ invite: ownDirectedInvite }),
-  directedInviteAnswer: object(
-    {
-      invite: ownDirectedInvite,
-      snapshot: optional(serverSnapshot),
-      messages: optional(usableItems(federatedMessage, MAX_CHANNELS * MESSAGE_PAGE_SIZE)),
-    },
-    (answer, _context, path) => {
-      if ((answer.snapshot || answer.messages) && answer.invite.status !== "accepted")
-        fail(path, "only accepted invitations admit membership");
-      if (answer.snapshot && answer.snapshot.server.guid !== answer.invite.server.guid)
-        fail(at(path, "snapshot.server.guid"), "must be the invited server");
-      if (answer.messages && !answer.snapshot) fail(at(path, "messages"), "requires its server snapshot");
-      if (
-        answer.snapshot &&
-        answer.messages?.some(
-          (message) => !answer.snapshot!.channels.some((channel) => channel.guid === message.channelGuid),
-        )
-      )
-        fail(at(path, "messages"), "must belong to the invited server snapshot");
-    },
-  ),
   user: object({ user: ownUser }) as Check<IFederationUserResponse>,
   invite: object({
     invite: object({

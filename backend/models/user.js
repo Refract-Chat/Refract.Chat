@@ -217,9 +217,9 @@ module.exports = (sequelize, DataTypes) => {
         allowNull: true,
       },
 
-      // user-defined status emoji (single emoji)
+      // user-defined status emoji: a standard one, or a custom one's token (its name and media GUID)
       statusEmoji: {
-        type: DataTypes.STRING(10),
+        type: DataTypes.STRING(400),
         allowNull: true,
       },
 

@@ -45,11 +45,10 @@ function menu(t, { heldImage = false, share = null } = {}) {
       share: share && {
         onText: share.text ? action("shareText") : null,
         onLink: share.link ? action("shareLink") : null,
-        files: (share.files ?? []).map((label, index) => ({
+        files: (share.files ?? []).map((name, index) => ({
           key: String(index),
-          label,
-          icon: "file",
-          onShare: action(`shareFile${index}`),
+          name,
+          onSave: action(`saveFile${index}`),
         })),
       },
     });
@@ -186,13 +185,13 @@ test("ordinary backdrop dismissal runs no message action", (t) => {
   assert.deepEqual(app.events, [["close"]]);
 });
 
-test("sharing a message's text, its link or one of its files waits for the sheet to go like any other action", (t) => {
+test("sharing a message's text or link, or saving one of its files, waits for the sheet to go like any other action", (t) => {
   for (const [label, action] of [
     ["Share text", "shareText"],
     ["Share link", "shareLink"],
-    ["Share report.pdf", "shareFile1"],
+    ["Save report.pdf", "saveFile1"],
   ]) {
-    const app = menu(t, { share: { text: true, link: true, files: ["Share video", "Share report.pdf"] } });
+    const app = menu(t, { share: { text: true, link: true, files: ["video", "report.pdf"] } });
     app.press(label);
     assert.deepEqual(app.events, [["close"]]);
     app.sheet.props.onDismiss();
@@ -207,7 +206,14 @@ test("a message with nothing to share, or not sent yet, offers only what it has"
       .filter((label) => label?.startsWith("Share"));
   assert.deepEqual(labels(null), []);
   assert.deepEqual(labels({ text: true, link: false }), ["Share text"]);
-  assert.deepEqual(labels({ text: false, link: true, files: ["Share file"] }), ["Share link", "Share file"]);
+  assert.deepEqual(labels({ text: false, link: true, files: ["file"] }), ["Share link"]);
+});
+
+test("a file can be saved but not shared", (t) => {
+  const labels = nodes(menu(t, { share: { files: ["report.pdf", "video"] } }).sheet)
+    .map((node) => node.props.label)
+    .filter((label) => /^(Save|Share) /.test(label ?? ""));
+  assert.deepEqual(labels, ["Save report.pdf", "Save video"]);
 });
 
 test("a custom quick reaction shows its picture and reacts by id", (t) => {

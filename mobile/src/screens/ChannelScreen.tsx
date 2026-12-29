@@ -47,15 +47,16 @@ import { useSession } from "../contexts/SessionContext";
 import { useToast } from "../contexts/ToastContext";
 import { makeStyles, useTheme } from "../contexts/ThemeContext";
 import { useUserProfile } from "../contexts/UserProfileContext";
+import { useSaveAttachment } from "../hooks/useAttachmentDownload";
 import { useChannelMessages, type PendingAttachment } from "../hooks/useChannelMessages";
 import { useCacheOwner } from "../hooks/useCacheOwner";
 import { useConversationKeyboard } from "../hooks/useConversationKeyboard";
 import { useEmojiUsage } from "../hooks/useEmojiUsage";
 import { useConversationKeyboardLayout } from "../hooks/useKeyboardVisible";
 import { IMAGE_ACTION_DONE, useImageActions, type ImageAction } from "../hooks/useImageActions";
+import { useMentionCandidates } from "../hooks/useMentionCandidates";
 import { useMentionLabel } from "../hooks/useMentionLabel";
 import { useSwipeBack } from "../hooks/useSwipeBack";
-import { openAttachment } from "../lib/attachments";
 import { incomingShares } from "../lib/incomingShare";
 import { cachedAttachmentUri, isAudioMedia, isImageMedia, isVideoMedia } from "../lib/media";
 import { messageLink, shareableText } from "../lib/messageContent";
@@ -202,6 +203,8 @@ function ChannelConversation({ navigation, route }: Props) {
   } else if (channel && !can("send_messages", channel)) {
     disabledReason = "You can't send messages in this channel.";
   }
+
+  const mentions = useMentionCandidates(channel, serverId);
 
   const { inputRef: composerRef, dismissOnScroll } = useConversationKeyboard({
     navigation,
@@ -353,24 +356,23 @@ function ChannelConversation({ navigation, route }: Props) {
     [navigation],
   );
 
+  // a file pressed in the conversation asks where to save it; audio and video play
+  const saveAttachment = useSaveAttachment();
   const openFile = useCallback(
     (media: IMedia) => {
       if (isVideoMedia(media) || isAudioMedia(media)) {
         navigation.navigate("VideoPlayer", { media });
         return;
       }
-      if (!instanceUrl) return;
-      openAttachment(instanceUrl, token, media).catch((caught) =>
-        Alert.alert("Couldn't open that file", caught instanceof Error ? caught.message : undefined),
-      );
+      saveAttachment(media);
     },
-    [instanceUrl, token, navigation],
+    [saveAttachment, navigation],
   );
 
   // what another app shared, once it was given to this conversation
   const incoming = useSyncExternalStore(incomingShares.subscribe, () => incomingShares.forChannel(channelId));
 
-  // handing a message to another app through the system's share sheet: its text, a link to it, its files
+  // handing a message's text or a link to it to another app through the system's share sheet, and saving its files
   const mentionLabel = useMentionLabel(serverId);
   const shareFor = (message: IMessage | null): MessageShareActions | null => {
     if (!message || !instanceUrl) return null;
@@ -392,18 +394,15 @@ function ChannelConversation({ navigation, route }: Props) {
       files: sent
         ? media.flatMap((each, index) => {
             const kind = kinds[index];
-            if (actionsImage && each.guid === actionsImage.guid) return [];
+            // a picture has its own actions, on a long press or opened full screen
+            if (kind === "image") return [];
             // the only one of its kind is named by its kind, one of several by its name
             const alone = kinds.filter((other) => other === kind).length === 1;
             return [
               {
                 key: `${each.guid}-${index}`,
-                icon: kind,
-                label: `Share ${alone || !each.filename ? kind : each.filename}`,
-                onShare: () =>
-                  void openAttachment(instanceUrl, token, each).catch((caught) =>
-                    Alert.alert("Couldn't share that file", caught instanceof Error ? caught.message : undefined),
-                  ),
+                name: alone || !each.filename ? kind : each.filename,
+                onSave: () => saveAttachment(each),
               },
             ];
           })
@@ -715,6 +714,8 @@ function ChannelConversation({ navigation, route }: Props) {
             onStopTyping={stopTyping}
             incoming={incoming}
             onIncomingTaken={incomingShares.take}
+            mentions={mentions.candidates}
+            onMentionSearch={mentions.load}
           />
         </KeyboardAvoidingView>
 

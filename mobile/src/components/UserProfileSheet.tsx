@@ -4,6 +4,7 @@ import * as Clipboard from "expo-clipboard";
 
 import {
   api,
+  instanceWebUrl,
   MAX_PEER_NOTE_LENGTH,
   MAX_NOTICE_LENGTH,
   SocketEventType,
@@ -35,6 +36,7 @@ import { Button } from "./Button";
 import { MediaImage } from "./MediaImage";
 import { Icon, type IconName } from "./Icon";
 import { Sheet, SheetItem, SheetScrollView } from "./Sheet";
+import { CustomStatus } from "./StatusEmoji";
 import { Text } from "./Text";
 import { TextField } from "./TextField";
 import { UserPressable } from "./UserPressable";
@@ -73,7 +75,7 @@ export function UserProfileSheet({
   const styles = useStyles();
   const { colors } = useTheme();
   const { height } = useWindowDimensions();
-  const { user: me } = useSession();
+  const { user: me, instanceUrl } = useSession();
   const { socket } = useSocket();
   const {
     findUser,
@@ -359,13 +361,7 @@ export function UserProfileSheet({
                 void perform(
                   async () => {
                     const response = await api.server.getInvitableServers(userGuid);
-                    if (alive.current) {
-                      setInviteIds(
-                        response.serverIds.filter(
-                          (id) => !response.bannedServerIds.includes(id) && !response.pendingServerIds.includes(id),
-                        ),
-                      );
-                    }
+                    if (alive.current) setInviteIds(response.serverIds);
                   },
                   { reload: false, stay: true, success: "" },
                 );
@@ -588,7 +584,7 @@ export function UserProfileSheet({
         {status === "online" && presence?.mobilePlatform ? <Text style={styles.secondary}>Online - Mobile</Text> : null}
         {status !== "offline" && presence && (presence.statusEmoji || presence.statusMessage) ? (
           <Text style={styles.body} numberOfLines={profileExpanded ? undefined : 2}>
-            {[presence.statusEmoji, presence.statusMessage].filter(Boolean).join(" ")}
+            <CustomStatus emoji={presence.statusEmoji} message={presence.statusMessage} size={20} />
           </Text>
         ) : status && !(status === "online" && presence?.mobilePlatform) ? (
           <Text style={styles.secondary}>{UserActiveStatusLabels[status]}</Text>
@@ -818,10 +814,15 @@ export function UserProfileSheet({
                   entry.name,
                   "server",
                   () =>
-                    void perform(() => api.server.sendInvite(entry.id, userGuid), {
-                      reload: false,
-                      success: `Invited ${name} to ${entry.name}.`,
-                    }),
+                    void perform(
+                      () =>
+                        api.server.sendInvite(
+                          entry.id,
+                          userGuid,
+                          entry.instance ? instanceWebUrl(entry.instance) : (instanceUrl ?? ""),
+                        ),
+                      { reload: false, success: `Invited ${name} to ${entry.name}.` },
+                    ),
                 ),
               )}
           </>

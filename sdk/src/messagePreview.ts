@@ -1,10 +1,11 @@
+import { LITERAL_PATTERN_SOURCE } from "./codeLanguages.js";
 import { parseMentions, type MessageMention } from "./mentions.js";
 import { replaceGifTokens } from "./gifs.js";
 import { replaceEmojiTokens } from "./emojis.js";
 
 // code, which keeps its characters literally, and the spoiler mark. escapes are
 // consumed in pairs, inside a spoiler as outside, as the message parser reads them
-const SPOILER_PATTERN = /```[\s\S]*?```|`[^`\n]*`|\\[\s\S]|\|\|((?:\\[\s\S]|[^\\])+?)\|\|/g;
+const SPOILER_PATTERN = new RegExp(LITERAL_PATTERN_SOURCE + /|\|\|((?:\\[\s\S]|[^\\])+?)\|\|/.source, "g");
 
 /**
  * Plain-text previews (notifications, toasts) with each spoiler replaced, so

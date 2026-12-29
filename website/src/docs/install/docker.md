@@ -62,7 +62,7 @@ Run everything from the `docker/` directory.
    sudo chown -R 1000:1000 data/refract
    ```
 
-6. **Create the database, then the first admin.** The server won't start until the database is migrated and has at least one user:
+6. **Create the database, then the first admin.** The server won't start without at least one user, and creating one needs the database's tables:
 
    ```sh
    docker compose pull
@@ -119,15 +119,16 @@ Pin an exact release in production, so a restart never moves you to a new versio
 
 1. **Back up** (see [below](#backups)).
 2. Set the new `DOCKER_TAG` in `.env`, if you pin one.
-3. Pull the new image, migrate the database, then restart:
+3. Pull the new image and restart:
 
    ```sh
    docker compose pull
-   docker compose run --rm backend yarn migrate
    docker compose up -d
    ```
 
-The server checks for pending migrations every time it starts. If it finds any, it stops with _"There are pending migrations, please run these manually!"_ instead of running on an old schema, so **always run `yarn migrate` after pulling a new image**.
+The server applies pending database migrations each time it starts, and doesn't start if one fails: `docker compose logs backend` says why.
+
+To apply them yourself, set `AUTO_MIGRATE=false` in `.env`. The server then won't start while any are pending, so run `docker compose run --rm backend yarn migrate` after each pull.
 
 ## Backups
 
@@ -162,7 +163,6 @@ docker compose exec -T mariadb sh -c \
    exec mariadb -u root "$MYSQL_DATABASE"' \
   < database.sql
 
-docker compose run --rm backend yarn migrate
 docker compose up -d
 rm database.sql
 ```

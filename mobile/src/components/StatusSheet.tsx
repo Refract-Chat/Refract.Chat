@@ -1,7 +1,13 @@
 import React, { useState } from "react";
 import { Pressable, View } from "react-native";
 
-import { api, MAX_STATUS_MESSAGE_LENGTH, toApiErrorResponse, type IUserStatus } from "@refract-chat/sdk";
+import {
+  api,
+  MAX_STATUS_MESSAGE_LENGTH,
+  replaceEmojiTokens,
+  toApiErrorResponse,
+  type IUserStatus,
+} from "@refract-chat/sdk";
 
 import { useSession } from "../contexts/SessionContext";
 import { makeStyles, useTheme } from "../contexts/ThemeContext";
@@ -9,6 +15,7 @@ import { radius } from "../theme";
 import { Button } from "./Button";
 import { Icon } from "./Icon";
 import { Sheet, SheetScrollView } from "./Sheet";
+import { StatusEmoji } from "./StatusEmoji";
 import { Text } from "./Text";
 import { TextField } from "./TextField";
 
@@ -124,10 +131,12 @@ export function StatusSheet({
         <View style={styles.custom}>
           <Pressable
             onPress={onPickEmoji}
-            accessibilityLabel={draft.emoji ? `Emoji ${draft.emoji}, change` : "Choose an emoji"}
+            accessibilityLabel={draft.emoji ? `Emoji ${replaceEmojiTokens(draft.emoji)}, change` : "Choose an emoji"}
             style={({ pressed }) => [styles.emojiButton, pressed && styles.pressed]}>
             {draft.emoji ? (
-              <Text style={styles.emoji}>{draft.emoji}</Text>
+              <Text style={styles.emoji}>
+                <StatusEmoji emoji={draft.emoji} size={26} />
+              </Text>
             ) : (
               <Icon name="smile" size={20} color={colors.faint} />
             )}

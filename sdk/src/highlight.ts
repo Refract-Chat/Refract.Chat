@@ -1,43 +1,13 @@
-import hljs from "highlight.js/lib/core";
-import type { Emitter, LanguageFn } from "highlight.js";
-import bash from "highlight.js/lib/languages/bash";
-import c from "highlight.js/lib/languages/c";
-import cpp from "highlight.js/lib/languages/cpp";
-import csharp from "highlight.js/lib/languages/csharp";
-import css from "highlight.js/lib/languages/css";
+import hljs from "highlight.js/lib/common";
+import type { Emitter } from "highlight.js";
 import dart from "highlight.js/lib/languages/dart";
-import diff from "highlight.js/lib/languages/diff";
 import dockerfile from "highlight.js/lib/languages/dockerfile";
 import elixir from "highlight.js/lib/languages/elixir";
-import go from "highlight.js/lib/languages/go";
-import graphql from "highlight.js/lib/languages/graphql";
 import haskell from "highlight.js/lib/languages/haskell";
-import ini from "highlight.js/lib/languages/ini";
-import java from "highlight.js/lib/languages/java";
-import javascript from "highlight.js/lib/languages/javascript";
-import json from "highlight.js/lib/languages/json";
-import kotlin from "highlight.js/lib/languages/kotlin";
-import less from "highlight.js/lib/languages/less";
-import lua from "highlight.js/lib/languages/lua";
-import makefile from "highlight.js/lib/languages/makefile";
-import markdown from "highlight.js/lib/languages/markdown";
 import nginx from "highlight.js/lib/languages/nginx";
-import objectivec from "highlight.js/lib/languages/objectivec";
-import perl from "highlight.js/lib/languages/perl";
-import php from "highlight.js/lib/languages/php";
 import powershell from "highlight.js/lib/languages/powershell";
 import protobuf from "highlight.js/lib/languages/protobuf";
-import python from "highlight.js/lib/languages/python";
-import r from "highlight.js/lib/languages/r";
-import ruby from "highlight.js/lib/languages/ruby";
-import rust from "highlight.js/lib/languages/rust";
 import scala from "highlight.js/lib/languages/scala";
-import scss from "highlight.js/lib/languages/scss";
-import sql from "highlight.js/lib/languages/sql";
-import swift from "highlight.js/lib/languages/swift";
-import typescript from "highlight.js/lib/languages/typescript";
-import xml from "highlight.js/lib/languages/xml";
-import yaml from "highlight.js/lib/languages/yaml";
 
 import { findCodeLanguage } from "./codeLanguages.js";
 
@@ -87,47 +57,6 @@ export interface CodeToken {
  * unless it is pasted code nobody reads in a chat bubble.
  */
 export const MAX_HIGHLIGHTED_CODE_LENGTH = 20_000;
-
-const GRAMMARS: Record<string, LanguageFn> = {
-  bash,
-  c,
-  cpp,
-  csharp,
-  css,
-  dart,
-  diff,
-  dockerfile,
-  elixir,
-  go,
-  graphql,
-  haskell,
-  ini,
-  java,
-  javascript,
-  json,
-  kotlin,
-  less,
-  lua,
-  makefile,
-  markdown,
-  nginx,
-  objectivec,
-  perl,
-  php,
-  powershell,
-  protobuf,
-  python,
-  r,
-  ruby,
-  rust,
-  scala,
-  scss,
-  sql,
-  swift,
-  typescript,
-  xml,
-  yaml,
-};
 
 /**
  * highlight.js's scope names, by the kind they are shown as. A scope that only
@@ -251,9 +180,10 @@ class TokenEmitter implements Emitter {
   }
 }
 
-const engine = hljs.newInstance();
-for (const [name, grammar] of Object.entries(GRAMMARS)) engine.registerLanguage(name, grammar);
-engine.configure({ __emitter: TokenEmitter });
+// the languages in CODE_LANGUAGES that highlight.js's common set leaves out
+const EXTRA_GRAMMARS = { dart, dockerfile, elixir, haskell, nginx, powershell, protobuf, scala };
+for (const [name, grammar] of Object.entries(EXTRA_GRAMMARS)) hljs.registerLanguage(name, grammar);
+hljs.configure({ __emitter: TokenEmitter });
 
 /**
  * The code's tokens, in order, their text together being exactly `code`; null
@@ -264,7 +194,7 @@ export function highlightCode(code: string, language: string | null | undefined)
   const known = findCodeLanguage(language);
   if (!known || !code || code.length > MAX_HIGHLIGHTED_CODE_LENGTH) return null;
   try {
-    const result = engine.highlight(code, { language: known.id, ignoreIllegals: true });
+    const result = hljs.highlight(code, { language: known.id, ignoreIllegals: true });
     return (result._emitter as TokenEmitter).tokens;
   } catch {
     // a grammar that trips over its input leaves the block plain rather than breaking the message

@@ -85,31 +85,3 @@ export function loadSpeller(language: ISpellcheckLanguage): Promise<Speller> {
   }
   return pending;
 }
-
-// ---- underlining ----
-
-const HIGHLIGHT_NAME = "composer-misspelling";
-
-/**
- * Whether misspellings can be underlined through the CSS Custom Highlight API,
- * which styles ranges of text without touching the composer's DOM - wrapping
- * words in elements would fight the browser over the caret on every keystroke.
- */
-export function canUnderlineMisspellings(): boolean {
-  return typeof CSS !== "undefined" && "highlights" in CSS && typeof Highlight === "function";
-}
-
-// every mounted composer's ranges share the one named highlight
-const rangesByComposer = new Map<HTMLElement, Range[]>();
-
-/** Underline these ranges in one composer, replacing what it had underlined before. */
-export function setComposerMisspellings(composer: HTMLElement, ranges: Range[]): void {
-  if (!canUnderlineMisspellings()) return;
-
-  if (ranges.length > 0) rangesByComposer.set(composer, ranges);
-  else rangesByComposer.delete(composer);
-
-  const all = Array.from(rangesByComposer.values()).flat();
-  if (all.length > 0) CSS.highlights.set(HIGHLIGHT_NAME, new Highlight(...all));
-  else CSS.highlights.delete(HIGHLIGHT_NAME);
-}

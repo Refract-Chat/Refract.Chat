@@ -229,6 +229,23 @@ test("standard and custom emoji share one scrollbar and matching button sizes", 
   });
 });
 
+test("the message toolbar stays while its reaction picker is open, and goes once it closes", async ({ page }) => {
+  const { row } = await reactionScenario(page);
+  const toolbar = row.locator("[data-message-actions]");
+  await row.hover();
+  await toolbar.getByTitle("add reaction").click();
+  const emoji = page.getByRole("dialog").getByRole("button", { name: "😀", exact: true });
+  await emoji.hover();
+  await expect(emoji).toHaveCSS("cursor", "pointer");
+  expect(await row.evaluate((element) => element.matches(":hover"))).toBe(false);
+  await expect(toolbar).toHaveCSS("opacity", "1");
+
+  await emoji.click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.mouse.move(0, 0);
+  await expect(toolbar).toHaveCSS("opacity", "0");
+});
+
 test("the reaction picker stays anchored while shift-clicking adds and wraps reaction chips", async ({ page }) => {
   await page.setViewportSize({ width: 540, height: 760 });
   const { pending, respond, row, addRemote } = await reactionScenario(page);

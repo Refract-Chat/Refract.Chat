@@ -4,7 +4,7 @@ Friends, blocking, and the settings each person keeps about someone else. Profil
 
 ## Friends and blocking
 
-- **Friends** send and accept requests (`backend/src/services/friendship.ts`). A request reaches only someone whose "Who can find me" lets the asker find them, and is otherwise answered as if there were nobody. Invite cards to a server go only to friends, so an invite can't be used to message a stranger; anyone else joins with an invite link.
+- **Friends** send and accept requests (`backend/src/services/friendship.ts`). A request reaches only someone whose "Who can find me" lets the asker find them, and is otherwise answered as if there were nobody. Invites to a server are offered for friends; anyone else joins with an invite link.
 - **Who can message me** (`Users.messagePolicy`) decides who can start a one-to-one conversation with you, add you to a group, and send to you in a one-to-one conversation:
   - **Friends** (the default): only your friends.
   - **Friends of friends**: also anyone who has an accepted friend in common with you.

@@ -51,7 +51,7 @@ Run these in a one-off container from the `docker/` directory, as `docker compos
 
 Paths given to `--import-emoji` are inside the container, so mount the pack in first, or copy it into `docker/data/refract/` and use `/data/...`.
 
-Two more run through `yarn` directly: `docker compose run --rm backend yarn migrate` applies database migrations (see [Upgrading](docker.md#upgrading)), and `yarn seed` fills a **test** instance with demo data.
+Two more run through `yarn` directly: `docker compose run --rm backend yarn migrate` applies database migrations, which the server otherwise does as it starts (see [Upgrading](docker.md#upgrading)), and `yarn seed` fills a **test** instance with demo data.
 
 ## Sign-ins and sessions
 

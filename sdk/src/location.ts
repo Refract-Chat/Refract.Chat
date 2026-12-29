@@ -1,4 +1,4 @@
-import { parseLinks } from "./messageLinks.js";
+import { parsePreviewLinks } from "./messageLinks.js";
 
 /** The latitude range represented by Web Mercator raster maps. */
 export const MAP_MAX_LATITUDE = 85.05112878;
@@ -224,11 +224,7 @@ export function parseOpenStreetMapLocation(value: string): SharedMapLocation | n
 
 /** Bare map pins outside code, escapes, spoilers and labelled Markdown links. */
 export function parseMessageLocations(content: string): MessageLocation[] {
-  const protectedRanges = [
-    ...content.matchAll(/```[\s\S]*?```|`[^`\n]*`|\\[\s\S]|\|\|(?:\\[\s\S]|[^\\])+?\|\||!?\[[^\]\n]*\]\([^\n]*?\)/g),
-  ].map((match) => ({ start: match.index!, end: match.index! + match[0].length }));
-  return parseLinks(content).flatMap((link) => {
-    if (protectedRanges.some((range) => link.start < range.end && link.end > range.start)) return [];
+  return parsePreviewLinks(content).flatMap((link) => {
     const location = parseOpenStreetMapLocation(link.href);
     return location ? [{ ...location, start: link.start, end: link.end, text: link.text }] : [];
   });

@@ -7,7 +7,7 @@ import { isChannelId, type ChannelChoice } from "./autoUpdate.js";
  * page loads and whoever is signed in, and never sync to other devices.
  */
 export type DesktopSettings = ChannelChoice & {
-  /** closing the window hides it to the tray instead of quitting; off unless turned on */
+  /** closing the window hides it to the tray instead of quitting; on unless turned off */
   closeToTray: boolean;
   /**
    * Linux only: draw the page without the GPU compositor, which some drivers
@@ -23,7 +23,7 @@ export type DesktopSettings = ChannelChoice & {
 };
 
 export const DEFAULT_DESKTOP_SETTINGS: DesktopSettings = {
-  closeToTray: false,
+  closeToTray: true,
   disableGpuCompositing: false,
   localControl: false,
   buildSelection: null,

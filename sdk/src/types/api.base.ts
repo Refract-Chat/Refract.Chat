@@ -845,34 +845,6 @@ export type IMessageReference = {
   unavailable: boolean;
 };
 
-/**
- * Where a server invite sent as a message stands. Only a pending one can be
- * answered; the others are how it ended.
- */
-export type ServerInviteStatus = "pending" | "accepted" | "declined" | "cancelled";
-
-/**
- * A server invite carried by a direct message, as the card in it shows it.
- *
- * `id` is set only while the invite can still be answered: accepting or
- * declining deletes the invite itself, and the message keeps what it was for
- * and how it ended.
- */
-export type IMessageServerInvite = {
-  id: number | null;
-  serverId: number;
-  // null once the server no longer exists
-  serverName: string | null;
-  serverIcon: IMedia | null;
-  // optional because older servers do not send it
-  serverBanner?: IMedia | null;
-  status: ServerInviteStatus;
-  // the message author
-  inviterId: number;
-  // who it was sent to: the other person in the conversation
-  inviteeId: number | null;
-};
-
 /** One answer in a poll, with its tally. */
 export type IPollOption = {
   // 1, 2, 3... in the order the creator listed them; stable for the poll's life
@@ -992,11 +964,6 @@ export type IMessage = {
    */
   hiddenReason?: MessageHiddenReason | null;
   hiddenAt?: string | null;
-
-  // set when this message carries a server invite; `content` is its plain-text fallback
-  inviteServerId?: number | null;
-  inviteStatus?: ServerInviteStatus | null;
-  invite?: IMessageServerInvite | null;
 
   // set when this message carries a poll; `content` is its plain-text fallback
   poll?: IMessagePoll | null;

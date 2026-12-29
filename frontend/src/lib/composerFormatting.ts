@@ -1,4 +1,4 @@
-import { CODE_FENCE_LANGUAGE } from "@refract-chat/sdk";
+import { CODE_FENCE_LANGUAGE, LITERAL_PATTERN_SOURCE, findOpeningFence } from "@refract-chat/sdk";
 
 export type ComposerFormat = "bold" | "italic";
 
@@ -11,10 +11,9 @@ const leadingStars = (text: string) => /^\*+/.exec(text)?.[0].length ?? 0;
 const trailingStars = (text: string) => /\*+$/.exec(text)?.[0].length ?? 0;
 
 // Escaped punctuation and code do not toggle the surrounding Markdown mark.
+const FORMAT_RUNS = new RegExp(`${LITERAL_PATTERN_SOURCE}|\\*+`, "g");
 const formatRuns = (text: string, format: ComposerFormat) =>
-  Array.from(text.matchAll(/```[\s\S]*?```|`[^`\n]*`|\\[\s\S]|\*+/g)).filter(
-    (run) => run[0].startsWith("*") && hasFormat(run[0].length, format),
-  );
+  Array.from(text.matchAll(FORMAT_RUNS)).filter((run) => run[0].startsWith("*") && hasFormat(run[0].length, format));
 
 /**
  * Keyboard formatting belongs in the message text: browser-only <b>/<i>
@@ -128,7 +127,7 @@ export function composerCodeBlocks(text: string): ComposerCodeBlock[] {
   const blocks: ComposerCodeBlock[] = [];
   let cursor = 0;
   while (cursor < text.length) {
-    const start = text.indexOf(FENCE, cursor);
+    const start = findOpeningFence(text, cursor);
     if (start === -1) break;
     const afterOpen = start + FENCE.length;
     const closeAt = text.indexOf(FENCE, afterOpen);

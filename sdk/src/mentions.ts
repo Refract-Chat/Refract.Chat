@@ -1,3 +1,5 @@
+import { LITERAL_PATTERN_SOURCE } from "./codeLanguages.js";
+
 export type MentionType = "everyone" | "channel" | "role" | "user";
 export interface MessageMention {
   type: MentionType;
@@ -7,12 +9,15 @@ export interface MessageMention {
   end: number;
 }
 
+const MENTION = new RegExp(
+  LITERAL_PATTERN_SOURCE + /|<@(user|role):([1-9]\d*)>|(?<![\p{L}\p{N}_@])@(everyone|channel)\b/u.source,
+  "giu",
+);
+
 /** Stable IDs survive renames. Code and escaped text never ping anyone. */
 export function parseMentions(content: string): MessageMention[] {
-  const pattern =
-    /```[\s\S]*?```|`[^`\n]*`|\\[\s\S]|<@(user|role):([1-9]\d*)>|(?<![\p{L}\p{N}_@])@(everyone|channel)\b/giu;
   const mentions: MessageMention[] = [];
-  for (const match of content.matchAll(pattern)) {
+  for (const match of content.matchAll(MENTION)) {
     const type = (match[1] ?? match[3])?.toLowerCase() as MentionType | undefined;
     if (!type) continue;
     const id = match[2] ? Number(match[2]) : undefined;
@@ -47,7 +52,7 @@ export function federatedMentionToken(guid: string): string {
   return `<@guid:${guid}>`;
 }
 
-const FEDERATED_MENTION = /```[\s\S]*?```|`[^`\n]*`|\\[\s\S]|<@guid:((user|role):[^\s<>]+)>/g;
+const FEDERATED_MENTION = new RegExp(LITERAL_PATTERN_SOURCE + /|<@guid:((user|role):[^\s<>]+)>/.source, "g");
 
 /** Rewrite `<@user:N>` and `<@role:N>` for sending to another instance. Unknown ids become plain text. */
 export function toFederatedMentions(

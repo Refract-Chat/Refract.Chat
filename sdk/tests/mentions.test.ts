@@ -28,6 +28,12 @@ describe("mentions", () => {
       [],
     );
   });
+  it("reads mentions between escaped fences, which are not code", () => {
+    assert.deepEqual(
+      parseMentions("\\```\n<@user:1>\n\\``` ```\n<@user:2>\n```").map((mention) => mention.id),
+      [1],
+    );
+  });
   it("uses stable identifiers for user and role mentions", () => {
     assert.equal(mentionToken("role", 4), "<@role:4>");
     assert.equal(mentionToken("user", 12), "<@user:12>");

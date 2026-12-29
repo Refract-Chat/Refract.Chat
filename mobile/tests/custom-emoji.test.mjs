@@ -309,6 +309,9 @@ test("code blocks are lifted out whole, as the web shows them, and split the tex
   );
   // a message that is only code still has something to show
   assert.equal(splitContent([FENCE, "x", FENCE].join(NL)).parts.length, 1);
+  // so are escaped fences
+  const escaped = ["\\" + FENCE + "js", "x", "\\" + FENCE].join(NL);
+  assert.deepEqual(splitContent(escaped).parts, [{ kind: "text", text: escaped }]);
   // an unclosed fence is just text
   assert.deepEqual(splitContent(FENCE + "py").parts, [{ kind: "text", text: FENCE + "py" }]);
 });

@@ -1,3 +1,5 @@
+import { LITERAL_PATTERN_SOURCE } from "./codeLanguages.js";
+
 export interface MessageLink {
   href: string;
   text: string;
@@ -9,6 +11,8 @@ export interface MessageLink {
 const LINK_TRAILING_PUNCTUATION = /[.,:;!?*_~'"]$/;
 const LINK_BRACKETS: Record<string, string> = { ")": "(", "]": "[" };
 
+const LINK = new RegExp(LITERAL_PATTERN_SOURCE + /|(?<![\p{L}\p{N}_])(https?:\/\/[^\s<>"`|\\]+)/u.source, "giu");
+
 const countOf = (text: string, character: string) => text.split(character).length - 1;
 
 /**
@@ -17,10 +21,9 @@ const countOf = (text: string, character: string) => text.split(character).lengt
  * again so the address opened is exactly the one the parser accepted.
  */
 export function parseLinks(text: string): MessageLink[] {
-  const pattern = /```[\s\S]*?```|`[^`\n]*`|\\[\s\S]|(?<![\p{L}\p{N}_])(https?:\/\/[^\s<>"`|\\]+)/giu;
   const links: MessageLink[] = [];
 
-  for (const match of text.matchAll(pattern)) {
+  for (const match of text.matchAll(LINK)) {
     let candidate = match[1];
     if (!candidate) continue;
 
@@ -51,11 +54,17 @@ export function parseLinks(text: string): MessageLink[] {
   return links;
 }
 
+const PROTECTED = new RegExp(
+  LITERAL_PATTERN_SOURCE + /|\|\|(?:\\[\s\S]|[^\\])+?\|\||!?\[[^\]\n]*\]\([^\n]*?\)/.source,
+  "g",
+);
+
 /** The links a preview may stand in for: not one in code, behind a spoiler, or given a label of its own. */
 export function parsePreviewLinks(content: string): MessageLink[] {
-  const protectedRanges = [
-    ...content.matchAll(/```[\s\S]*?```|`[^`\n]*`|\\[\s\S]|\|\|(?:\\[\s\S]|[^\\])+?\|\||!?\[[^\]\n]*\]\([^\n]*?\)/g),
-  ].map((match) => ({ start: match.index!, end: match.index! + match[0].length }));
+  const protectedRanges = [...content.matchAll(PROTECTED)].map((match) => ({
+    start: match.index!,
+    end: match.index! + match[0].length,
+  }));
   return parseLinks(content).filter(
     (link) => !protectedRanges.some((range) => link.start < range.end && link.end > range.start),
   );

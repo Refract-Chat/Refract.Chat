@@ -63,6 +63,24 @@ describe("message formatting boundaries", () => {
     assert.deepEqual(parseMessageMarkdown(""), []);
   });
 
+  it("shows a block with escaped fences as typed, formatting only what is between them", () => {
+    assert.deepEqual(parseMessageMarkdown("\\```js\nlet a = `x`;\n\\```"), [
+      {
+        type: "paragraph",
+        children: [
+          { type: "text", value: "```js\nlet a = " },
+          { type: "code", value: "x" },
+          { type: "text", value: ";\n```" },
+        ],
+      },
+    ]);
+    // nor does an unclosed fence pair with a later backtick
+    assert.deepEqual(parseInline("``` and `x`"), [
+      { type: "text", value: "``` and " },
+      { type: "code", value: "x" },
+    ]);
+  });
+
   it("shows a backslash that escapes nothing, so paths read as typed", () => {
     for (const typed of [
       "\\test\\test\\test\\\\test\\test",
@@ -679,6 +697,9 @@ describe("spoilers", () => {
         { type: "spoiler", children: [{ type: "text", value: hidden }] },
       ]);
     }
+    assert.deepEqual(parseInline(wrapSpoiler("\\```a || b\\```")), [
+      { type: "spoiler", children: [{ type: "text", value: "```a || b```" }] },
+    ]);
     // code keeps its pipes as typed
     assert.equal(wrapSpoiler("run `a || b`"), "||run `a || b`||");
   });

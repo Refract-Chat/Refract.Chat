@@ -1,3 +1,4 @@
+import { LITERAL_PATTERN_SOURCE } from "./codeLanguages.js";
 import { isGuidOfType } from "./guid.js";
 import { CUSTOM_EMOJI_NAME_PATTERN, CUSTOM_EMOJI_TOKEN_PATTERN_SOURCE } from "./types/const.js";
 import { EMOJI_IMAGE_EXTENSIONS, MAX_STATUS_EMOJI_LENGTH } from "./types/limits.js";
@@ -13,7 +14,7 @@ export interface MessageEmoji {
   end: number;
 }
 
-const LITERAL = "```[\\s\\S]*?```|`[^`\\n]*`|\\\\<[^>\\n]*>|\\\\[\\s\\S]";
+const LITERAL = `\\\\<[^>\\n]*>|${LITERAL_PATTERN_SOURCE}`;
 const PORTABLE = "<emoji:([^:<>\\s]+):(?:(media:[^<>\\s]+):([a-z]+)|unavailable)>";
 
 export function emojiToken(emoji: Pick<MessageEmoji, "name" | "mediaGuid" | "extension">): string {

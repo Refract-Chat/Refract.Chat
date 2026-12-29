@@ -29,8 +29,9 @@ interface MessageActionsProps {
  * transparent still occupies a row under every message, which pushes the whole
  * list apart. Taking it out of flow means an un-hovered message costs nothing.
  *
- * `focus-within` keeps it open while the emoji picker has focus, otherwise
- * moving the pointer off the message would close the picker mid-use.
+ * It stays while its emoji picker is open, wherever the pointer goes, and shows
+ * for keyboard focus. Not for any focus: closing the picker hands focus back to
+ * its button, which would leave the toolbar on a message no longer hovered.
  *
  * Unselectable: every message carries one, hidden or not, so text selected
  * across messages would otherwise copy its quick-reaction emoji.
@@ -50,7 +51,7 @@ export function MessageActions({
   return (
     <div
       data-message-actions
-      className="pointer-events-none absolute -top-8 right-3 z-10 flex select-none items-center gap-0.5 rounded-lg border border-foreground/15 bg-popover/95 p-0.5 opacity-0 shadow-lg transition-opacity focus-within:pointer-events-auto focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100">
+      className="pointer-events-none absolute -top-8 right-3 z-10 flex select-none items-center gap-0.5 rounded-lg border border-foreground/15 bg-popover/95 p-0.5 opacity-0 shadow-lg transition-opacity has-[:focus-visible]:pointer-events-auto has-[:focus-visible]:opacity-100 has-[[data-state=open]]:pointer-events-auto has-[[data-state=open]]:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100">
       {canReact && onToggleReaction && quickReactions.length > 0 && (
         <>
           {quickReactions.map((quick) => {

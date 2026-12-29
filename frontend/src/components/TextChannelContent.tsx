@@ -1217,10 +1217,11 @@ export function TextChannelContent({
                       startsGroup ? `flex gap-3 ${endsGroup ? "" : "pb-0.5"}` : "pl-[60px] py-0.5"
                     } ${index === 0 ? "" : startsGroup ? "mt-3" : "mt-0"} ${
                       // the right padding leaves room for the marks in the row's corner;
-                      // pinned messages also keep a soft tint so they stand out
+                      // pinned messages also keep a soft tint so they stand out.
+                      // an open reaction picker keeps the hover tint once the pointer leaves
                       isMessagePinned
-                        ? "pr-8 has-[[data-federation-delivery]]:pr-[52px] bg-cyan-400/15 ring-1 ring-inset ring-cyan-400/30 hover:bg-cyan-400/20"
-                        : "has-[[data-federation-delivery]]:pr-8 hover:bg-white/5"
+                        ? "pr-8 has-[[data-federation-delivery]]:pr-[52px] bg-cyan-400/15 ring-1 ring-inset ring-cyan-400/30 hover:bg-cyan-400/20 has-[[data-slot=popover-trigger][data-state=open]]:bg-cyan-400/20"
+                        : "has-[[data-federation-delivery]]:pr-8 hover:bg-white/5 has-[[data-slot=popover-trigger][data-state=open]]:bg-white/5"
                     } ${
                       // an urgent message stays marked after it has been read, so
                       // scrolling back still shows which message was the urgent one

@@ -12,6 +12,7 @@ import {
 import { Button } from "../ui/button";
 import { Segmented } from "../ui/segmented";
 import { Switch } from "../ui/switch";
+import { dateInputLang } from "../../lib/systemDateFormat";
 
 export const WIDGET_LABELS: Record<AnalyticsWidget, string> = {
   activity: "Community activity",
@@ -148,6 +149,7 @@ export function WindowControls({
             From
             <input
               type="datetime-local"
+              lang={dateInputLang}
               className={DATE_CLASS}
               value={from}
               max={to || undefined}
@@ -158,6 +160,7 @@ export function WindowControls({
             To
             <input
               type="datetime-local"
+              lang={dateInputLang}
               className={DATE_CLASS}
               value={to}
               min={from || undefined}

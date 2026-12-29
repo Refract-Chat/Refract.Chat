@@ -25,6 +25,7 @@ import { Input } from "../ui/input";
 import { Switch } from "../ui/switch";
 import { BadgeTile } from "./BadgeIcon";
 import { InfoHint } from "../ui/info-hint";
+import { dateInputLang } from "../../lib/systemDateFormat";
 
 // what the builder edits: the rule, with keys so rows keep their inputs while others come and go
 type DraftCondition = IBadgeCondition & { key: number };
@@ -330,6 +331,7 @@ function ConditionRow({
         <Input
           aria-label="Value"
           type="date"
+          lang={dateInputLang}
           value={typeof condition.value === "string" ? condition.value : ""}
           onChange={(event) => setValue(event.target.value)}
           className="w-40"

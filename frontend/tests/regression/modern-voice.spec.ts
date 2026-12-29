@@ -11,8 +11,6 @@ for (const call of [
     await page.evaluate((channelId) => (window as any).shellHarness.select(channelId), call.fromChannel);
     await expect.poll(() => page.evaluate(() => (window as any).shellHarness.selectedChannelId)).toBe(call.fromChannel);
     const controls = page.getByRole("region", { name: "Persistent call controls" });
-    const more = controls.getByRole("button", { name: "More call controls", exact: true });
-    if (await more.isVisible()) await more.click();
     await controls.getByRole("button", { name: "Turn camera on", exact: true }).click();
     await expect.poll(() => page.evaluate(() => (window as any).shellHarness.selectedChannelId)).toBe(call.channelId);
     await expect.poll(() => page.evaluate(() => (window as any).shellHarness.selectedServerId)).toBe(call.serverId);
@@ -67,8 +65,6 @@ for (const split of [
     await expect(resizer).toHaveAttribute("aria-valuenow", "45");
 
     const controls = page.getByRole("region", { name: "Persistent call controls" });
-    const more = controls.getByRole("button", { name: "More call controls", exact: true });
-    if (await more.isVisible()) await more.click();
     await controls.getByRole("button", { name: "Turn camera on", exact: true }).click();
     await expect.poll(() => page.evaluate(() => (window as any).shellHarness.selectedChannelId)).toBe(split.call);
     const camera = primary.locator('[data-stage-source="camera"] video[data-video-identity="local"]');
@@ -99,8 +95,6 @@ test("starting a webcam expands the current private call after its stage was col
   await expect(primary.getByRole("button", { name: "Expand call view", exact: true })).toBeVisible();
   await expect(primary.locator("[data-call-stage]")).toHaveCount(0);
   const controls = page.getByRole("region", { name: "Persistent call controls" });
-  const more = controls.getByRole("button", { name: "More call controls", exact: true });
-  if (await more.isVisible()) await more.click();
   await controls.getByRole("button", { name: "Turn camera on", exact: true }).click();
   await expect(primary.getByRole("button", { name: "Collapse call view", exact: true })).toBeVisible();
   await expect(primary.locator('[data-stage-source="camera"] video[data-video-identity="local"]')).toBeVisible();
@@ -139,8 +133,6 @@ test("a refused webcam start keeps the current page and leaves the camera off", 
   await expect(page.getByLabel("Find a server")).toBeVisible();
   await page.evaluate(() => (window as any).shellHarness.camera.refuseNext());
   const controls = page.getByRole("region", { name: "Persistent call controls" });
-  const more = controls.getByRole("button", { name: "More call controls", exact: true });
-  if (await more.isVisible()) await more.click();
   await controls.getByRole("button", { name: "Turn camera on", exact: true }).click();
   await expect.poll(() => page.evaluate(() => (window as any).shellHarness.camera.attempts)).toEqual([true]);
   await page.evaluate(async () => {
@@ -463,12 +455,10 @@ test("everyone is placed on the orbit again when it comes back, or when React re
 });
 
 test("Fusion call controls act on the room and the dock anchor follows viewport changes", async ({ page }) => {
-  // a roomy window gets the full panel: media, then the call, then its title at the bottom
+  // media, then the call, then its title at the bottom
   await page.setViewportSize({ width: 1400, height: 1000 });
   await page.goto("/tests/regression/modern-voice.html");
   const controls = page.getByRole("region", { name: "Persistent call controls" });
-  await expect(controls).toHaveAttribute("data-call-size", "full");
-  await expect(controls.getByRole("button", { name: "More call controls" })).toHaveCount(0);
   await expect(controls.getByRole("button", { name: "Share screen", exact: true })).toBeVisible();
   await expect(controls.getByRole("button", { name: "Activities", exact: true })).toBeVisible();
   await expect(controls.getByRole("button", { name: "Voice settings", exact: true })).toHaveCount(0);
@@ -480,7 +470,7 @@ test("Fusion call controls act on the room and the dock anchor follows viewport 
   expect(call.y + call.height).toBeLessThanOrEqual(titleBox.y);
   const panel = (await controls.boundingBox())!;
   expect(panel.y + panel.height - (titleBox.y + titleBox.height)).toBeLessThan(10);
-  // leave takes half the row: the room the drawer's toggle has when compact
+  // leave takes half the row
   const leave = (await controls.getByRole("button", { name: "Disconnect", exact: true }).boundingBox())!;
   expect(leave.width).toBeCloseTo((call.width - 3) / 2, 0);
   // the ping sits at the title row's right edge once the bridge has a reading
@@ -537,7 +527,6 @@ test("Fusion call controls act on the room and the dock anchor follows viewport 
     "aria-pressed",
     "true",
   );
-  await expect(bar.getByRole("button", { name: "More call controls" })).toHaveCount(0);
   const after = (await bar.boundingBox())!;
   expect(after.y).not.toBe(before.y);
   // CSS can move the panel before the resize event updates its stored anchor.
@@ -558,7 +547,6 @@ test("call controls keep clicks after approaching across a covered channel or fo
   await page.setViewportSize({ width: 1000, height: 800 });
   await page.goto("/tests/regression/modern-voice.html");
   const controls = page.getByRole("region", { name: "Persistent call controls" });
-  await expect(controls).toHaveAttribute("data-call-size", "compact");
   const panel = (await controls.boundingBox())!;
   await page.evaluate((box) => {
     const channel = document.createElement("button");
@@ -595,11 +583,6 @@ test("call controls keep clicks after approaching across a covered channel or fo
   );
   await clickControl("Deafen");
   await expect(controls.getByRole("button", { name: "Undeafen", exact: true })).toHaveAttribute("aria-pressed", "true");
-  await clickControl("More call controls");
-  await expect(controls.getByRole("button", { name: "Fewer call controls", exact: true })).toHaveAttribute(
-    "aria-expanded",
-    "true",
-  );
   await clickControl("Soundboard");
   await expect(controls.getByRole("button", { name: "Soundboard", exact: true })).toBeDisabled();
 
@@ -616,60 +599,40 @@ test("call controls keep clicks after approaching across a covered channel or fo
   ]);
 });
 
-test("a windowed or small screen gets the compact call panel, its media in a drawer", async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 720 });
-  await page.goto("/tests/regression/modern-voice.html");
+test("a small window keeps every call control in view, each named by a tooltip", async ({ page }) => {
+  for (const viewport of [
+    { width: 1280, height: 720 },
+    { width: 390, height: 800 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await page.goto("/tests/regression/modern-voice.html");
+    const controls = page.getByRole("region", { name: "Persistent call controls" });
+    for (const name of [
+      "Turn camera on",
+      "Soundboard",
+      "Share screen",
+      "Activities",
+      "Mute microphone",
+      "Deafen",
+      "Disconnect",
+    ])
+      await expect(controls.getByRole("button", { name, exact: true })).toBeInViewport({ ratio: 1 });
+    expect(await controls.evaluate((panel) => panel.scrollHeight - panel.clientHeight)).toBeLessThanOrEqual(0);
+  }
+
   const controls = page.getByRole("region", { name: "Persistent call controls" });
-  await expect(controls).toHaveAttribute("data-call-size", "compact");
-  // slim rows: the call, its title, and the people's avatars under the title
-  expect((await controls.boundingBox())!.height).toBeLessThan(110);
-  const more = controls.getByRole("button", { name: "More call controls", exact: true });
-  await expect(more).toHaveAttribute("aria-expanded", "false");
-  await expect(controls.getByRole("button", { name: /^Turn camera/ })).toBeHidden();
-  await expect(controls.getByRole("button", { name: "Mute microphone", exact: true })).toBeVisible();
-  await expect(controls.getByRole("button", { name: "Disconnect", exact: true })).toBeVisible();
-  // sharing shows on the toggle while the drawer is shut
-  await page.evaluate(() => (window as any).modernVoiceTest.share(true));
-  await expect(more.locator(".modern-call-live-dot")).toHaveCount(1);
-
-  await more.click();
-  const fewer = controls.getByRole("button", { name: "Fewer call controls", exact: true });
-  await expect(fewer).toHaveAttribute("aria-expanded", "true");
-  const drawer = (await controls.getByRole("group", { name: "Media" }).boundingBox())!;
-  const call = (await controls.getByRole("group", { name: "Call", exact: true }).boundingBox())!;
-  // the drawer opens upwards, over the call's row, from a panel still anchored at the bottom
-  expect(drawer.y + drawer.height).toBeLessThanOrEqual(call.y);
-  await expect(controls.getByRole("button", { name: "End stream", exact: true })).toBeVisible();
+  const tooltip = page.getByRole("tooltip");
+  await controls.getByRole("button", { name: "Activities", exact: true }).hover();
+  await expect(tooltip).toHaveText("Activities");
+  await controls.getByRole("button", { name: "Disconnect", exact: true }).hover();
+  await expect(tooltip).toHaveText("Leave call");
+  // the tooltip lies over the media row, whose buttons still take the click
+  await controls.getByRole("button", { name: "Mute microphone", exact: true }).hover();
+  await expect(tooltip).toHaveText("Mute microphone");
   await controls.getByRole("button", { name: "Turn camera on", exact: true }).click();
-  await expect(controls.getByRole("button", { name: "Turn camera off", exact: true })).toBeVisible();
-  await fewer.click();
-  await expect(controls.getByRole("button", { name: /^Turn camera/ })).toBeHidden();
-
-  // the size can be chosen, from the panel's own submenu, and is kept on this device
-  await controls.click({ button: "right" });
-  // the panel's options are not loose in the call's menu
-  await expect(page.getByRole("menuitemradio", { name: "Full", exact: true })).toHaveCount(0);
-  await page.getByRole("menuitem", { name: "Call panel", exact: true }).hover();
-  // its lock first, apart from the sizes
-  await expect(page.getByRole("menu").last().getByRole("menuitem").first()).toHaveText("Lock where it is");
-  await expect(page.getByRole("menu").last().getByRole("menuitemradio")).toHaveText([
-    "Size to fit the window",
-    "Compact",
-    "Full",
-  ]);
-  await page.getByRole("menuitemradio", { name: "Full", exact: true }).click();
-  await expect(controls).toHaveAttribute("data-call-size", "full");
-  await page.reload();
-  await expect(page.getByRole("region", { name: "Persistent call controls" })).toHaveAttribute(
-    "data-call-size",
-    "full",
-  );
-  await page.getByRole("region", { name: "Persistent call controls" }).click({ button: "right" });
-  await page.getByRole("menuitem", { name: "Call panel", exact: true }).hover();
-  await page.getByRole("menuitemradio", { name: "Size to fit the window", exact: true }).click();
-  await expect(page.getByRole("region", { name: "Persistent call controls" })).toHaveAttribute(
-    "data-call-size",
-    "compact",
+  await expect(controls.getByRole("button", { name: "Turn camera off", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
   );
 });
 

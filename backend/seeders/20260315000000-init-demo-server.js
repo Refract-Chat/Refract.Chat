@@ -1267,7 +1267,6 @@ module.exports = {
         "CategoryServerRoles",
         "ServerInviteLinks",
         "ServerAuditLogs",
-        "ServerInvites",
         "ServerBans",
         "ModerationNotices",
         "UserNotificationSettings",

@@ -431,7 +431,6 @@ describe("server bot security boundaries", () => {
   it("prevents a human from inviting a bot elsewhere, starting its DMs, friending it or transferring ownership", async () => {
     const { bot } = await createBot();
     for (const [path, body] of [
-      [`/server/${foreignServerId}/invites`, { userGuid: bot.userGuid }],
       ["/channel/private", { userGuids: [bot.userGuid] }],
       ["/friends/request", { recipientGuid: bot.userGuid }],
       [`/server/${serverId}/transfer`, { userGuid: bot.userGuid }],

@@ -22,6 +22,7 @@ import { Avatar } from "./Avatar";
 import { BotBadge } from "./BotBadge";
 import { CodeBlock } from "./CodeBlock";
 import { DeliveryMark } from "./DeliveryMark";
+import { InviteLinkCard } from "./InviteLinkCard";
 import { MediaImage } from "./MediaImage";
 import { Icon } from "./Icon";
 import { MessageGif } from "./MessageGif";
@@ -29,7 +30,6 @@ import { LocationPreview } from "./LocationPreview";
 import { SwipeToReply } from "./SwipeToReply";
 import { Text } from "./Text";
 import { UserPressable } from "./UserPressable";
-import { ServerInviteCard } from "./ServerInviteCard";
 
 const AVATAR_SIZE = 28;
 const MAX_MEDIA_WIDTH = 360;
@@ -89,13 +89,17 @@ export const MessageItem = memo(function MessageItem({
   const [brokenImages, setBrokenImages] = useState<ReadonlySet<string>>(() => new Set());
   const [revealed, setRevealed] = useState(false);
 
-  const content = useMemo(() => splitContent(message.content ?? "", emojiByName), [message.content, emojiByName]);
+  const content = useMemo(
+    () => splitContent(message.content ?? "", emojiByName, instanceUrl),
+    [message.content, emojiByName, instanceUrl],
+  );
   const emojiCount = content.parts.filter((part) => part.kind === "emoji").length;
   const jumboEmoji =
     emojiCount > 0 &&
     emojiCount <= 2 &&
     content.gifs.length === 0 &&
     content.locations.length === 0 &&
+    content.invites.length === 0 &&
     content.parts.every((part) => part.kind === "emoji" || (part.kind === "text" && !part.text.trim()));
   const emojiSize = jumboEmoji ? (emojiCount === 1 ? 48 : 40) : 22;
   const mentionsMe = !!user && (message.mentionUserIds?.includes(user.id) ?? false);
@@ -336,9 +340,7 @@ export const MessageItem = memo(function MessageItem({
                   </Pressable>
                 ) : (
                   <>
-                    {message.invite ? (
-                      <ServerInviteCard message={message} invite={message.invite} />
-                    ) : content.parts.length > 0 ? (
+                    {content.parts.length > 0 ? (
                       <>
                         {contentRuns(content.parts).map((part, runIndex, runs) =>
                           part.kind === "code" ? (
@@ -362,11 +364,14 @@ export const MessageItem = memo(function MessageItem({
                         start: location.start,
                         location,
                       })),
+                      ...content.invites.map((invite) => ({ kind: "invite" as const, start: invite.start, invite })),
                     ]
                       .sort((a, b) => a.start - b.start)
                       .map((embed) =>
                         embed.kind === "gif" ? (
                           <MessageGif key={`gif-${embed.start}`} gif={embed.gif} onLongPress={onHold} />
+                        ) : embed.kind === "invite" ? (
+                          <InviteLinkCard key={`invite-${embed.start}`} link={embed.invite} />
                         ) : (
                           <LocationPreview
                             key={`location-${embed.start}-${embed.location.text}`}

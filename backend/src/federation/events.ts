@@ -262,8 +262,7 @@ export default class FederationEvents {
       event !== SocketEventType.CHANNEL_MESSAGE_ADDED &&
       event !== SocketEventType.CHANNEL_MESSAGE_UPDATED &&
       event !== SocketEventType.CHANNEL_MESSAGE_REACTION_ADDED &&
-      event !== SocketEventType.CHANNEL_MESSAGE_REACTION_REMOVED &&
-      event !== SocketEventType.CHANNEL_MESSAGE_INVITE_UPDATED
+      event !== SocketEventType.CHANNEL_MESSAGE_REACTION_REMOVED
     ) {
       return Promise.resolve();
     }

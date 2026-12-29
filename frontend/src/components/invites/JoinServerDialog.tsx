@@ -8,13 +8,13 @@ import {
   GlassModalTitle,
 } from "../ui/glass-modal";
 import { Input } from "../ui/input";
-import { InviteLinkJoin, parseInviteLink } from "./InviteLinkJoin";
-import { inviteLinkUrl } from "../../lib/invites";
+import { InviteLinkJoin } from "./InviteLinkJoin";
+import { enteredInvite, serverInviteLinkUrl } from "../../lib/invites";
 
 /** paste an invite link someone sent, see where it leads, and join */
 export function JoinServerDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const [value, setValue] = useState("");
-  const link = parseInviteLink(value);
+  const link = enteredInvite(value);
   const code = link?.code ?? null;
 
   useEffect(() => {
@@ -32,7 +32,7 @@ export function JoinServerDialog({ open, onOpenChange }: { open: boolean; onOpen
           <Input
             value={value}
             onChange={(event) => setValue(event.target.value)}
-            placeholder={inviteLinkUrl("Ab3dE5gH7j")}
+            placeholder={serverInviteLinkUrl("Ab3dE5gH7j")}
             aria-label="Invite link"
             autoFocus
           />

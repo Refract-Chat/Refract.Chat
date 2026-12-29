@@ -259,7 +259,10 @@ for (const [stage, code, message, expected] of [
     await openInvite(page);
     if (stage === "join") await dialog(page).getByRole("button", { name: "Join server", exact: true }).click();
     await expect(dialog(page)).toContainText(expected);
-    await expect(dialog(page).getByRole("button", { name: "Join server", exact: true })).toHaveCount(0);
+    // a join that failed can be tried again; an invite that can't be read has nothing to join
+    await expect(dialog(page).getByRole("button", { name: "Join server", exact: true })).toHaveCount(
+      stage === "join" ? 1 : 0,
+    );
     await expect(page.locator('[data-sonner-toast][data-type="success"]')).toHaveCount(0);
     expect(await page.evaluate(() => (window as any).regression.data.selectedServerId)).not.toBe(72);
     expect(await joins(page)).toEqual(stage === "join" ? [[inviteCode, "remote.example:9443"]] : []);

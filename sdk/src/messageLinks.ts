@@ -50,3 +50,13 @@ export function parseLinks(text: string): MessageLink[] {
 
   return links;
 }
+
+/** The links a preview may stand in for: not one in code, behind a spoiler, or given a label of its own. */
+export function parsePreviewLinks(content: string): MessageLink[] {
+  const protectedRanges = [
+    ...content.matchAll(/```[\s\S]*?```|`[^`\n]*`|\\[\s\S]|\|\|(?:\\[\s\S]|[^\\])+?\|\||!?\[[^\]\n]*\]\([^\n]*?\)/g),
+  ].map((match) => ({ start: match.index!, end: match.index! + match[0].length }));
+  return parseLinks(content).filter(
+    (link) => !protectedRanges.some((range) => link.start < range.end && link.end > range.start),
+  );
+}

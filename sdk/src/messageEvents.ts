@@ -3,7 +3,6 @@ import type {
   IMessage,
   IMessagePoll,
   IMessageReaction,
-  IMessageServerInvite,
   IUserSimple,
   MessageHiddenReason,
 } from "./types/api.base.js";
@@ -18,7 +17,6 @@ export interface MessageEvents {
   added: { message: IMessage };
   updated: MessageEdit;
   deleted: { messageId: number; channelId: number | null };
-  inviteUpdated: { messageId: number; channelId: number | null; invite: IMessageServerInvite };
   pollUpdated: MessagePollTally;
   reactionAdded: MessageReactionChange;
   reactionRemoved: MessageReactionChange;
@@ -69,7 +67,6 @@ export const MESSAGE_EVENT_TYPES: Readonly<Record<MessageEventKind, SocketEventV
   added: SocketEventType.CHANNEL_MESSAGE_ADDED,
   updated: SocketEventType.CHANNEL_MESSAGE_UPDATED,
   deleted: SocketEventType.CHANNEL_MESSAGE_DELETED,
-  inviteUpdated: SocketEventType.CHANNEL_MESSAGE_INVITE_UPDATED,
   pollUpdated: SocketEventType.CHANNEL_MESSAGE_POLL_UPDATED,
   reactionAdded: SocketEventType.CHANNEL_MESSAGE_REACTION_ADDED,
   reactionRemoved: SocketEventType.CHANNEL_MESSAGE_REACTION_REMOVED,
@@ -123,12 +120,6 @@ const parsers: { [K in MessageEventKind]: Parser<K> } = {
   deleted(payload) {
     const messageId = idOf(payload.messageId);
     return messageId === null ? null : { messageId, channelId: idOf(payload.channelId) };
-  },
-  inviteUpdated(payload) {
-    const messageId = idOf(payload.messageId);
-    const invite = recordOf(payload.invite) as IMessageServerInvite | null;
-    if (messageId === null || !invite) return null;
-    return { messageId, channelId: idOf(payload.channelId), invite };
   },
   pollUpdated(payload) {
     const messageId = idOf(payload.messageId);
@@ -309,11 +300,6 @@ export function withEdit<T extends IMessage>(message: T, edit: MessageEdit): T {
     mentionEveryone: edit.mentionEveryone,
     isEdited: edit.isEdited,
   };
-}
-
-/** a message carrying an invite, as the invite now stands */
-export function withInvite<T extends IMessage>(message: T, invite: IMessageServerInvite): T {
-  return { ...message, invite, inviteStatus: invite.status };
 }
 
 /**

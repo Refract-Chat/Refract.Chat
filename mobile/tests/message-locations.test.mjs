@@ -234,7 +234,7 @@ test("native message rows render map and GIF previews in source order without a 
     "./SwipeToReply": { SwipeToReply: "SwipeToReply" },
     "./Text": { Text: "Text" },
     "./UserPressable": {},
-    "./ServerInviteCard": { ServerInviteCard: "ServerInviteCard" },
+    "./InviteLinkCard": { InviteLinkCard: "InviteLinkCard" },
   });
   const message = { id: 1, createdBy: 2, content: `${url} <gif:klipy/a.gif:100x100>`, createdAt: 0 };
   const row = MessageItem({ message, serverId: null });

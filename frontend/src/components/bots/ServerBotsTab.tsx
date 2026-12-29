@@ -9,6 +9,7 @@ import {
   channelPermissionLabel,
   channelPermissions,
   displayInstanceDomain,
+  instanceWebUrl,
   parsePermissionMask,
   serverPermissions,
   type ICreateServerBot,
@@ -30,7 +31,6 @@ import { Button } from "../ui/button";
 import { HoldToConfirmButton } from "../HoldToConfirmButton";
 import { getAssetUrl } from "../../lib/media";
 import { forgetManagedBots } from "../../lib/managedBots";
-import { instanceWebUrl } from "../../lib/federationInstances";
 import { useCurrentServer } from "../../hooks/useSelection";
 import { usePermissions } from "../../hooks/usePermissions";
 import { InfoHint } from "../ui/info-hint";

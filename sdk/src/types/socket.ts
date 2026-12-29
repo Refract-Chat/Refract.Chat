@@ -10,7 +10,6 @@ import {
   ISoundboardSound,
   ISoundboardCategory,
   IMessage,
-  IMessageServerInvite,
   IServer,
   IServerRole,
   MessageHiddenReason,
@@ -192,7 +191,6 @@ export const SocketEventType = {
   CHANNEL_TYPING: "channel:typing", // Typing members in channel changed (broadcast to channel members)
   CHANNEL_MESSAGE_ADDED: "channel:message:added", // Message added (broadcast to channel members)
   CHANNEL_MESSAGE_UPDATED: "channel:message:updated", // Message updated
-  CHANNEL_MESSAGE_INVITE_UPDATED: "channel:message:invite:updated", // A server invite in a message was accepted, declined or voided
   CHANNEL_MESSAGE_DELETED: "channel:message:deleted", // Message deleted
   CHANNEL_MESSAGES_VISIBILITY_CHANGED: "channel:messages:visibility:changed", // Someone's messages were hidden (a ban) or shown again
   CHANNEL_MESSAGE_PINNED: "channel:message:pinned", // Message pinned
@@ -429,13 +427,6 @@ export type ChannelMessageUpdatedEvent = {
 export type ChannelMessageDeletedEvent = {
   messageId: number;
   channelId: number;
-};
-
-/** A server invite in a message was accepted, declined or voided. */
-export type ChannelMessageInviteUpdatedEvent = {
-  channelId: number;
-  messageId: number;
-  invite: IMessageServerInvite;
 };
 
 export type ChannelMessageReactionAddedEvent = {

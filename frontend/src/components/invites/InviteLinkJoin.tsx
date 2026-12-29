@@ -2,61 +2,12 @@ import { useEffect, useState } from "react";
 import { Loader2, Users } from "lucide-react";
 import { toast } from "sonner";
 
-import {
-  api,
-  IInviteLinkPreview,
-  isApiErrorResponse,
-  normalizeInstanceDomain,
-  toApiErrorResponse,
-} from "@refract-chat/sdk";
+import { api, describeInviteLinkError, IInviteLinkPreview } from "@refract-chat/sdk";
 
 import { getAssetUrl } from "../../lib/media";
-import { resolvePublicAppUrl } from "../../lib/storage";
 import { Button } from "../ui/button";
 import { describeExpiry } from "./InviteLinkCreator";
 import { serverActions } from "../../lib/serverActions";
-
-/**
- * The code in an invite link, whether given the whole address
- * (https://chat.example/invite/Ab3dE5gH7j), just its path, or the code alone.
- */
-export function parseInviteCode(input: string): string | null {
-  const trimmed = input.trim();
-  if (!trimmed) return null;
-  const fromPath = trimmed.match(/\/invite\/([A-Za-z0-9_-]+)/);
-  if (fromPath) return fromPath[1];
-  return /^[A-Za-z0-9_-]{4,32}$/.test(trimmed) ? trimmed : null;
-}
-
-/**
- * An invite link's code, and the instance it is for when that is another one:
- * a whole link names its instance by its host, and one that isn't this
- * instance's address is joined through that instance.
- */
-export function parseInviteLink(input: string): { code: string; instance: string | null } | null {
-  const code = parseInviteCode(input);
-  if (!code) return null;
-  const trimmed = input.trim();
-  if (!/^https?:\/\//i.test(trimmed)) return { code, instance: null };
-  const host = normalizeInstanceDomain(trimmed);
-  let own: string | null = null;
-  try {
-    own = normalizeInstanceDomain(resolvePublicAppUrl());
-  } catch {
-    own = null;
-  }
-  return { code, instance: host && host !== own ? host : null };
-}
-
-const describeLinkError = (error: unknown) => {
-  const { code } = toApiErrorResponse(error);
-  if (code === "invite_link_not_found") return "That invite link doesn't exist, or has been revoked.";
-  if (code === "invite_link_expired")
-    return isApiErrorResponse(error) && error.message ? error.message : "That invite link has expired.";
-  if (code === "user_banned")
-    return "You are banned from that server. A server moderator must lift the ban before you can join.";
-  return isApiErrorResponse(error) && error.message ? error.message : "Couldn't open that invite link.";
-};
 
 /**
  * What an invite link leads to - the server, who invited you and how many are
@@ -87,7 +38,7 @@ export function InviteLinkJoin({
         if (!cancelled) setInvite(res.invite);
       })
       .catch((caught) => {
-        if (!cancelled) setError(describeLinkError(caught));
+        if (!cancelled) setError(describeInviteLinkError(caught));
       });
     return () => {
       cancelled = true;
@@ -96,21 +47,24 @@ export function InviteLinkJoin({
 
   const join = async () => {
     setIsJoining(true);
+    setError(null);
     try {
       const res = await joinWithInviteLink(code, instance);
       if (!res.alreadyMember && invite) toast.success(`Welcome to ${invite.server.name}`);
+      setInvite((current) => current && { ...current, isMember: true });
       onJoined?.(res.serverId);
     } catch (caught) {
-      setError(describeLinkError(caught));
+      setError(describeInviteLinkError(caught));
     } finally {
       setIsJoining(false);
     }
   };
 
-  if (error) {
-    return <p className="rounded-lg border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-300">{error}</p>;
-  }
+  const failure = error ? (
+    <p className="rounded-lg border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-300">{error}</p>
+  ) : null;
   if (!invite) {
+    if (failure) return failure;
     return (
       <div className="flex items-center justify-center gap-2 py-6 text-sm text-foreground/50">
         <Loader2 size={16} className="animate-spin" /> Opening the invite…
@@ -142,7 +96,7 @@ export function InviteLinkJoin({
           )}
         </div>
         <div className="space-y-1">
-          {invite.inviter ? (
+          {invite.inviter && !invite.isMember ? (
             <p className="text-xs text-foreground/50">{invite.inviter.username} invited you to join</p>
           ) : null}
           <h3 className="text-lg font-semibold text-foreground break-words">{server.name}</h3>
@@ -152,6 +106,7 @@ export function InviteLinkJoin({
             {invite.isMember ? null : <> · link {describeExpiry(invite.expiresAt)}</>}
           </p>
         </div>
+        {failure}
         <Button
           onClick={() => void join()}
           disabled={isJoining}

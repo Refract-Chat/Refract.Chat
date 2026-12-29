@@ -10,14 +10,12 @@ import {
 } from "@refract-chat/sdk";
 
 import SocketService from "../services/socket";
-import PushService from "../services/push";
 import ConfigLibrary from "../lib/config";
 
 import ServerService from "../services/server";
 import ServerMemberService from "../services/serverMember";
 import MediaService from "../services/media";
 import UserService from "../services/user";
-import ServerInviteService, { InviteProblem, ResolvedInvite } from "../services/serverInvite";
 import ServerDeletionService from "../services/serverDeletion";
 import InviteLinkService, { InviteLinkError } from "../services/inviteLink";
 import AuditLogService from "../services/auditLog";
@@ -39,9 +37,6 @@ import {
   ILeaveServerResponse,
   ISearchServerMembersResponse,
   IInvitableServersResponse,
-  ISendServerInviteResponse,
-  IAcceptServerInviteResponse,
-  IDeclineServerInviteResponse,
   IDeleteServerResponse,
   IApiResponse,
   ISetNicknameResponse,
@@ -68,9 +63,6 @@ const findUserById = (userId: number) =>
     throw error;
   });
 
-const sendInviteProblem = (response, problem: InviteProblem) =>
-  sendError(response, problem.code, problem.message, problem.status);
-
 /**
  * Tell a server its new member has arrived, and the member which server they
  * are now in. `addedBy` is set when someone put them there without asking, so
@@ -92,30 +84,6 @@ export const announceMemberJoined = async (
 
   const server = await ServerService.getOne(serverId);
   await SocketService.emitToUser(user.id, SocketEventType.SERVER_JOINED, addedBy ? { server, addedBy } : { server });
-};
-
-/** redraw invite cards whose invite was just answered or voided, for both people in the conversation */
-const announceInviteChanges = (resolved: ResolvedInvite[]) =>
-  Promise.all(
-    resolved.map(({ channelId, messageId, invite }) =>
-      SocketService.emitToChannel(channelId, SocketEventType.CHANNEL_MESSAGE_INVITE_UPDATED, {
-        channelId,
-        messageId,
-        invite,
-      }),
-    ),
-  );
-
-/** Forwarded messages have already been announced by their conversation owner. */
-const announceSentInvite = async (sent: { channel: any; message: any; announced?: boolean }) => {
-  if (sent.announced) return;
-  await SocketService.emitToChannel(sent.channel.id, SocketEventType.CHANNEL_PRIVATE_CREATED, {
-    channel: sent.channel,
-  });
-  await SocketService.emitToChannel(sent.channel.id, SocketEventType.CHANNEL_MESSAGE_ADDED, {
-    message: sent.message,
-  });
-  PushService.queueMessage(sent.message.id);
 };
 
 export default class ServerController {
@@ -876,7 +844,6 @@ export default class ServerController {
         return sendSuccess<IInvitableServersResponse>(response, {
           serverIds: [],
           bannedServerIds: [],
-          pendingServerIds: [],
         });
       }
 
@@ -891,81 +858,6 @@ export default class ServerController {
         request.user!.instanceRole === "ADMIN",
       );
       return sendSuccess<IInvitableServersResponse>(response, invitable);
-    } catch (error) {
-      next(error);
-    }
-  };
-
-  // invite a friend: a direct message from the inviter that they accept or decline
-  static sendInvite = async (request, response, next) => {
-    try {
-      const serverId = parseInt(request.params.serverId);
-      if (isNaN(serverId)) {
-        return sendError(response, "invalid_server_id");
-      }
-
-      const [inviteeId] = (await userIdsFromGuids([request.body?.userGuid])) ?? [];
-      if (inviteeId === undefined) return sendError(response, "user_not_found", undefined, 404);
-
-      const sent = await ServerInviteService.send(serverId, request.user!.id, inviteeId);
-      if ("problem" in sent) return sendInviteProblem(response, sent.problem);
-
-      await announceSentInvite(sent);
-
-      return sendSuccess<ISendServerInviteResponse>(response, { message: sent.message });
-    } catch (error) {
-      next(error);
-    }
-  };
-
-  // accept an invite sent to you, joining its server
-  static acceptInvite = async (request, response, next) => {
-    try {
-      const userId = request.user!.id;
-      const inviteId = parseInt(request.params.inviteId);
-
-      if (isNaN(inviteId)) {
-        return sendError(response, "invite_not_found", undefined, 404);
-      }
-
-      const accepted = await ServerInviteService.accept(inviteId, userId);
-      // a void invite is cancelled before it is refused, so its card says so
-      await announceInviteChanges(accepted.resolved);
-      if ("problem" in accepted) return sendInviteProblem(response, accepted.problem);
-
-      if (accepted.joined) {
-        const [member, user] = await Promise.all([
-          ServerMemberService.checkMembership(accepted.serverId, userId),
-          findUserById(userId),
-        ]);
-        await announceMemberJoined(accepted.serverId, member, user);
-        AutoBadgeService.recordAction(userId, "server_join");
-      }
-
-      const answered = accepted.resolved.find((entry) => entry.messageId === accepted.messageId);
-      return sendSuccess<IAcceptServerInviteResponse>(response, {
-        serverId: accepted.serverId,
-        invite: answered?.invite ?? null,
-      });
-    } catch (error) {
-      next(error);
-    }
-  };
-
-  // decline an invite sent to you
-  static declineInvite = async (request, response, next) => {
-    try {
-      const inviteId = parseInt(request.params.inviteId);
-
-      if (isNaN(inviteId)) {
-        return sendError(response, "invite_not_found", undefined, 404);
-      }
-
-      const declined = await ServerInviteService.decline(inviteId, request.user!.id);
-      if ("problem" in declined) return sendInviteProblem(response, declined.problem);
-
-      await announceInviteChanges(declined.resolved);
-      return sendSuccess<IDeclineServerInviteResponse>(response, { invite: declined.resolved[0]?.invite ?? null });
     } catch (error) {
       next(error);
     }

@@ -44,7 +44,8 @@ describe("migrations", () => {
   it("create one table each on an empty database", async () => {
     await withDatabase(async (db) => {
       await upAll(db);
-      assert.equal((await tables(db)).length, files.filter((name) => name.includes("-create-")).length);
+      const dropped = files.filter((name) => name.includes("-drop-")).length;
+      assert.equal((await tables(db)).length, files.filter((name) => name.includes("-create-")).length - dropped);
 
       await db.getQueryInterface().bulkInsert("Users", [{ ...user(1), username: "alice" }]);
       await assert.rejects(db.getQueryInterface().bulkInsert("Users", [{ ...user(2), username: "Alice" }]), {
@@ -151,6 +152,32 @@ describe("migrations", () => {
       assert.deepEqual(JSON.parse(saved[3]), { beamEnabled: true });
       assert.equal(saved[4], JSON.stringify(current));
       assert.equal(saved[5], 'not json "voiceFilter"');
+    });
+  });
+
+  it("drop server invites, keeping the text of the messages that carried them", async () => {
+    await withDatabase(async (db) => {
+      await upAll(db);
+      const name = "20261229000000-drop-server-invites.js";
+      await require(path.join(directory, name)).down(db.getQueryInterface(), Sequelize);
+      await db.getQueryInterface().bulkInsert("Messages", [
+        {
+          id: 1,
+          guid: "message:a.example:1",
+          content: "Invited you to join Home",
+          inviteServerId: 3,
+          inviteStatus: "pending",
+          createdAt: now,
+          updatedAt: now,
+        },
+      ]);
+      await run(db, name);
+      const [row] = await db.query<any>("SELECT * FROM Messages", { type: QueryTypes.SELECT });
+      assert.equal(row.content, "Invited you to join Home");
+      assert.deepEqual(
+        Object.keys(row).filter((column) => column.startsWith("invite")),
+        [],
+      );
     });
   });
 

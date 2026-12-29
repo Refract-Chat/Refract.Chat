@@ -286,14 +286,6 @@ describe("admin api role updates", () => {
     await database.UserProfile.create({ userId: target.id, bio: "Remove me" });
     await database.UserActionCount.create({ userId: target.id, action: "buzz", count: 1 });
     await database.ServerMember.create({ serverId: created.server.id, userId: target.id });
-    await database.ServerInvite.create({
-      serverId: created.server.id,
-      inviterId: target.id,
-      inviteeId: user.id,
-      messageId: message.id,
-    });
-    await database.ServerInvite.create({ serverId: created.server.id, inviterId: user.id, inviteeId: target.id });
-    await database.Message.update({ inviteStatus: "pending" }, { where: { id: message.id } });
     await redisStorage.userLive.setUserLive(target.id, await UserService.getUserWithStandardFields(target.id));
     const { res, json } = await apiFetch(baseUrl, `/admin/users/${target.guid}`, {
       method: "DELETE",
@@ -308,13 +300,11 @@ describe("admin api role updates", () => {
     assert.equal(await database.UserActionCount.count({ where: { userId: target.id } }), 0);
     assert.equal(await database.ServerMember.count({ where: { userId: target.id } }), 0);
     assert.equal(await database.PollVote.count({ where: { userId: target.id } }), 0);
-    assert.equal(await database.ServerInvite.count(), 0);
     assert.equal(await redisStorage.userLive.getUserLive(target.id), null);
     assert.equal(await TokenService.validate(target.token), null);
     const savedMessage = await database.Message.findByPk(message.id);
     assert.equal(savedMessage.content, "Keep this");
     assert.equal(savedMessage.createdBy, null);
-    assert.equal(savedMessage.inviteStatus, "cancelled");
     for (const row of [media, pin, pack, emoji, poll]) assert.equal((await row.reload()).createdBy, null);
     assert.equal(media.status, "linked");
     assert.equal(await database.MessageMedia.count({ where: { messageId: message.id, mediaId: media.id } }), 1);

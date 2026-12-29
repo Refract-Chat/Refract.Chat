@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import http from "node:http";
 import { randomUUID } from "node:crypto";
 
-import { IFederatedMediaRef, IFederatedServerSnapshot, MAX_EMOJI_IMAGE_BYTES, guidInstance } from "@refract-chat/sdk";
+import { IFederatedMediaRef, IFederatedServerSnapshot, MAX_EMOJI_IMAGE_BYTES } from "@refract-chat/sdk";
 
 import database from "../../models";
 import MediaService from "../../src/services/media";
@@ -11,7 +11,6 @@ import FederationMedia from "../../src/federation/media";
 import FederationServers from "../../src/federation/servers";
 import FederationShadows from "../../src/federation/shadows";
 import FederationAudience from "../../src/federation/audience";
-import ServerInviteService from "../../src/services/serverInvite";
 import { addTestMember, apiFetch, createTestServer, createTestUser } from "../helpers";
 import { TINY_PNG, makeImage, uploadBinary } from "../images";
 import {
@@ -451,71 +450,6 @@ describe("federation: media", () => {
       invite.server = olderServer as typeof invite.server;
       const older = (await preview()).json.invite;
       assert.deepEqual([older.server.icon, older.server.banner], [null, null]);
-    });
-
-    it("puts the banner of a server elsewhere on a directed invite's card, following it while nobody here is in it", async () => {
-      const bob = remote.user("bob");
-      captureFederation((_domain, method, path, options) => {
-        if (options.bytes) return TINY_PNG;
-        assert.equal(`${method} ${path}`, `GET /users/${encodeURIComponent(bob.guid)}`);
-        return { success: true, user: bob };
-      });
-      const serverGuid = remote.guid("server");
-      const at = (minute: number) => new Date(Date.UTC(2026, 10, 1, 0, minute)).toISOString();
-      // each one a new invitation to the same server; `undefined` is an older owner's, which says nothing of banners
-      const mirror = (banner: IFederatedMediaRef | null | undefined, updatedAt: string) =>
-        ServerInviteService.mirror(remote.row, {
-          guid: remote.guid("invite"),
-          server: { guid: serverGuid, name: "Over There", icon: null, ...(banner === undefined ? {} : { banner }) },
-          inviterGuid: bob.guid,
-          inviteeGuid: aliceGuid,
-          status: "pending",
-          updatedAt,
-        });
-      const shown = async (invite: any) => {
-        const [message] = await ServerInviteService.attachToMessages([
-          {
-            id: -1,
-            channelId: -1,
-            createdBy: invite.inviterId,
-            inviteServerId: invite.serverId,
-            inviteStatus: "pending",
-          },
-        ]);
-        return message.invite.serverBanner?.url ?? null;
-      };
-      const bannerRef = () => pictureRef({ mediaType: "server_banner", fileName: "banner.png" });
-      const urlOf = (ref: IFederatedMediaRef) => `/api/v1/media/server_banner/${ref.guid}`;
-
-      // before, the copy an invitation made here had no banner, so its card had none
-      const first = bannerRef();
-      const invite = await mirror(first, at(1));
-      assert.equal(await shown(invite), urlOf(first));
-      const { res, buffer } = await apiFetch(baseUrl, urlOf(first).replace("/api/v1", ""));
-      assert.equal(res.status, 200);
-      assert.deepEqual(Buffer.from(buffer), TINY_PNG);
-
-      // a later invitation brings the banner the server has now, and the old one's copy goes
-      const second = bannerRef();
-      const later = await mirror(second, at(2));
-      assert.equal(later.serverId, invite.serverId);
-      assert.equal(await shown(later), urlOf(second));
-      assert.equal(await database.Media.count({ where: { guid: first.guid } }), 0);
-
-      // an older owner's leaves it be, as does one sent before the owner's last snapshot of the server
-      await mirror(undefined, at(3));
-      assert.equal(await shown(later), urlOf(second));
-      await database.Server.update({ remoteVersion: new Date(at(10)) }, { where: { id: invite.serverId } });
-      await mirror(bannerRef(), at(4));
-      assert.equal(await shown(later), urlOf(second));
-
-      // and once someone here is in it, the owner's snapshots keep it, not invitations
-      await database.ServerMember.create({ serverId: invite.serverId, userId: alice.id });
-      await mirror(null, at(11));
-      assert.equal(await shown(later), urlOf(second));
-      await database.ServerMember.destroy({ where: { serverId: invite.serverId, userId: alice.id } });
-      await mirror(null, at(12));
-      assert.equal(await shown(later), null);
     });
 
     it("refuses a profile picture held anywhere but the person's own instance", async () => {

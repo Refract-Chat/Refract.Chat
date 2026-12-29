@@ -88,7 +88,6 @@ const LANE_OF: Record<FederationActivityType, FederationLane> = {
   "server.snapshot": "servers",
   "server.soundboard.updated": "servers",
   "server.removed": "servers",
-  "server.invite.updated": "servers",
   "channel.snapshot": "channels",
   "channel.removed": "channels",
   "channel.members.declined": "channels",

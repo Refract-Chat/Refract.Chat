@@ -7,6 +7,9 @@ import {
   api,
   describeServerInviteError,
   displayInstanceDomain,
+  INVITE_LINK_SECONDS,
+  instanceWebUrl,
+  inviteLinkUrl,
   toApiErrorResponse,
   type IServerInviteLink,
 } from "@refract-chat/sdk";
@@ -28,13 +31,9 @@ import type { RootStackParamList } from "../navigation/types";
 type Props = NativeStackScreenProps<RootStackParamList, "InvitePeople">;
 type Sent = { status: "sending" } | { status: "sent" } | { status: "failed"; reason: string };
 
-/** How long a link made here lasts, as the web's invite dialog starts at. */
-const LINK_SECONDS = 7 * 24 * 60 * 60;
-
 /**
  * Invite people to a server, as the web's Invite people dialog does: friends
- * get a card in a direct message to accept or decline, and anyone else joins
- * with a link. A link to a server held on another instance opens there.
+ * are sent a link in a direct message, and anyone else is given one. A link to a server held on another instance opens there.
  */
 export function InvitePeopleScreen({ navigation, route }: Props) {
   const styles = useStyles();
@@ -79,18 +78,16 @@ export function InvitePeopleScreen({ navigation, route }: Props) {
     )
     .sort((a, b) => Number(memberIds.has(a.id)) - Number(memberIds.has(b.id)) || a.username.localeCompare(b.username));
   // a link to a server another instance owns opens there, where its code is known
-  const linkBase = server.instance
-    ? `${/^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(server.instance) ? "http" : "https"}://${server.instance}`
-    : instanceUrl;
-  const linkUrl = link && linkBase ? `${linkBase.replace(/\/+$/, "")}/invite/${encodeURIComponent(link.code)}` : null;
+  const siteUrl = server.instance ? instanceWebUrl(server.instance) : (instanceUrl ?? "");
+  const linkUrl = link ? inviteLinkUrl(link.code, siteUrl) : null;
 
-  const invite = async ({ id: userId, guid }: { id: number; guid: string }, name: string) => {
+  const invite = async ({ id: userId, guid }: { id: number; guid: string }) => {
     setSent((current) => ({ ...current, [userId]: { status: "sending" } }));
     try {
-      await api.server.sendInvite(server.id, guid);
+      await api.server.sendInvite(server.id, guid, siteUrl);
       if (alive.current) setSent((current) => ({ ...current, [userId]: { status: "sent" } }));
     } catch (error) {
-      const reason = describeServerInviteError(error, name, server.name);
+      const reason = describeServerInviteError(error, server.name);
       if (alive.current) setSent((current) => ({ ...current, [userId]: { status: "failed", reason } }));
     }
   };
@@ -99,7 +96,10 @@ export function InvitePeopleScreen({ navigation, route }: Props) {
     setLinkBusy(true);
     setLinkError(null);
     try {
-      const res = await api.server.createInviteLink(server.id, { expiresInSeconds: LINK_SECONDS, maxUses: null });
+      const res = await api.server.createInviteLink(server.id, {
+        expiresInSeconds: INVITE_LINK_SECONDS,
+        maxUses: null,
+      });
       if (alive.current) setLink(res.link);
     } catch (error) {
       if (alive.current) setLinkError(toApiErrorResponse(error).message || "Couldn't make an invite link.");
@@ -169,14 +169,14 @@ export function InvitePeopleScreen({ navigation, route }: Props) {
                       title="Invite"
                       variant="secondary"
                       loading={state?.status === "sending"}
-                      onPress={() => void invite(person, name)}
+                      onPress={() => void invite(person)}
                     />
                   )}
                 </View>
               );
             })}
           </Card>
-          <Hint>Friends get an invite in your messages that they can accept or decline.</Hint>
+          <Hint>Friends get an invite in your messages, for them alone and good for 7 days.</Hint>
 
           {remote ? (
             <Hint>{`${server.name} is on ${displayInstanceDomain(server.instance ?? "")}: a link to it opens there.`}</Hint>

@@ -510,7 +510,6 @@ export const messageActions = {
   retry,
   startTyping,
   stopTyping,
-  applyInvite: messageStore.applyInvite,
   applyPoll: messageStore.applyPoll,
 };
 

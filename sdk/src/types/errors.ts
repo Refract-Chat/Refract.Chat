@@ -86,12 +86,7 @@ export type IErrorCode =
   // servers and channels owned by another instance are changed there, not through our copy
   | "remote_object_readonly"
   | "user_banned"
-  // server invites sent as messages
   | "can_only_invite_friends"
-  | "invite_already_sent"
-  | "invite_not_found"
-  // whoever sent it can no longer invite to that server, or it no longer exists
-  | "invite_no_longer_valid"
   | "ban_not_found"
   // sending again inside a channel's slow mode
   | "slow_mode"
@@ -310,9 +305,6 @@ export const API_ERROR_MESSAGES: Record<IErrorCode, string> = {
   user_banned:
     "This user is banned from the server. A moderator must lift the ban in Server Settings before they can join.",
   can_only_invite_friends: "Add this person as a friend before sending them an invitation.",
-  invite_already_sent: "An invitation is already waiting for this user.",
-  invite_not_found: "That invitation is no longer available.",
-  invite_no_longer_valid: "That invitation is no longer valid. Ask for a new invitation.",
   ban_not_found: "That ban has already expired or been lifted.",
   slow_mode: "Slow mode is enabled. Wait before sending another message.",
   channel_full: "This voice channel is full. Try another channel or wait for a space.",

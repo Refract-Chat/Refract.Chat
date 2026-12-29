@@ -65,21 +65,14 @@ export function Dock({ state, descriptors, navigation }: BottomTabBarProps) {
           // the server tab wears the open server's glyph
           const glyph =
             route.name === "Server" && tabServer ? (
-              <View>
-                <View style={[styles.glyph, callServer && styles.glyphLive]}>
-                  <Avatar
-                    name={tabServer.name}
-                    media={tabServer.icon}
-                    color={tabServer.color}
-                    shape="rounded"
-                    size={21}
-                  />
-                </View>
-                {switches ? (
-                  <View style={styles.switches}>
-                    <Icon name="chevrons-up-down" size={12} color={tint} />
-                  </View>
-                ) : null}
+              <View style={[styles.glyph, callServer && styles.glyphLive]}>
+                <Avatar
+                  name={tabServer.name}
+                  media={tabServer.icon}
+                  color={tabServer.color}
+                  shape="rounded"
+                  size={21}
+                />
               </View>
             ) : (
               <Icon name={ICONS[route.name as keyof TabParamList] ?? "layout-grid"} size={19} color={tint} />
@@ -100,9 +93,12 @@ export function Dock({ state, descriptors, navigation }: BottomTabBarProps) {
                 pressed && !focused && styles.itemPressed,
               ]}>
               {glyph}
-              <Text style={[styles.label, { color: tint }]} numberOfLines={1}>
-                {label}
-              </Text>
+              <View style={styles.labelRow}>
+                <Text style={[styles.label, { color: tint }]} numberOfLines={1}>
+                  {label}
+                </Text>
+                {switches ? <Icon name="chevron-up" size={14} strokeWidth={3} color={tint} /> : null}
+              </View>
               {badge !== undefined ? <View style={styles.badge} /> : null}
             </Pressable>
           );
@@ -133,15 +129,6 @@ const useStyles = makeStyles((colors) => ({
   },
   glyphLive: {
     borderColor: colors.online,
-  },
-  // beside the glyph without moving it off centre; on its left, as the unread badge is on the right
-  switches: {
-    position: "absolute",
-    top: 0,
-    bottom: 0,
-    right: "100%",
-    marginRight: 3,
-    justifyContent: "center",
   },
   dock: {
     flexDirection: "row",
@@ -179,7 +166,13 @@ const useStyles = makeStyles((colors) => ({
   itemPressed: {
     backgroundColor: colors.surface,
   },
+  labelRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 2,
+  },
   label: {
+    flexShrink: 1,
     fontSize: 10,
     fontWeight: "600",
     letterSpacing: 0.3,

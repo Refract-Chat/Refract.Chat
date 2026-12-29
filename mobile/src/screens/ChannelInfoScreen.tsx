@@ -21,6 +21,7 @@ import { Avatar } from "../components/Avatar";
 import { UserPressable } from "../components/UserPressable";
 import { BotBadge } from "../components/BotBadge";
 import { Icon, type IconName } from "../components/Icon";
+import { CustomStatus } from "../components/StatusEmoji";
 import { Text } from "../components/Text";
 import { useData } from "../contexts/DataContext";
 import { useSession } from "../contexts/SessionContext";
@@ -332,8 +333,7 @@ function Members({ channelId, serverId }: { channelId: number; serverId: number 
               {mobile ? <Text style={styles.memberStatus}>Online - Mobile</Text> : null}
               {!offline && (status || item.user.statusEmoji) ? (
                 <Text style={styles.memberStatus} numberOfLines={1}>
-                  {item.user.statusEmoji ? `${item.user.statusEmoji} ` : ""}
-                  {status ?? ""}
+                  <CustomStatus emoji={item.user.statusEmoji} message={status} size={16} />
                 </Text>
               ) : !offline && !mobile && item.activeStatus ? (
                 <Text style={styles.memberStatus}>{UserActiveStatusLabels[item.activeStatus]}</Text>

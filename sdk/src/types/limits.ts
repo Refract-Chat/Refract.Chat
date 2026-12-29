@@ -5,7 +5,7 @@ export const MAX_SERVER_DESCRIPTION_LENGTH = 500;
 export const MAX_NAME_LENGTH = 64;
 export const MAX_NICKNAME_LENGTH = 32;
 export const MAX_STATUS_MESSAGE_LENGTH = 128;
-/** One emoji beside the status message; a flag or a skin-toned family runs to several code units. */
+/** One standard emoji beside the status message; a flag or a skin-toned family runs to several code units. */
 export const MAX_STATUS_EMOJI_LENGTH = 10;
 
 /** Default and maximum number of messages in one history page. */

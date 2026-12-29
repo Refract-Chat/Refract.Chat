@@ -16,7 +16,7 @@ import type { IMessage, ServerInviteStatus } from "./api.base.js";
  * See https://refract.chat/docs/internals/federation-protocol for the protocol as a whole.
  */
 
-export const FEDERATION_PROTOCOL_VERSION = "2.2.0";
+export const FEDERATION_PROTOCOL_VERSION = "2.3.0";
 
 /** Instances federate only within one major version of the protocol; there is no compatibility mode. */
 export function isCompatibleFederationVersion(version: unknown): boolean {

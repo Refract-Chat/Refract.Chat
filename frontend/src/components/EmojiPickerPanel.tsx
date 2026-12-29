@@ -116,7 +116,7 @@ export function EmojiPickerPanel({
   };
 
   return (
-    <div className="flex max-h-[26rem] w-full flex-col">
+    <div className="flex max-h-[min(26rem,var(--radix-popover-content-available-height,26rem))] w-full flex-col">
       <div className="flex items-center gap-2 border-b border-foreground/10 px-3 py-2">
         <Search size={14} className="shrink-0 text-foreground/40" />
         <input

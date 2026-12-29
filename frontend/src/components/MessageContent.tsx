@@ -3,9 +3,7 @@ import { Check, Copy } from "lucide-react";
 import {
   CUSTOM_EMOJI_TOKEN_PATTERN_SOURCE,
   ICustomEmoji,
-  emojiMedia,
   findCodeLanguage,
-  type MessageEmoji,
   parseOpenStreetMapLocation,
   type MessageMention,
 } from "@refract-chat/sdk";
@@ -18,6 +16,7 @@ import { mentionLabel } from "../lib/mentions";
 import { messageGuidFromLink, messageLinks } from "../lib/messageLinks";
 import { GifLabel, InlineGif } from "./InlineGif";
 import { LocationPreview } from "./LocationPreview";
+import { PortableEmoji } from "./PortableEmoji";
 
 import { getAssetUrl } from "../lib/media";
 import { parseMessageMarkdown, type BlockNode, type InlineNode } from "../lib/messageMarkdown";
@@ -209,16 +208,6 @@ function SpoilerText({ children }: { children: (revealed: boolean) => ReactNode 
       }>
       {children(revealed)}
     </span>
-  );
-}
-
-function PortableEmoji({ emoji, className }: { emoji: MessageEmoji; className: string }) {
-  const [failedUrl, setFailedUrl] = useState<string | null>(null);
-  const src = getAssetUrl(emojiMedia(emoji));
-  const label = `:${emoji.name}:`;
-  if (!src || failedUrl === src) return <span>{label}</span>;
-  return (
-    <img src={src} alt={label} title={label} loading="lazy" className={className} onError={() => setFailedUrl(src)} />
   );
 }
 

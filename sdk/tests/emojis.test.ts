@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import { describe, it } from "mocha";
-import { emojiMedia, emojiToken, parseEmojis, parseEmojiShortcodes, replaceEmojiTokens } from "../src/emojis";
+import {
+  emojiMedia,
+  emojiToken,
+  isStatusEmoji,
+  parseEmojis,
+  parseEmojiShortcodes,
+  parseStatusEmoji,
+  replaceEmojiTokens,
+} from "../src/emojis";
 import { messagePreviewText } from "../src/messagePreview";
 
 const mediaGuid = "media:remote.example:8778:11111111-1111-4111-8111-111111111111";
@@ -46,5 +54,12 @@ describe("portable custom emoji", () => {
       assert.throws(() => emojiToken({ name: "party", mediaGuid, extension: "gif", ...changes }));
     assert.deepEqual(parseEmojis(token.replace(":gif>", ":svg>")), []);
     assert.deepEqual(parseEmojis(token.replace("media:", "user:")), []);
+  });
+
+  it("takes one standard or one custom emoji for a status", () => {
+    assert.equal(parseStatusEmoji(token)?.mediaGuid, mediaGuid);
+    for (const value of ["🎉", "👨‍👩‍👧", token]) assert.equal(isStatusEmoji(value), true, value);
+    for (const value of [`${token} hi`, `${token}${token}`, "far too long to be one", { token }, null])
+      assert.equal(isStatusEmoji(value), false, String(value));
   });
 });

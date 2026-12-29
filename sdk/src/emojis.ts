@@ -1,6 +1,6 @@
 import { isGuidOfType } from "./guid.js";
 import { CUSTOM_EMOJI_NAME_PATTERN, CUSTOM_EMOJI_TOKEN_PATTERN_SOURCE } from "./types/const.js";
-import { EMOJI_IMAGE_EXTENSIONS } from "./types/limits.js";
+import { EMOJI_IMAGE_EXTENSIONS, MAX_STATUS_EMOJI_LENGTH } from "./types/limits.js";
 import type { IMedia } from "./types/api.base.js";
 
 /** An inline emoji names its immutable file, never an instance-local numeric id or shortcode alone. */
@@ -43,6 +43,17 @@ export function parseEmojis(content: string): MessageEmoji[] {
       return [];
     }
   });
+}
+
+/** The custom emoji a status holds, or null when it is a standard one. */
+export function parseStatusEmoji(value: string): MessageEmoji | null {
+  const [emoji] = parseEmojis(value);
+  return emoji?.token === value ? emoji : null;
+}
+
+/** A status takes one standard emoji, or one custom emoji as its token. */
+export function isStatusEmoji(value: unknown): value is string {
+  return typeof value === "string" && (value.length <= MAX_STATUS_EMOJI_LENGTH || parseStatusEmoji(value) !== null);
 }
 
 /** Local shortcodes eligible for qualification, excluding tokens already qualified. */
